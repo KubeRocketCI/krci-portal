@@ -2,6 +2,7 @@ import React from "react";
 import { Stage } from "@my-project/shared";
 import { Skeleton } from "@/core/components/ui/skeleton";
 import { PipelineEnvironmentCard } from "../PipelineEnvironmentCard";
+import { EnvironmentSecuritySkeleton } from "../PipelineEnvironmentCard/components/EnvironmentSecurity";
 import { HorizontalFlowConnector } from "../HorizontalFlowConnector";
 
 const SKELETON_CARD_COUNT = 4;
@@ -26,6 +27,7 @@ function EnvironmentCardSkeleton() {
       <div className="border-border mt-3 flex w-full border-t pt-3">
         <Skeleton className="h-3 w-28" />
       </div>
+      <EnvironmentSecuritySkeleton />
     </div>
   );
 }

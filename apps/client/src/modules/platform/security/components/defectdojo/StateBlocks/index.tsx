@@ -1,12 +1,13 @@
 import { CircleCheck, CircleDashed, RefreshCw, Unplug } from "lucide-react";
 import { EmptyList } from "@/core/components/EmptyList";
 import { LearnMoreLink } from "@/core/components/LearnMoreLink";
+import { TextWithTooltip } from "@/core/components/TextWithTooltip";
 import { Alert } from "@/core/components/ui/alert";
 import { Badge } from "@/core/components/ui/badge";
 import { Button } from "@/core/components/ui/button";
 import { cn } from "@/core/utils/classname";
 import { EDP_OPERATOR_GUIDE } from "@/k8s/constants/docs-urls";
-import { DEFECTDOJO_STATE_TEXT } from "../constants";
+import { DEFECTDOJO_STATE_TEXT, NO_VALUE } from "../constants";
 import { formatScanTime } from "../utils";
 
 /** The portal server has no DefectDojo URL or token. One block for the whole view. */
@@ -65,6 +66,33 @@ export function RetryIconButton({ onRetry, isRetrying, className }: RetryIconBut
     >
       <RefreshCw className={cn("size-3.5", isRetrying && "animate-spin")} aria-hidden />
     </Button>
+  );
+}
+
+/** A dash in a one-line view, with the reason there is no value. */
+export function DashLine({ reason }: { reason: string }) {
+  return (
+    <div className="text-muted-foreground flex min-w-0 items-center gap-1">
+      <span className="text-xs" aria-hidden>
+        {NO_VALUE}
+      </span>
+      <TextWithTooltip text={reason} className="min-w-0 text-xs" maxLineAmount={2} />
+    </div>
+  );
+}
+
+export interface FailedLineProps extends Omit<RetryIconButtonProps, "className"> {
+  reason: string;
+  retryClassName?: string;
+}
+
+/** A failure in a one-line view, with its Retry. */
+export function FailedLine({ reason, onRetry, isRetrying, retryClassName }: FailedLineProps) {
+  return (
+    <div className="text-destructive flex min-w-0 items-center gap-1">
+      <TextWithTooltip text={reason} className="min-w-0 text-xs" maxLineAmount={2} />
+      <RetryIconButton onRetry={onRetry} isRetrying={isRetrying} className={retryClassName} />
+    </div>
   );
 }
 

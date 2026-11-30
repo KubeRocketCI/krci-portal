@@ -1,25 +1,20 @@
 import {
   NO_FINDING_COUNTS,
   hasActiveEnvironmentFindings,
-  hasActiveFindings,
   isRunningEnvironmentContainer,
   runtimeStateOf,
   totalOf,
   type EnvironmentApplication,
   type EnvironmentContainer,
-  type EnvironmentRuntime,
   type EnvironmentSummary,
   type SeverityCounts,
 } from "@my-project/shared";
-import { dataOf, outageOf, type DefectDojoTest } from "../../../clients/defectDojo/index.js";
+import { outageOf } from "../../../clients/defectDojo/index.js";
 import { buildRuntimeContainers, namespaceTags, type RuntimeContainerEntry } from "../codebaseFindings/runtime.js";
-import { isNewer, latestDate } from "../codebaseFindings/scans.js";
-import { TAG_KEY, tagValue } from "../codebaseFindings/tags.js";
-import { SECRET_LIST } from "../platformFindings/list.js";
-import { NO_SECRETS, readSecretCounts, splitOffSecrets } from "../securityOverview/namespaceCounts.js";
 import { countEach } from "../securityOverview/source.js";
 import { groupBy } from "../../../utils/groupBy/index.js";
 import type { EnvironmentFacts } from "./facts.js";
+import { readRuntime, readRuntimeTests } from "./runtime.js";
 import type { EnvironmentSummarySource } from "./source.js";
 
 /** Per codebase of the Stage, by codebase, its first Application by name: the value of the test tag `app`. */
@@ -68,45 +63,6 @@ function toApplication(codebase: string, containers: EnvironmentContainer[]): En
   };
 }
 
-function isSecretsTest(test: DefectDojoTest): boolean {
-  return tagValue(test.tags, TAG_KEY.reportKind) === SECRET_LIST.reportKind;
-}
-
-/** A stale product keeps its old tests: the newest test belongs to the product in use. */
-function newestOf(tests: readonly DefectDojoTest[]): DefectDojoTest {
-  return tests.reduce(
-    (newest, test) =>
-      isNewer({ date: test.updated, testId: test.id }, { date: newest.updated, testId: newest.id }) ? test : newest,
-    tests[0]
-  );
-}
-
-/** The counts of the namespace products of the open tests, the exposed secrets apart, as on Security > Overview. */
-async function readRuntime(
-  source: EnvironmentSummarySource,
-  tags: readonly string[],
-  tests: readonly DefectDojoTest[]
-): Promise<EnvironmentRuntime> {
-  const open = tests.filter((test) => !test.closed);
-  const { url } = newestOf(open.length > 0 ? open : tests).product;
-  const lastUpload = latestDate(open.map((test) => test.updated));
-  if (lastUpload === null) {
-    return { state: "notRunning", url };
-  }
-
-  const productIds = [...new Set(open.map((test) => test.product.id))];
-  const [[productCounts], secrets] = await Promise.all([
-    countEach(source, [{ productIds }], { state: "active" }),
-    open.some(isSecretsTest) ? readSecretCounts(source, "active", { all: tags }) : NO_SECRETS,
-  ]);
-
-  const counts = splitOffSecrets(productIds, productCounts, secrets);
-  if (!hasActiveFindings(counts.vulnerabilities) && !hasActiveFindings(counts.secrets)) {
-    return { state: "clean", url, lastUpload };
-  }
-  return { state: "data", url, ...counts, secretsTruncated: secrets.truncated, lastUpload };
-}
-
 /**
  * The workloads of the Stage's namespace: the namespace product with its counts, and per codebase of the Stage the
  * containers of its Application with the counts of their open tests. Any failed read makes the whole summary
@@ -118,8 +74,7 @@ export async function composeEnvironmentSummary(
 ): Promise<EnvironmentSummary> {
   try {
     const tags = namespaceTags(facts);
-    // A CI scan may carry the namespace tags too; only the security operator's tests are the namespace's runtime.
-    const tests = (dataOf(await source.listTests({ tags })) ?? []).filter((test) => test.level === "runtime");
+    const tests = await readRuntimeTests(source, tags);
     if (tests.length === 0) {
       return { state: "noScanData" };
     }

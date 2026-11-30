@@ -1,11 +1,9 @@
 import {
   K8sApiError,
-  NO_FINDING_COUNTS,
   TRIAGED_RUNTIME_SCAN_LIMIT,
   k8sApplicationConfig,
   type EnvironmentSummary,
   type EnvironmentSummaryInput,
-  type SeverityCounts,
 } from "@my-project/shared";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { createMockedContext } from "../../../../__mocks__/context.js";
@@ -15,7 +13,9 @@ import type { DefectDojoProduct, DefectDojoTest } from "../../../../clients/defe
 import {
   DEMO_IMAGE,
   DEMO_NAMESPACE,
+  countsOf,
   createFakeDefectDojo,
+  findingsOptions,
   givenCluster,
   makeApplication,
   makeFindingsOf,
@@ -23,6 +23,7 @@ import {
   makeRuntimeTest,
   makeStage,
   makeTest,
+  spyOnReads,
   TRIVY,
   type FakeDefectDojo,
   type FakeDefectDojoOptions,
@@ -53,15 +54,8 @@ function devTest(id: number, overrides: Omit<RuntimeTestOverrides, "id"> = {}, p
 }
 
 function givenTests(findingsByTest: [DefectDojoTest, Parameters<typeof makeFindingsOf>[1]][]): FakeDefectDojo {
-  return givenDefectDojo({
-    tests: findingsByTest.map(([test]) => test),
-    findings: Object.fromEntries(
-      findingsByTest.map(([test, severities]) => [test.id, makeFindingsOf(test, severities)])
-    ),
-  });
+  return givenDefectDojo(findingsOptions(findingsByTest));
 }
-
-const counts = (found: Partial<SeverityCounts>): SeverityCounts => ({ ...NO_FINDING_COUNTS, ...found });
 
 describe("defectDojo.getEnvironmentSummary", () => {
   let mockContext: ReturnType<typeof createMockedContext>;
@@ -128,8 +122,8 @@ describe("defectDojo.getEnvironmentSummary", () => {
         runtime: {
           state: "data",
           url: DEV.url,
-          vulnerabilities: counts({ Critical: 1, High: 2, Low: 1 }),
-          secrets: counts({ High: 1 }),
+          vulnerabilities: countsOf({ Critical: 1, High: 2, Low: 1 }),
+          secrets: countsOf({ High: 1 }),
           secretsTruncated: false,
           lastUpload: "2026-11-23T10:00:00Z",
         },
@@ -144,7 +138,7 @@ describe("defectDojo.getEnvironmentSummary", () => {
                 container: "demo-app",
                 image: DEMO_IMAGE,
                 state: "running",
-                vulnerabilities: counts({ Critical: 1, High: 2, Low: 1 }),
+                vulnerabilities: countsOf({ Critical: 1, High: 2, Low: 1 }),
                 secrets: 1,
               },
             ],
@@ -208,8 +202,8 @@ describe("defectDojo.getEnvironmentSummary", () => {
             : [container.container, container.state]
         )
       ).toEqual([
-        ["demo-app", "running", counts({ High: 1 })],
-        ["worker", "running", counts({})],
+        ["demo-app", "running", countsOf({ High: 1 })],
+        ["worker", "running", countsOf({})],
         ["old", "notRunning"],
       ]);
     });
@@ -247,7 +241,7 @@ describe("defectDojo.getEnvironmentSummary", () => {
 
       expect(containers).toEqual({ scanned: 4, withoutCodebase: 3, notRunning: 0 });
       expect(applications?.map((application) => application.containers.length)).toEqual([1]);
-      expect(runtime).toMatchObject({ state: "data", vulnerabilities: counts({ High: 1, Medium: 1, Low: 1 }) });
+      expect(runtime).toMatchObject({ state: "data", vulnerabilities: countsOf({ High: 1, Medium: 1, Low: 1 }) });
     });
 
     it("gives a workload of another Stage in the same namespace its codebase, though no cell of this Stage", async () => {
@@ -311,7 +305,7 @@ describe("defectDojo.getEnvironmentSummary", () => {
         [ciScan, ["Critical", "Critical", "Critical"]],
       ]);
 
-      expect((await getData()).runtime).toMatchObject({ state: "data", vulnerabilities: counts({ Low: 1 }) });
+      expect((await getData()).runtime).toMatchObject({ state: "data", vulnerabilities: countsOf({ Low: 1 }) });
     });
 
     it("counts only the exposed secrets of the Stage's namespace", async () => {
@@ -323,8 +317,8 @@ describe("defectDojo.getEnvironmentSummary", () => {
 
       expect((await getData()).runtime).toMatchObject({
         state: "data",
-        vulnerabilities: counts({ Low: 1 }),
-        secrets: counts({ High: 1 }),
+        vulnerabilities: countsOf({ Low: 1 }),
+        secrets: countsOf({ High: 1 }),
       });
     });
 
@@ -339,8 +333,8 @@ describe("defectDojo.getEnvironmentSummary", () => {
 
       expect(runtime).toMatchObject({
         state: "data",
-        vulnerabilities: counts({ High: 1, Low: 1 }),
-        secrets: counts({ High: TRIAGED_RUNTIME_SCAN_LIMIT }),
+        vulnerabilities: countsOf({ High: 1, Low: 1 }),
+        secrets: countsOf({ High: TRIAGED_RUNTIME_SCAN_LIMIT }),
         secretsTruncated: true,
       });
     });
@@ -373,7 +367,7 @@ describe("defectDojo.getEnvironmentSummary", () => {
 
       expect(applications).toBeNull();
       expect(containers).toEqual({ scanned: 1, withoutCodebase: null, notRunning: 0 });
-      expect(runtime).toMatchObject({ state: "data", vulnerabilities: counts({ High: 1 }) });
+      expect(runtime).toMatchObject({ state: "data", vulnerabilities: countsOf({ High: 1 }) });
     });
 
     it("rejects a caller who may not read the Stage with FORBIDDEN, before it asks DefectDojo", async () => {
@@ -417,11 +411,7 @@ describe("defectDojo.getEnvironmentSummary", () => {
         [devTest(20, { application: null, workload: "deployment.redis", container: "redis" }), ["Low"]],
         [devTest(21, { application: null, workload: "deployment.nginx", container: "nginx" }), ["Low"]],
       ]);
-      const reads = [
-        vi.spyOn(defectDojo, "listTests"),
-        vi.spyOn(defectDojo, "getSeverityCounts"),
-        vi.spyOn(defectDojo, "listFindings"),
-      ];
+      const reads = spyOnReads(defectDojo);
 
       await getData();
 

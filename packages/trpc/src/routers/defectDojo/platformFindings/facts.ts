@@ -47,6 +47,11 @@ export function toPlatformStage({ spec }: Stage): PlatformStage {
   };
 }
 
+/** The Stages of a list that parse, in the order of the Environments. */
+export function toPlatformStages(items: unknown[]): PlatformStage[] {
+  return parseAll(stageSchema, items).sort(compareStages).map(toPlatformStage);
+}
+
 export function toPlatformApplications(items: unknown[]): PlatformApplication[] {
   return parseAll(applicationSchema, items).map(({ metadata }) => ({
     name: metadata.name,
@@ -67,7 +72,7 @@ export async function readPlatformFacts(
   ]);
 
   return {
-    stages: parseAll(stageSchema, stageList.items).sort(compareStages).map(toPlatformStage),
+    stages: toPlatformStages(stageList.items),
     applications: toPlatformApplications(applicationList.items),
   };
 }
