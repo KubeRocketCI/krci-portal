@@ -4,6 +4,7 @@ export { getConnectionProcedure as getConnection } from "./getConnection/index.j
 export { getEnvironmentSummaryProcedure as getEnvironmentSummary } from "./getEnvironmentSummary/index.js";
 export { getExposedSecretsProcedure as getExposedSecrets } from "./getExposedSecrets/index.js";
 export { getFindingsScopeProcedure as getFindingsScope } from "./getFindingsScope/index.js";
+export { getPipelineEnvironmentsProcedure as getPipelineEnvironments } from "./getPipelineEnvironments/index.js";
 export { getScanFindingsProcedure as getScanFindings } from "./getScanFindings/index.js";
 export { getSecurityOverviewProcedure as getSecurityOverview } from "./getSecurityOverview/index.js";
 export { getSecurityOverviewCodebasesProcedure as getSecurityOverviewCodebases } from "./getSecurityOverviewCodebases/index.js";

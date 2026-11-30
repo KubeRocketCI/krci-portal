@@ -109,7 +109,10 @@ export function runtimeStateOf({
   return hasFindings ? "data" : "clean";
 }
 
-export function hasActiveEnvironmentFindings({ vulnerabilities, secrets }: RunningEnvironmentContainer): boolean {
+export function hasActiveEnvironmentFindings({
+  vulnerabilities,
+  secrets,
+}: Pick<RunningEnvironmentContainer, "vulnerabilities" | "secrets">): boolean {
   return (vulnerabilities !== null && hasActiveFindings(vulnerabilities)) || (secrets ?? 0) > 0;
 }
 

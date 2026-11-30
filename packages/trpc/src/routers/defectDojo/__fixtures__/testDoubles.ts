@@ -1,13 +1,16 @@
 import {
   K8sApiError,
   DEFECTDOJO_SEVERITIES,
+  NO_FINDING_COUNTS,
   applicationLabels,
   getStageResourceName,
   k8sApplicationConfig,
   k8sStageConfig,
+  stageLabels,
   type DefectDojoSeverity,
+  type SeverityCounts,
 } from "@my-project/shared";
-import type { Mock } from "vitest";
+import { vi, type Mock } from "vitest";
 import { K8sClient } from "../../../clients/k8s/index.js";
 import {
   FINDINGS_MAX_PAGE_SIZE,
@@ -445,6 +448,8 @@ export interface StageOptions {
   order?: number;
   /** Namespace of the Stage object. */
   platformNamespace?: string;
+  /** The label the CDPipeline page lists its Stages by; `false`: the Stage lacks it. */
+  labelled?: boolean;
 }
 
 export function makeStage({
@@ -454,10 +459,15 @@ export function makeStage({
   namespace = DEMO_STAGE_NAMESPACE,
   order = 0,
   platformNamespace = DEMO_NAMESPACE,
+  labelled = true,
 }: StageOptions = {}): KubeObject {
   return {
     kind: k8sStageConfig.kind,
-    metadata: { name: getStageResourceName(cdPipeline, name), namespace: platformNamespace },
+    metadata: {
+      name: getStageResourceName(cdPipeline, name),
+      namespace: platformNamespace,
+      ...(labelled ? { labels: { [stageLabels.cdPipeline]: cdPipeline } } : {}),
+    },
     spec: { cdPipeline, name, namespace, order, ...(clusterName === undefined ? {} : { clusterName }) },
   };
 }
@@ -529,3 +539,37 @@ export function makeFindingsOf(
 }
 
 export const idOfFindingUrl = (url: string) => Number(url.split("/").pop());
+
+export function countsOf(found: Partial<SeverityCounts>): SeverityCounts {
+  return { ...NO_FINDING_COUNTS, ...found };
+}
+
+/** A runtime test of the namespace of `product` (named `<cluster>/<namespace>`): its findings belong to that product. */
+export function makeProductRuntimeTest(product: DefectDojoProduct, overrides: RuntimeTestOverrides): DefectDojoTest {
+  const [cluster, namespace] = product.name.split("/");
+  return makeRuntimeTest({
+    cluster,
+    namespace,
+    ...overrides,
+    product: { id: product.id, name: product.name, url: product.url },
+  });
+}
+
+export function spyOnReads(defectDojo: FakeDefectDojo) {
+  return [
+    vi.spyOn(defectDojo, "listTests"),
+    vi.spyOn(defectDojo, "getSeverityCounts"),
+    vi.spyOn(defectDojo, "listFindings"),
+  ];
+}
+
+export function findingsOptions(
+  findingsByTest: readonly [DefectDojoTest, readonly DefectDojoSeverity[]][]
+): FakeDefectDojoOptions {
+  return {
+    tests: findingsByTest.map(([test]) => test),
+    findings: Object.fromEntries(
+      findingsByTest.map(([test, severities]) => [test.id, makeFindingsOf(test, severities)])
+    ),
+  };
+}

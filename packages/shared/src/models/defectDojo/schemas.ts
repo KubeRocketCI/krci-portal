@@ -514,3 +514,23 @@ export const environmentSummarySchema = z.discriminatedUnion("state", [
     applications: z.array(environmentApplicationSchema).nullable(),
   }),
 ]);
+
+/** The CDPipeline as the route of its page names it. The server reads its Stages and every tag. */
+export const pipelineEnvironmentsInputSchema = environmentSummaryInputSchema.omit({ stage: true });
+
+/** The namespace product of one Environment of a CDPipeline, counted as on its Stage page. */
+export const pipelineEnvironmentRuntimeSchema = z.discriminatedUnion("state", [
+  /** No runtime test of the namespace: the security operator has not reported it. */
+  z.object({ state: z.literal("noScanData") }),
+  ...environmentRuntimeSchema.options,
+]);
+
+export const pipelineEnvironmentsSchema = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("notConfigured") }),
+  z.object({ state: z.literal("unreachable") }),
+  z.object({
+    state: z.literal("data"),
+    /** In the order of the Environments; `stage` is the Stage's `spec.name`. */
+    environments: z.array(z.object({ stage: z.string(), runtime: pipelineEnvironmentRuntimeSchema })),
+  }),
+]);

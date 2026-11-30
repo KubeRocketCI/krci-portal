@@ -20,6 +20,9 @@ import type {
   overviewCodebaseSchema,
   overviewNamespaceSchema,
   overviewScanSchema,
+  pipelineEnvironmentRuntimeSchema,
+  pipelineEnvironmentsInputSchema,
+  pipelineEnvironmentsSchema,
   platformFindingSchema,
   platformFindingsListSchema,
   runtimeContainerRefSchema,
@@ -137,3 +140,9 @@ export type EnvironmentApplication = z.infer<typeof environmentApplicationSchema
 export type EnvironmentContainer = z.infer<typeof environmentContainerSchema>;
 
 export type RunningEnvironmentContainer = Extract<EnvironmentContainer, { state: "running" }>;
+
+export type PipelineEnvironmentsInput = z.infer<typeof pipelineEnvironmentsInputSchema>;
+
+export type PipelineEnvironmentRuntime = z.infer<typeof pipelineEnvironmentRuntimeSchema>;
+
+export type PipelineEnvironments = z.infer<typeof pipelineEnvironmentsSchema>;

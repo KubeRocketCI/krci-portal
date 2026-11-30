@@ -9,6 +9,7 @@ import { ChevronRight, ShieldAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { Card } from "@/core/components/ui/card";
 import { LoadingSpinner } from "@/core/components/ui/LoadingSpinner";
+import { ABOVE_STRETCHED_LINK } from "@/core/constants/stretched-link";
 import {
   DEFECTDOJO_STATE_TEXT,
   LEVEL_META,
@@ -75,16 +76,11 @@ function LevelPhrase({ phrase }: { phrase: LinePhrase }) {
   }
 }
 
-/** The Retry button sits above the stretched link that covers the row, also while it is disabled. */
 function Failure({ text, onRetry, isRetrying }: { text: string; onRetry: () => void; isRetrying: boolean }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
       <span className="text-destructive truncate text-xs">{text}</span>
-      <RetryIconButton
-        className="pointer-events-auto relative z-10 disabled:pointer-events-auto"
-        onRetry={onRetry}
-        isRetrying={isRetrying}
-      />
+      <RetryIconButton className={ABOVE_STRETCHED_LINK} onRetry={onRetry} isRetrying={isRetrying} />
     </span>
   );
 }

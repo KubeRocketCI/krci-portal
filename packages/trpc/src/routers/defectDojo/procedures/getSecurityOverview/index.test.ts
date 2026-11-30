@@ -7,7 +7,7 @@ import {
 } from "@my-project/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockedContext } from "../../../../__mocks__/context.js";
-import type { DefectDojoProduct, DefectDojoTest } from "../../../../clients/defectDojo/index.js";
+import type { DefectDojoTest } from "../../../../clients/defectDojo/index.js";
 import { K8sClient } from "../../../../clients/k8s/index.js";
 import { createCaller } from "../../../index.js";
 import {
@@ -17,7 +17,7 @@ import {
   givenCluster,
   makeFindingsOf,
   makeNamespaceProduct,
-  makeRuntimeTest,
+  makeProductRuntimeTest,
   makeStage,
   type FakeDefectDojo,
   type FakeDefectDojoOptions,
@@ -40,24 +40,8 @@ const DEV = makeNamespaceProduct(4, "in-cluster", "demo-dev", [
 ]);
 const ARGOCD = makeNamespaceProduct(1, "in-cluster", "argocd");
 
-/** A runtime test of a namespace product: its findings belong to that product. */
-function runtimeTestOf(
-  product: DefectDojoProduct,
-  id: number,
-  overrides: Parameters<typeof makeRuntimeTest>[0] = { id }
-) {
-  const [cluster, namespace] = product.name.split("/");
-  return makeRuntimeTest({
-    ...overrides,
-    id,
-    cluster,
-    namespace,
-    product: { id: product.id, name: product.name, url: product.url },
-  });
-}
-
-const DEV_VULNERABILITIES = runtimeTestOf(DEV, 10);
-const DEV_SECRETS = runtimeTestOf(DEV, 11, { id: 11, reportKind: "exposedsecretreport" });
+const DEV_VULNERABILITIES = makeProductRuntimeTest(DEV, { id: 10 });
+const DEV_SECRETS = makeProductRuntimeTest(DEV, { id: 11, reportKind: "exposedsecretreport" });
 
 function givenDefectDojo(options: FakeDefectDojoOptions = {}): FakeDefectDojo {
   doubles.defectDojo = createFakeDefectDojo({
@@ -162,10 +146,10 @@ describe("defectDojo.getSecurityOverview", () => {
       ]);
       const EDGE = makeNamespaceProduct(9, "edge", "ingress");
       const tests = [
-        runtimeTestOf(ARGOCD, 20),
-        runtimeTestOf(OTHER, 21),
-        runtimeTestOf(QA, 22),
-        runtimeTestOf(EDGE, 23),
+        makeProductRuntimeTest(ARGOCD, { id: 20 }),
+        makeProductRuntimeTest(OTHER, { id: 21 }),
+        makeProductRuntimeTest(QA, { id: 22 }),
+        makeProductRuntimeTest(EDGE, { id: 23 }),
       ];
       givenDefectDojo({
         products: [ARGOCD, DEV, OTHER, QA, EDGE],
@@ -232,7 +216,7 @@ describe("defectDojo.getSecurityOverview", () => {
 
   describe("a triaged state", () => {
     it("counts the findings of that state; a secret of a closed test is no vulnerability and is not shown, as on the lists", async () => {
-      const CLOSED_SECRETS = runtimeTestOf(DEV, 12, { id: 12, reportKind: "exposedsecretreport", buildId: "" });
+      const CLOSED_SECRETS = makeProductRuntimeTest(DEV, { id: 12, reportKind: "exposedsecretreport", buildId: "" });
       const falsePositive = (test: DefectDojoTest, id: number, severity: DefectDojoSeverity) =>
         findingOf(id, test.id, severity, {
           product: { id: test.product.id, url: test.product.url },

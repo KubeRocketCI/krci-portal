@@ -1,6 +1,7 @@
 import {
   DEFECTDOJO_MAX_PAGE_SIZE,
   PLATFORM_LIST_DEFAULT_PAGE_SIZE,
+  TRIAGED_RUNTIME_SCAN_LIMIT,
   type DefectDojoFindingState,
   type DefectDojoLevel,
   type RuntimeReportKind,
@@ -52,6 +53,9 @@ export const LEVEL_META: Record<DefectDojoLevel, LevelMeta> = {
     findings: "Runtime findings",
   },
 };
+
+/** Said where the exposed secrets come from a list that was cut. */
+export const SECRETS_TRUNCATED_NOTE = `More than ${TRIAGED_RUNTIME_SCAN_LIMIT} exposed secrets: the ones past that count as vulnerabilities.`;
 
 /** Said where a Runtime part is not asked for under Mitigated. */
 export const RUNTIME_WITHOUT_MITIGATED_NOTE =

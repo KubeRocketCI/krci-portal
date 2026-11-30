@@ -4,9 +4,54 @@ import {
   environmentSummaryInputSchema,
   exposedSecretsInputSchema,
   findingsScopeSchema,
+  pipelineEnvironmentsInputSchema,
+  pipelineEnvironmentsSchema,
   securityOverviewCodebasesInputSchema,
   securityOverviewInputSchema,
 } from "./schemas.js";
+
+describe("pipelineEnvironmentsInputSchema", () => {
+  it("takes the CDPipeline as the route of its page names it", () => {
+    const input = { namespace: "krci", cdPipeline: "demo" };
+
+    expect(pipelineEnvironmentsInputSchema.parse(input)).toEqual(input);
+  });
+
+  it("refuses a Stage, a tag or a DefectDojo id sent along, and a value that is no Kubernetes name", () => {
+    const pipeline = { namespace: "krci", cdPipeline: "demo" };
+
+    expect(pipelineEnvironmentsInputSchema.safeParse({ ...pipeline, stages: ["dev"] }).success).toBe(false);
+    expect(pipelineEnvironmentsInputSchema.safeParse({ ...pipeline, tags: ["k8s-namespace:demo-dev"] }).success).toBe(
+      false
+    );
+    expect(pipelineEnvironmentsInputSchema.safeParse({ ...pipeline, productIds: [4] }).success).toBe(false);
+    expect(pipelineEnvironmentsInputSchema.safeParse({ ...pipeline, cdPipeline: "demo/../other" }).success).toBe(false);
+  });
+});
+
+describe("pipelineEnvironmentsSchema", () => {
+  it("gives each Environment no scan data or the runtime states of its Stage page", () => {
+    const answer = {
+      state: "data",
+      environments: [
+        { stage: "nightly", runtime: { state: "noScanData" } },
+        { stage: "stopped", runtime: { state: "notRunning", url: "https://dd.example.test/asset/9" } },
+        {
+          stage: "qa",
+          runtime: { state: "clean", url: "https://dd.example.test/asset/5", lastUpload: "2026-11-23T10:00:00Z" },
+        },
+      ],
+    };
+
+    expect(pipelineEnvironmentsSchema.parse(answer)).toEqual(answer);
+    expect(
+      pipelineEnvironmentsSchema.safeParse({
+        state: "data",
+        environments: [{ stage: "dev", runtime: { state: "unreachable" } }],
+      }).success
+    ).toBe(false);
+  });
+});
 
 describe("environmentSummaryInputSchema", () => {
   it("takes the Stage as the route of the Stage page names it", () => {

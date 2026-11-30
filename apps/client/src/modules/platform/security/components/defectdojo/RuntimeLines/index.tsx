@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { DEFECTDOJO_LEVEL_SCAN_TYPES, TRIAGED_RUNTIME_SCAN_LIMIT, type SeverityCounts } from "@my-project/shared";
+import { DEFECTDOJO_LEVEL_SCAN_TYPES, type SeverityCounts } from "@my-project/shared";
 import { CardLineRow } from "../CardLineRow";
-import { RUNTIME_REPORT_KIND_LABELS } from "../constants";
+import { RUNTIME_REPORT_KIND_LABELS, SECRETS_TRUNCATED_NOTE } from "../constants";
 
 export interface RuntimeLinesProps {
   vulnerabilities: Readonly<SeverityCounts>;
@@ -39,11 +39,7 @@ export function RuntimeLines({
         counts={secrets}
         link={secretsLink}
       />
-      {secretsTruncated && (
-        <p className="text-muted-foreground text-xs">
-          More than {TRIAGED_RUNTIME_SCAN_LIMIT} exposed secrets: the ones past that count as vulnerabilities.
-        </p>
-      )}
+      {secretsTruncated && <p className="text-muted-foreground text-xs">{SECRETS_TRUNCATED_NOTE}</p>}
     </>
   );
 }
