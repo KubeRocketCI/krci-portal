@@ -2,7 +2,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FilterContext } from "./context";
 import { ApplyFilterValuesOptions, FilterContextValue, FilterProviderProps, FilterValueMap } from "./types";
-import { getNonDefaultFilterValues } from "./utils";
+import { getNonDefaultFilterValues, readUrlFilterValue } from "./utils";
 import { useAppForm } from "@/core/components/form";
 import { useStore } from "@tanstack/react-form";
 
@@ -53,9 +53,8 @@ export const FilterProvider = <Item, Values extends FilterValueMap>({
 
     const mergedValues = { ...defaultValues };
 
-    // Merge URL search params with default values
     filterKeys.forEach((key) => {
-      const urlValue = searchParams[key];
+      const urlValue = readUrlFilterValue(searchParams[key], defaultValues[key]);
       if (urlValue !== undefined) {
         mergedValues[key as keyof Values] = urlValue as Values[keyof Values];
       }

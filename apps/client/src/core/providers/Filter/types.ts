@@ -11,6 +11,7 @@ export type MatchFunctions<Item, Values extends FilterValueMap> = {
 
 export interface FilterProviderProps<Item, Values extends FilterValueMap> {
   children: ReactNode;
+  /** With `syncWithUrl`, a URL value is read in the shape of its default; see `readUrlFilterValue`. */
   defaultValues: Values;
   matchFunctions: MatchFunctions<Item, Values>;
   syncWithUrl?: boolean;
