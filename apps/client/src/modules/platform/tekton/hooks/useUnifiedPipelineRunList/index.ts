@@ -96,21 +96,29 @@ export function useUnifiedPipelineRunList(options?: UseUnifiedPipelineRunListOpt
 
   const statusFilter = React.useMemo(() => resolvePipelineRunStatusFilter(status ?? "all"), [status]);
 
-  // An unsafe search term disables history; dropping the clause would match every run.
-  const searchTermIsSafe = isSafeCELStringContent(searchTerm?.trim() ?? "");
+  // Unsafe CEL string content: the annotation builders throw, `buildNameSearchFilter` returns undefined.
+  // An unsafe value disables history: dropping its clause would widen the query.
+  // Codebases of a payload pipeline type are not in the CEL filter (`buildCodebaseFilter`).
+  const historyFilterValuesAreSafe = [
+    searchTerm?.trim() ?? "",
+    pipelineType ?? "",
+    ...(isCodebaseInPayloadType(pipelineType) ? [] : (codebases ?? [])),
+    ...Object.entries(labels ?? {}).flat(),
+  ].every(isSafeCELStringContent);
 
   const celFilter = React.useMemo(() => {
+    if (!historyFilterValuesAreSafe) return undefined;
     const labelFilter = labels && Object.keys(labels).length > 0 ? buildAnnotationsFilter(labels) : undefined;
     const nameFilter = searchTerm ? buildNameSearchFilter(searchTerm) : undefined;
     const typeFilter = buildPipelineTypeFilter(pipelineType ?? "");
     const codebaseFilter = buildCodebaseFilter(codebases ?? [], pipelineType);
     const parts = [labelFilter, nameFilter, statusFilter.historyFilter, typeFilter, codebaseFilter].filter(Boolean);
     return parts.length > 0 ? parts.join(" && ") : undefined;
-  }, [labels, searchTerm, statusFilter, pipelineType, codebases]);
+  }, [historyFilterValuesAreSafe, labels, searchTerm, statusFilter, pipelineType, codebases]);
 
   const historyEnabled =
     enabled &&
-    searchTermIsSafe &&
+    historyFilterValuesAreSafe &&
     statusFilter.historyEnabled &&
     (!namespaces?.length || namespaces.includes(namespace));
 

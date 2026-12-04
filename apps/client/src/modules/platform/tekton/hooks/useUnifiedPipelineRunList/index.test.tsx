@@ -112,6 +112,53 @@ describe("useUnifiedPipelineRunList", () => {
     expect(mocks.getPipelineRunResults).not.toHaveBeenCalled();
   });
 
+  it("disables history for an unsafe pipeline type instead of throwing", async () => {
+    const { result } = renderUnifiedList({ pipelineType: "x'y" });
+
+    await waitFor(() => expect(result.current.isHistoryLoading).toBe(false));
+
+    expect(result.current.mergedPipelineRuns).toHaveLength(0);
+    expect(mocks.getPipelineRunResults).not.toHaveBeenCalled();
+  });
+
+  it("disables history for an unsafe codebase instead of throwing", async () => {
+    const { result } = renderUnifiedList({ codebases: ["my-app", "x'y"] });
+
+    await waitFor(() => expect(result.current.isHistoryLoading).toBe(false));
+
+    expect(result.current.mergedPipelineRuns).toHaveLength(0);
+    expect(mocks.getPipelineRunResults).not.toHaveBeenCalled();
+  });
+
+  it("queries history for an unsafe codebase of a payload pipeline type", async () => {
+    const { result } = renderUnifiedList({ pipelineType: "deploy", codebases: ["x'y"] });
+
+    await waitFor(() => expect(result.current.mergedPipelineRuns).toHaveLength(1));
+    expect(mocks.getPipelineRunResults).toHaveBeenCalledWith(
+      expect.objectContaining({ filter: expect.not.stringContaining("x'y") })
+    );
+  });
+
+  it("disables history for an unsafe label value instead of throwing", async () => {
+    const { result } = renderUnifiedList({ labels: { "tekton.dev/pipeline": "x'y" } });
+
+    await waitFor(() => expect(result.current.isHistoryLoading).toBe(false));
+
+    expect(result.current.mergedPipelineRuns).toHaveLength(0);
+    expect(mocks.getPipelineRunResults).not.toHaveBeenCalled();
+  });
+
+  it("queries history with the pipeline type and codebase filters for safe values", async () => {
+    const { result } = renderUnifiedList({ pipelineType: "build", codebases: ["my-app"] });
+
+    await waitFor(() => expect(result.current.mergedPipelineRuns).toHaveLength(1));
+    expect(mocks.getPipelineRunResults).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filter: expect.stringMatching(/pipelinetype"\] == 'build'.*codebase"\] == 'my-app'/),
+      })
+    );
+  });
+
   it("queries history and builds a name filter for a safe search term", async () => {
     const { result } = renderUnifiedList({ searchTerm: "my-build" });
 
