@@ -11,23 +11,6 @@ export const ALL_FILTER_VALUE = "__all__";
 
 export const ALL_OPTION: SelectOption = { label: "All", value: ALL_FILTER_VALUE };
 
-/**
- * `normalizeUrlValues` of a fleet list page. The router JSON-parses each search value, so a hand-typed
- * `?agentProfile=007` arrives as the number 7 and `=null` as null. A filter value that is not a string is taken from the
- * URL text instead. The Filter provider passes every filter key: it merges the default values first.
- */
-export function withRawSearchValues<Values extends Record<string, string>>(searchStr: string) {
-  const raw = new URLSearchParams(searchStr);
-  return (values: Partial<Values>): Partial<Values> => {
-    const restored = { ...values };
-    for (const name of Object.keys(restored) as (keyof Values & string)[]) {
-      const text = raw.get(name);
-      if (text !== null && typeof restored[name] !== "string") restored[name] = text as Values[typeof name];
-    }
-    return restored;
-  };
-}
-
 export const exactMatch =
   (valueOf: (actor: ActorRow) => string | undefined) =>
   (actor: ActorRow, value: string): boolean =>

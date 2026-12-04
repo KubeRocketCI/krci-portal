@@ -1,5 +1,4 @@
 import React from "react";
-import { useRouterState } from "@tanstack/react-router";
 import { Bot } from "lucide-react";
 import type { ActorRow, ReadyFleet } from "@my-project/shared";
 import { FilterProvider } from "@/core/providers/Filter";
@@ -10,7 +9,7 @@ import { FleetPage } from "../../../components/FleetPage";
 import { FleetEmpty } from "../../../components/FleetStatePanel";
 import { ViewToggle } from "../../../components/ViewToggle";
 import { PAGE_DESCRIPTION } from "../../../constants/hints";
-import { agentRows, withRawSearchValues } from "../../../utils/fleetFilter";
+import { agentRows } from "../../../utils/fleetFilter";
 import { AgentCodebaseGroups } from "./components/AgentCodebaseGroups";
 import { agentFilterDefaultValues, agentMatchFunctions } from "./components/AgentFilter/constants";
 import type { AgentFilterValues } from "./components/AgentFilter/types";
@@ -32,15 +31,11 @@ function Agents({ fleet }: { fleet: ReadyFleet }) {
 }
 
 export default function FactoryAgentsPage() {
-  const searchStr = useRouterState({ select: (state) => state.location.searchStr });
-  const normalizeUrlValues = React.useMemo(() => withRawSearchValues<AgentFilterValues>(searchStr), [searchStr]);
-
   return (
     <ViewModeContextProvider entityID={AGENTS_VIEW_ENTITY_ID} defaultViewMode={VIEW_MODES.TABLE}>
       <FilterProvider<ActorRow, AgentFilterValues>
         defaultValues={agentFilterDefaultValues}
         matchFunctions={agentMatchFunctions}
-        normalizeUrlValues={normalizeUrlValues}
         syncWithUrl
       >
         <FleetPage icon={Bot} title="Agents" description={PAGE_DESCRIPTION.agents} breadcrumbs={[{ label: "Agents" }]}>
