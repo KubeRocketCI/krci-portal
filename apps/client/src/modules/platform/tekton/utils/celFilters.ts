@@ -96,6 +96,14 @@ export function isCodebaseInPayloadType(activePipelineType: string | undefined):
   return activePipelineType === pipelineType.deploy || activePipelineType === pipelineType.clean;
 }
 
+/**
+ * True when every PipelineRun of the pipeline type carries the `app.edp.epam.com/codebase` label.
+ * Only the build and review TriggerTemplates of edp-tekton set it.
+ */
+export function isCodebaseInLabelType(activePipelineType: string | undefined): boolean {
+  return activePipelineType === pipelineType.build || activePipelineType === pipelineType.review;
+}
+
 export function buildCodebaseFilter(codebases: string[], activePipelineType: string | undefined): string | undefined {
   if (!codebases || codebases.length === 0) return undefined;
   if (isCodebaseInPayloadType(activePipelineType)) return undefined;

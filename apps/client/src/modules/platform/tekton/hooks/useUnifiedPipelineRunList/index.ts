@@ -14,6 +14,7 @@ import {
   buildCodebaseFilter,
   buildNameSearchFilter,
   buildPipelineTypeFilter,
+  isCodebaseInLabelType,
   isCodebaseInPayloadType,
 } from "@/modules/platform/tekton/utils/celFilters";
 import {
@@ -36,7 +37,7 @@ export interface HistoryPage {
  *
  * @param searchTerm - Debounced by the caller.
  * @param pipelineType - Label value, e.g. "build", "review", "deploy".
- * @param codebases - Not applied as a label selector or CEL filter for the `deploy` and `clean` pipeline types.
+ * @param codebases - No CEL filter for the `deploy` and `clean` pipeline types.
  * @param namespaces - History covers the default namespace only; a selection without it disables the history query.
  */
 export interface PipelineRunQueryFilters {
@@ -78,12 +79,18 @@ export function useUnifiedPipelineRunList(options?: UseUnifiedPipelineRunListOpt
     }))
   );
 
-  // Multi-codebase selection can't be expressed as K8s equality label selectors, so it's
-  // handled by the FilterProvider matchFunction instead of the watch.
+  // The watch selector is equality-only: it takes the codebase label for exactly one selected codebase
+  // of a pipeline type whose every run carries that label. In every other case the FilterProvider
+  // matchFunction filters live runs by codebase. A codebase label in `labels` is not replaced.
   const watchLabels = React.useMemo(() => {
     const merged: Record<string, string> = { ...labels };
     if (pipelineType && pipelineType !== "all") merged[pipelineRunLabels.pipelineType] = pipelineType;
-    if (!isCodebaseInPayloadType(pipelineType) && codebases && codebases.length === 1) {
+    if (
+      isCodebaseInLabelType(pipelineType) &&
+      codebases &&
+      codebases.length === 1 &&
+      !(pipelineRunLabels.codebase in merged)
+    ) {
       merged[pipelineRunLabels.codebase] = codebases[0];
     }
     return merged;
