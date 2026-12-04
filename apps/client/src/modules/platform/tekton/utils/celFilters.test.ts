@@ -6,6 +6,7 @@ import {
   buildSummaryStatusClause,
   buildPipelineTypeFilter,
   buildCodebaseFilter,
+  isCodebaseInLabelType,
 } from "./celFilters";
 
 describe("buildPipelineRunNameFilter", () => {
@@ -157,6 +158,31 @@ describe("buildPipelineTypeFilter", () => {
 
   test("throws when the value contains a single quote", () => {
     expect(() => buildPipelineTypeFilter("name'inj")).toThrow();
+  });
+});
+
+describe("isCodebaseInLabelType", () => {
+  test.each(["build", "review"])("returns true for '%s'", (activePipelineType) => {
+    expect(isCodebaseInLabelType(activePipelineType)).toBe(true);
+  });
+
+  test.each(["deploy", "clean"])("returns false for the payload type '%s'", (activePipelineType) => {
+    expect(isCodebaseInLabelType(activePipelineType)).toBe(false);
+  });
+
+  test.each(["security", "release", "tests"])(
+    "returns false for '%s', whose runs have no codebase label",
+    (activePipelineType) => {
+      expect(isCodebaseInLabelType(activePipelineType)).toBe(false);
+    }
+  );
+
+  test.each(["all", "", undefined])("returns false for the unset type %j", (activePipelineType) => {
+    expect(isCodebaseInLabelType(activePipelineType)).toBe(false);
+  });
+
+  test.each(["Build", "custom"])("returns false for the unknown type '%s'", (activePipelineType) => {
+    expect(isCodebaseInLabelType(activePipelineType)).toBe(false);
   });
 });
 
