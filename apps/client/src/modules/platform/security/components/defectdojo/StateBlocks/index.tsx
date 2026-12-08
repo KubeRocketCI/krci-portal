@@ -7,6 +7,7 @@ import { Badge } from "@/core/components/ui/badge";
 import { Button } from "@/core/components/ui/button";
 import { cn } from "@/core/utils/classname";
 import { EDP_OPERATOR_GUIDE } from "@/k8s/constants/docs-urls";
+import { CLEAN_BADGE_CLASSES } from "../../../constants/severity";
 import { DEFECTDOJO_STATE_TEXT, NO_VALUE } from "../constants";
 import { formatScanTime } from "../utils";
 
@@ -172,7 +173,7 @@ export function NoFindingsBadge({
   className?: string;
 }) {
   return (
-    <Badge variant="success" className={className}>
+    <Badge variant="outline" className={cn(CLEAN_BADGE_CLASSES.combined, CLEAN_BADGE_CLASSES.border, className)}>
       <CircleCheck aria-hidden />
       {label}
     </Badge>

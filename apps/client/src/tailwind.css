@@ -72,6 +72,52 @@
   --status-suspended: #766f94;
   --status-missing: #ff8a00;
   --status-unknown: #a2a7b7;
+
+  /*
+    Severity palette. Every value is explicit, with no alpha: a chip never depends on what sits behind it. Rules for
+    the code that draws a severity:
+    - Text never wears a fill colour. A figure or word in a severity colour uses `severity-NAME-soft-foreground`
+      (at least 7.1:1 on its chip background); a fill is for marks and for filled labels only.
+    - No per-surface hex: components read the tokens.
+    - A Medium mark on a white card is 2.01:1, so a Medium mark always has a word or a figure beside it. The one
+      exception is the thin bar of the Deployment page cards, where the hover and the accessible name of the card's
+      link carry it.
+    - Calm: a severity fill never carries the loudest pixel on a page; `--primary` and `--destructive` stay more
+      saturated than every severity fill.
+    Clean has no fill or foreground token: a bar draws Clean with `--border`; the Clean chip is the
+    `severity-clean-soft` triple.
+  */
+  /* fills: bars, marks, solid chips */
+  --severity-critical: oklch(45% 0.134 25.3);
+  --severity-high: oklch(62% 0.148 54.7);
+  --severity-medium: oklch(78% 0.115 86);
+  --severity-low: oklch(52% 0.109 250.1);
+  --severity-info: oklch(66% 0.014 266.6);
+  /* label printed on a fill */
+  --severity-critical-foreground: #ffffff;
+  --severity-high-foreground: #211208;
+  --severity-medium-foreground: #1c1505;
+  --severity-low-foreground: #ffffff;
+  --severity-info-foreground: #0f1624;
+  /* tinted chip: background, text, hairline */
+  --severity-critical-soft: oklch(95.5% 0.022 24.4);
+  --severity-critical-soft-foreground: oklch(41.9% 0.139 25.1);
+  --severity-critical-soft-border: oklch(87% 0.055 25.2);
+  --severity-high-soft: oklch(95.5% 0.026 54.6);
+  --severity-high-soft-foreground: oklch(42% 0.102 55.4);
+  --severity-high-soft-border: oklch(86.9% 0.056 54.5);
+  --severity-medium-soft: oklch(95.4% 0.03 85.6);
+  --severity-medium-soft-foreground: oklch(42.1% 0.085 85.7);
+  --severity-medium-soft-border: oklch(86.9% 0.054 85.6);
+  --severity-low-soft: oklch(95.5% 0.022 248.1);
+  --severity-low-soft-foreground: oklch(42.1% 0.118 249.8);
+  --severity-low-soft-border: oklch(87.1% 0.055 250.1);
+  --severity-info-soft: oklch(96% 0.003 247.9);
+  --severity-info-soft-foreground: oklch(40% 0.011 258.4);
+  --severity-info-soft-border: oklch(87.9% 0.006 264.5);
+  --severity-clean-soft: oklch(95.5% 0.03 159.1);
+  --severity-clean-soft-foreground: oklch(42.2% 0.098 158);
+  --severity-clean-soft-border: oklch(87.1% 0.055 158.3);
 }
 
 .dark {
@@ -127,6 +173,38 @@
   --shadow-lg: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 4px 6px -1px hsl(0 0% 0% / 0.1);
   --shadow-xl: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 8px 10px -1px hsl(0 0% 0% / 0.1);
   --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
+
+  /* fills: bars, marks, solid chips */
+  --severity-critical: oklch(58% 0.174 26.2);
+  --severity-high: oklch(73% 0.14 57.9);
+  --severity-medium: oklch(87.9% 0.12 94);
+  --severity-low: oklch(68.9% 0.125 258.2);
+  --severity-info: oklch(55.9% 0.013 269.5);
+  /* label printed on a fill */
+  --severity-critical-foreground: #ffffff;
+  --severity-high-foreground: #201208;
+  --severity-medium-foreground: #1a1606;
+  --severity-low-foreground: #0d1624;
+  --severity-info-foreground: #ffffff;
+  /* tinted chip: background, text, hairline */
+  --severity-critical-soft: oklch(33% 0.05 25.7);
+  --severity-critical-soft-foreground: oklch(83.9% 0.086 26.1);
+  --severity-critical-soft-border: oklch(44% 0.086 26);
+  --severity-high-soft: oklch(33.1% 0.05 58.7);
+  --severity-high-soft-foreground: oklch(83.9% 0.095 57.7);
+  --severity-high-soft-border: oklch(43.9% 0.085 57.5);
+  --severity-medium-soft: oklch(33.1% 0.05 93.8);
+  --severity-medium-soft-foreground: oklch(84% 0.096 93.9);
+  --severity-medium-soft-border: oklch(44% 0.085 93.8);
+  --severity-low-soft: oklch(33% 0.05 257.9);
+  --severity-low-soft-foreground: oklch(84.1% 0.078 257.5);
+  --severity-low-soft-border: oklch(44.1% 0.085 258.1);
+  --severity-info-soft: oklch(34% 0.006 258.4);
+  --severity-info-soft-foreground: oklch(84.1% 0.009 258.3);
+  --severity-info-soft-border: oklch(46% 0.008 268.5);
+  --severity-clean-soft: oklch(32.9% 0.05 157.5);
+  --severity-clean-soft-foreground: oklch(84% 0.096 158);
+  --severity-clean-soft-border: oklch(43.9% 0.084 158);
 }
 
 @theme inline {
@@ -172,6 +250,34 @@
   --color-status-suspended: var(--status-suspended);
   --color-status-missing: var(--status-missing);
   --color-status-unknown: var(--status-unknown);
+  --color-severity-critical: var(--severity-critical);
+  --color-severity-high: var(--severity-high);
+  --color-severity-medium: var(--severity-medium);
+  --color-severity-low: var(--severity-low);
+  --color-severity-info: var(--severity-info);
+  --color-severity-critical-foreground: var(--severity-critical-foreground);
+  --color-severity-high-foreground: var(--severity-high-foreground);
+  --color-severity-medium-foreground: var(--severity-medium-foreground);
+  --color-severity-low-foreground: var(--severity-low-foreground);
+  --color-severity-info-foreground: var(--severity-info-foreground);
+  --color-severity-critical-soft: var(--severity-critical-soft);
+  --color-severity-critical-soft-foreground: var(--severity-critical-soft-foreground);
+  --color-severity-critical-soft-border: var(--severity-critical-soft-border);
+  --color-severity-high-soft: var(--severity-high-soft);
+  --color-severity-high-soft-foreground: var(--severity-high-soft-foreground);
+  --color-severity-high-soft-border: var(--severity-high-soft-border);
+  --color-severity-medium-soft: var(--severity-medium-soft);
+  --color-severity-medium-soft-foreground: var(--severity-medium-soft-foreground);
+  --color-severity-medium-soft-border: var(--severity-medium-soft-border);
+  --color-severity-low-soft: var(--severity-low-soft);
+  --color-severity-low-soft-foreground: var(--severity-low-soft-foreground);
+  --color-severity-low-soft-border: var(--severity-low-soft-border);
+  --color-severity-info-soft: var(--severity-info-soft);
+  --color-severity-info-soft-foreground: var(--severity-info-soft-foreground);
+  --color-severity-info-soft-border: var(--severity-info-soft-border);
+  --color-severity-clean-soft: var(--severity-clean-soft);
+  --color-severity-clean-soft-foreground: var(--severity-clean-soft-foreground);
+  --color-severity-clean-soft-border: var(--severity-clean-soft-border);
   --font-sans: Inter, sans-serif;
   --font-mono: JetBrains Mono, monospace;
   --font-serif: Source Serif 4, serif;

@@ -1,7 +1,7 @@
 import type { FindingPlace, StageRef } from "@my-project/shared";
-import { Boxes, FolderGit2 } from "lucide-react";
 import { CellLink } from "@/core/components/Table/components/CellLink";
 import { TextWithTooltip } from "@/core/components/TextWithTooltip";
+import { ENTITY_ICON } from "@/k8s/constants/entity-icons";
 import { PATH_CDPIPELINE_STAGE_DETAILS_FULL } from "@/modules/platform/cdpipelines/pages/stage-details/route";
 import { PATH_PROJECT_DETAILS_FULL } from "@/modules/platform/codebases/pages/details/route";
 import { NO_VALUE } from "../constants";
@@ -41,7 +41,7 @@ export function CodebaseLink({ clusterName, namespace, codebase, environment, ic
       to={PATH_PROJECT_DETAILS_FULL}
       params={{ clusterName, namespace, name: codebase }}
       search={{ tab: "findings", ...(environment ?? {}) }}
-      icon={FolderGit2}
+      icon={ENTITY_ICON.project}
       {...(iconOnly ? labelledLinkProps(label) : { text: codebase, "aria-label": label })}
     />
   );
@@ -60,7 +60,7 @@ export function EnvironmentLink({ clusterName, namespace, environment }: Environ
       to={PATH_CDPIPELINE_STAGE_DETAILS_FULL}
       params={{ clusterName, namespace, cdPipeline: environment.cdPipeline, stage: environment.stage }}
       text={environmentLabel(environment)}
-      icon={Boxes}
+      icon={ENTITY_ICON.stage}
       aria-label={`Environment ${environmentLabel(environment)}`}
     />
   );
