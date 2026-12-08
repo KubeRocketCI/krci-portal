@@ -528,6 +528,7 @@
       "input": {
         "level": "runtime",
         "clusters": ["no-such-cluster"],
+        "workloadNamespace": "gone",
         "state": "active",
         "namespace": "krci",
         "page": 0,

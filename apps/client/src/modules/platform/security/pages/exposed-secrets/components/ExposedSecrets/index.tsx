@@ -9,18 +9,19 @@ import {
   type PlatformFindingsListProps,
 } from "@/modules/platform/security/components/defectdojo/PlatformFindingsList";
 import { NotConfiguredState, UnreachableState } from "@/modules/platform/security/components/defectdojo/StateBlocks";
-import { useFindingFilterData } from "@/modules/platform/security/components/defectdojo/useFindingFilterData";
+import { FindingFilter } from "@/modules/platform/security/components/defectdojo/FindingFilter";
+import { SECRET_CONTROLS } from "@/modules/platform/security/components/defectdojo/FindingFilter/constants";
 import { useExposedSecrets } from "../../hooks/useExposedSecrets";
-import type { Search } from "../../route";
-import { searchToInputs, withFilters, withPage, withRowsPerPage } from "../../utils/search";
-import { ExposedSecretsFilters } from "../ExposedSecretsFilters";
+import { useExposedSecretsInputs } from "../../hooks/useExposedSecretsInputs";
+import type { PageSearch } from "../../utils/search";
 
 /** A secret finding's title names the rule that matched; its location is a file, with a line for Code. */
 const SECRET_HEADERS: PlatformFindingsListProps["headers"] = { finding: "Rule", location: "File : line" };
 
 export interface ExposedSecretsProps {
-  search: Search;
-  onSearchChange: (search: Search) => void;
+  /** The page keys of the URL. The filters are the form's. */
+  search: PageSearch;
+  onSearchChange: (patch: PageSearch) => void;
   /** The installation namespace: its Stages, Applications and Codebases. */
   namespace: string;
   clusterName: string;
@@ -63,10 +64,9 @@ function ListCard({ level, title, input, unaskedNote, clusterName, ...listProps 
 }
 
 export function ExposedSecrets({ search, onSearchChange, namespace, clusterName }: ExposedSecretsProps) {
-  const inputs = searchToInputs(search, namespace);
+  const inputs = useExposedSecretsInputs(search, namespace);
   const code = useExposedSecrets(inputs.code);
   const runtime = useExposedSecrets(inputs.runtime);
-  const filterData = useFindingFilterData({ namespace, clusters: search.cluster });
 
   const states = [code.data?.state, runtime.data?.state];
   // refetch() runs a skipToken query and fails it ("Missing queryFn"): refetch only the lists that are asked for.
@@ -74,15 +74,10 @@ export function ExposedSecrets({ search, onSearchChange, namespace, clusterName 
     void code.refetch();
     if (inputs.runtime) void runtime.refetch();
   };
-  const onRowsPerPageChange = (rowsPerPage: number) => onSearchChange(withRowsPerPage(search, rowsPerPage));
+  const onRowsPerPageChange = (rowsPerPage: number) =>
+    onSearchChange({ rowsPerPage, codePage: undefined, runtimePage: undefined });
 
-  const filters = (
-    <ExposedSecretsFilters
-      search={search}
-      {...filterData}
-      onChange={(patch) => onSearchChange(withFilters(search, patch))}
-    />
-  );
+  const filters = <FindingFilter filterControls={SECRET_CONTROLS} installationNamespace={namespace} />;
 
   // Both lists read one DefectDojo: a missing or failing connection shows once for the page.
   const notConfigured = states.includes("notConfigured");
@@ -114,7 +109,7 @@ export function ExposedSecrets({ search, onSearchChange, namespace, clusterName 
         title="Secrets in source code"
         input={inputs.code}
         query={code}
-        onPageChange={(page) => onSearchChange(withPage(search, "code", page))}
+        onPageChange={(page) => onSearchChange({ codePage: page + 1 })}
         onRowsPerPageChange={onRowsPerPageChange}
         clusterName={clusterName}
       />
@@ -124,7 +119,7 @@ export function ExposedSecrets({ search, onSearchChange, namespace, clusterName 
         input={inputs.runtime}
         unaskedNote={RUNTIME_WITHOUT_MITIGATED_NOTE}
         query={runtime}
-        onPageChange={(page) => onSearchChange(withPage(search, "runtime", page))}
+        onPageChange={(page) => onSearchChange({ runtimePage: page + 1 })}
         onRowsPerPageChange={onRowsPerPageChange}
         clusterName={clusterName}
       />

@@ -73,7 +73,7 @@ function ContextProbe({ onContext }: { onContext: (context: FilterContext) => vo
 const runWithCodebase = (codebase: string) =>
   ({ metadata: { name: codebase, labels: { "app.edp.epam.com/codebase": codebase } } }) as unknown as PipelineRun;
 
-const renderWithContext = () => {
+const renderWithContext = (providerProps: { resetKeys?: readonly string[] } = {}) => {
   let context!: FilterContext;
   const ui = () => (
     <FilterProvider<PipelineRun, PipelineRunListFilterValues>
@@ -81,6 +81,7 @@ const renderWithContext = () => {
       defaultValues={defaultPipelineRunFilterValues}
       syncWithUrl
       normalizeUrlValues={normalizePipelineRunFilterUrlValues}
+      {...providerProps}
     >
       <ContextProbe onContext={(value) => (context = value)} />
     </FilterProvider>
@@ -96,9 +97,9 @@ const renderWithContext = () => {
 
 const lastSearch = (prev: Record<string, unknown>) => {
   const call = navigateMock.mock.calls.at(-1) as unknown as [
-    { search: (prev: Record<string, unknown>) => unknown; replace: boolean },
+    { search: (prev: Record<string, unknown>) => Record<string, unknown>; replace: boolean; resetScroll?: boolean },
   ];
-  return { search: call[0].search(prev), replace: call[0].replace };
+  return { search: call[0].search(prev), replace: call[0].replace, resetScroll: call[0].resetScroll };
 };
 
 const readValues = () => JSON.parse(screen.getByTestId("values").textContent ?? "{}");
@@ -145,6 +146,7 @@ describe("FilterProvider applyValues", () => {
     expect(lastSearch({ tab: "x", status: "failed", search: "old" })).toEqual({
       search: { tab: "x", codebases: ["codemie"], view: "v_1" },
       replace: false,
+      resetScroll: false,
     });
   });
 
@@ -170,6 +172,7 @@ describe("FilterProvider reset", () => {
     expect(lastSearch({ view: "v_1", status: "failed", codebases: ["a"] })).toEqual({
       search: { view: "v_1" },
       replace: true,
+      resetScroll: false,
     });
   });
 });
@@ -216,5 +219,64 @@ describe("FilterProvider URL to form sync", () => {
 
     expect(navigateMock).toHaveBeenCalledTimes(1);
     expect(lastSearch({}).search).toEqual({ status: "succeeded", pipelineType: "build" });
+  });
+});
+
+describe("FilterProvider scroll", () => {
+  it("keeps the scroll of the page on every filter write: a form change, a reset and applyValues", () => {
+    const getContext = renderWithContext();
+    const writes = [
+      () => getContext().form.setFieldValue("pipelineType", "build"),
+      () => getContext().reset(),
+      () => getContext().applyValues({ codebases: ["codemie"] }, { search: { view: "v_1" } }),
+    ];
+
+    for (const write of writes) {
+      navigateMock.mockClear();
+      act(write);
+
+      expect(navigateMock).toHaveBeenCalledTimes(1);
+      expect(lastSearch({}).resetScroll).toBe(false);
+    }
+  });
+});
+
+describe("FilterProvider resetKeys", () => {
+  const PAGED = { page: 4, codePage: 2, rowsPerPage: 50, tab: "x" };
+
+  it("removes the listed params in the navigation of a filter write, and keeps the others", () => {
+    const getContext = renderWithContext({ resetKeys: ["page", "codePage"] });
+    const writes = [
+      () => getContext().form.setFieldValue("pipelineType", "build"),
+      () => getContext().reset(),
+      () => getContext().applyValues({ codebases: ["codemie"] }),
+    ];
+
+    for (const write of writes) {
+      navigateMock.mockClear();
+      act(write);
+
+      expect(navigateMock).toHaveBeenCalledTimes(1);
+      const { search } = lastSearch(PAGED);
+      expect(search).toMatchObject({ rowsPerPage: 50, tab: "x" });
+      expect(search).not.toHaveProperty("page");
+      expect(search).not.toHaveProperty("codePage");
+    }
+  });
+
+  it("lets the search option of applyValues set one of them again", () => {
+    const getContext = renderWithContext({ resetKeys: ["page"] });
+
+    act(() => getContext().applyValues({ codebases: ["codemie"] }, { search: { page: 2 } }));
+
+    expect(lastSearch(PAGED).search).toMatchObject({ page: 2 });
+  });
+
+  it("leaves every other param alone when no key is listed", () => {
+    const getContext = renderWithContext();
+
+    act(() => getContext().form.setFieldValue("pipelineType", "build"));
+
+    expect(lastSearch(PAGED).search).toMatchObject(PAGED);
   });
 });

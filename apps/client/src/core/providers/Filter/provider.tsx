@@ -12,6 +12,7 @@ export const FilterProvider = <Item, Values extends FilterValueMap>({
   matchFunctions,
   syncWithUrl = false,
   normalizeUrlValues,
+  resetKeys,
 }: FilterProviderProps<Item, Values>) => {
   const navigate = useNavigate();
   // Always call useSearch unconditionally to follow React Hooks rules
@@ -81,19 +82,21 @@ export const FilterProvider = <Item, Values extends FilterValueMap>({
   // Last values acted on; store events that do not change values (focus, touched meta) are ignored.
   const lastValues = useRef<Values>(form.store.state.values);
 
-  // Replaces the filter params in the URL; params owned by others (e.g. tab, view) are kept.
+  // Replaces the filter params in the URL; params owned by others (e.g. tab, view) are kept, except `resetKeys`.
+  // A filter change does not scroll the page: the router would take it to the top, away from the filters.
   const writeFilterParams = useCallback(
     (filterParams: Partial<Values>, options?: ApplyFilterValuesOptions) => {
       pendingUrlWrites.current += 1;
       void navigate({
         search: ((prev: Record<string, unknown>) => {
           const preserved = { ...prev };
-          filterKeys.forEach((key) => {
+          [...filterKeys, ...(resetKeys ?? [])].forEach((key) => {
             delete preserved[key];
           });
           return { ...preserved, ...filterParams, ...options?.search };
         }) as never,
         replace: options?.replace ?? true,
+        resetScroll: false,
       })
         .catch(() => {
           // Ignore navigation errors
@@ -102,7 +105,7 @@ export const FilterProvider = <Item, Values extends FilterValueMap>({
           pendingUrlWrites.current -= 1;
         });
     },
-    [filterKeys, navigate]
+    [filterKeys, resetKeys, navigate]
   );
 
   // Form → filterFunction and URL.

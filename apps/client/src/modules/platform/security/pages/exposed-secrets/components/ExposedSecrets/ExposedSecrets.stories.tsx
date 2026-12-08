@@ -6,13 +6,22 @@ import { PLATFORM_LIST_DEFAULT_PAGE_SIZE, type DefectDojoSeverity, type Platform
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { withAppProviders, withFailingTrpc } from "@sb/index";
 import { RUNTIME_WITHOUT_MITIGATED_NOTE } from "@/modules/platform/security/components/defectdojo/constants";
+import { SecretFilter } from "@/modules/platform/security/components/defectdojo/__fixtures__/filterWrappers";
 import {
+  ALL_STATE_LABELS,
   FORBIDDEN_MESSAGE,
+  SECRET_BAR_LABELS,
+  barControl,
+  barLabels,
   bodyRows,
-  buttonLabels,
   codebasePath,
-  group,
+  expectBarTooltip,
+  expectClear,
+  expectNoMatch,
+  optionNames,
+  pickOption,
   stagePath,
+  urlSearch,
 } from "@/modules/platform/security/components/defectdojo/__fixtures__/plays";
 import { ExposedSecrets } from ".";
 import {
@@ -50,13 +59,14 @@ type Scope = ReturnType<typeof within>;
 const CODE_TITLE = "Secrets in source code";
 const RUNTIME_TITLE = "Secrets in running workloads";
 const NO_MATCH = "No findings match the filters.";
-const STATE_LABELS = ["Active", "Mitigated", "False positive", "Out of scope", "Risk accepted"];
 const SECRET_TEXT = /fixture-secret-value|\*\*(?:Secret|Match):\*\*/;
 
-const seededWith = (page: RecordedPage) => [withAppProviders({ seedQueryCache: seedPage(page) })];
+const seededWith = (page: RecordedPage, initialUrl = "/") => [
+  withAppProviders({ seedQueryCache: seedPage(page), initialUrl, contentWrapper: SecretFilter }),
+];
 
-const seeded = (scenarios: { code: CodeScenario; runtime: RuntimeScenario | null }) =>
-  seededWith(recordedPage(scenarios));
+const seeded = (scenarios: { code: CodeScenario; runtime: RuntimeScenario | null }, initialUrl = "/") =>
+  seededWith(recordedPage(scenarios), initialUrl);
 
 function recordedData(scenario: Scenario) {
   const { output } = recordedList(scenario);
@@ -127,19 +137,15 @@ function codePlace(finding: PlatformFinding) {
   return finding.place;
 }
 
-const clusterButton = (cluster: string) =>
-  recordedScope().stageClusters.includes(cluster) ? `${cluster} (this installation)` : cluster;
-
+/** The label of a place in the Namespace options: the cluster leads when the scope has more than one. */
 function namespaceOption(cluster: string, namespace: string): string {
-  const option = recordedScope().namespaces.find((item) => item.cluster === cluster && item.namespace === namespace);
-  return option?.environment
-    ? `${namespace} (${option.environment.cdPipeline} / ${option.environment.stage})`
-    : namespace;
+  const scope = recordedScope();
+  const place = scope.namespaces.find((item) => item.cluster === cluster && item.namespace === namespace);
+  const name = scope.clusters.length > 1 ? `${cluster} / ${namespace}` : namespace;
+  return place?.environment ? `${name} (${place.environment.cdPipeline} / ${place.environment.stage})` : name;
 }
 
 const defectDojoLink = (finding: PlatformFinding) => `Finding ${finding.title} (opens DefectDojo in a new tab)`;
-
-const clusterGroup = (canvas: Scope): Scope => group(group(canvas, "Running workloads"), "Clusters");
 
 const card = (canvas: Scope, title: string): Scope => {
   const root = canvas.getByRole("heading", { name: title }).parentElement;
@@ -197,26 +203,13 @@ export const DefaultLists: Story = {
       await expect(list.queryByText(/The list holds the/)).not.toBeInTheDocument();
     }
 
-    await expect(group(canvas, "Source code").getByRole("combobox", { name: "Codebase" })).toHaveTextContent(
-      "All codebases"
-    );
-
-    const runningWorkloads = group(canvas, "Running workloads");
-    for (const cluster of recordedScope().defaultClusters) {
-      await expect(clusterGroup(canvas).getByRole("button", { name: clusterButton(cluster) })).toHaveAttribute(
-        "aria-pressed",
-        "true"
-      );
-    }
-    await expect(runningWorkloads.getByRole("combobox", { name: "Namespace" })).toHaveTextContent("All namespaces");
-
-    await expect(group(canvas, "Severity").getByRole("button", { name: "All" })).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    );
-    const states = group(canvas, "Finding state");
-    await expect(buttonLabels(states)).toEqual(STATE_LABELS);
-    await expect(states.getByRole("button", { name: "Active" })).toHaveAttribute("aria-pressed", "true");
+    await expect(barLabels(canvasElement)).toEqual(SECRET_BAR_LABELS);
+    await expect(barControl(canvas, "Namespace")).toHaveTextContent("Select namespace");
+    await expect(barControl(canvas, "Project")).toHaveTextContent("Select project");
+    await expect(barControl(canvas, "Severity")).toHaveTextContent("All severities");
+    await expect(barControl(canvas, "State")).toHaveTextContent("Active");
+    await expect(await optionNames(canvasElement, "State")).toEqual(ALL_STATE_LABELS);
+    await expectClear(canvas, false);
 
     await expectNoSecretText(canvasElement);
   },
@@ -302,92 +295,95 @@ export const FilterChanges: Story = {
   play: async ({ canvasElement, args, step }) => {
     const canvas = within(canvasElement);
     await findingsTable(card(canvas, CODE_TITLE), CODE_TITLE);
-    const options = within(canvasElement.ownerDocument.body);
-    const pagesReset = { codePage: undefined, runtimePage: undefined };
-    const { defaultClusters } = recordedScope();
     const clusters = recordedClusters("runtimeClusterNamespace");
     const workloadNamespace = recordedWorkloadNamespace("runtimeClusterNamespace");
+    const place = namespaceOption(clusters[0], workloadNamespace);
     const codebase = recordedCodebase("codeCodebase");
     const severity = recordedSeverity("runtimeSeverity");
 
-    await step("Codebase", async () => {
-      await userEvent.click(canvas.getByRole("combobox", { name: "Codebase" }));
-      await userEvent.click(await options.findByRole("option", { name: codebase }));
-      await expect(args.onSearchChange).toHaveBeenLastCalledWith({ codebase, ...pagesReset });
-    });
-
-    await step("Clusters", async () => {
-      const last = defaultClusters[defaultClusters.length - 1];
-      await userEvent.click(clusterGroup(canvas).getByRole("button", { name: clusterButton(last) }));
-      await expect(args.onSearchChange).toHaveBeenLastCalledWith({
-        cluster: defaultClusters.slice(0, -1),
-        namespace: undefined,
-        ...pagesReset,
-      });
+    await step("Project", async () => {
+      await pickOption(canvasElement, "Project", codebase);
+      await expect(barControl(canvas, "Project")).toHaveTextContent(codebase);
+      await expectClear(canvas, true);
     });
 
     await step("Namespace", async () => {
-      await userEvent.click(canvas.getByRole("combobox", { name: "Namespace" }));
-      await userEvent.click(
-        await options.findByRole("option", { name: namespaceOption(clusters[0], workloadNamespace) })
-      );
-      await expect(args.onSearchChange).toHaveBeenLastCalledWith({ namespace: workloadNamespace, ...pagesReset });
+      await pickOption(canvasElement, "Namespace", place);
+      await expect(barControl(canvas, "Namespace")).toHaveTextContent(place);
     });
 
     await step("Severity", async () => {
-      await userEvent.click(group(canvas, "Severity").getByRole("button", { name: severity }));
-      await expect(args.onSearchChange).toHaveBeenLastCalledWith({ severity, ...pagesReset });
+      await pickOption(canvasElement, "Severity", severity);
+      await expect(barControl(canvas, "Severity")).toHaveTextContent(severity);
     });
 
     await step("State", async () => {
-      await userEvent.click(group(canvas, "Finding state").getByRole("button", { name: "False positive" }));
-      await expect(args.onSearchChange).toHaveBeenLastCalledWith({ state: "falsePositive", ...pagesReset });
+      await pickOption(canvasElement, "State", "False positive");
+      await expect(barControl(canvas, "State")).toHaveTextContent("False positive");
 
-      await userEvent.click(group(canvas, "Finding state").getByRole("button", { name: "Mitigated" }));
-      await expect(args.onSearchChange).toHaveBeenLastCalledWith({ state: "mitigated", ...pagesReset });
+      await pickOption(canvasElement, "State", "Mitigated");
+      await expect(barControl(canvas, "State")).toHaveTextContent("Mitigated");
     });
+
+    await step("Clear", async () => {
+      await userEvent.click(canvas.getByRole("button", { name: "Clear" }));
+      await expect(barControl(canvas, "Project")).toHaveTextContent("Select project");
+      await expect(barControl(canvas, "Namespace")).toHaveTextContent("Select namespace");
+      await expect(barControl(canvas, "Severity")).toHaveTextContent("All severities");
+      await expect(barControl(canvas, "State")).toHaveTextContent("Active");
+      await expectClear(canvas, false);
+    });
+
+    // A filter is the form's: the page keys of the URL are the provider's to drop, so the page is not told.
+    await expect(args.onSearchChange).not.toHaveBeenCalled();
   },
 };
 
-export const CodebaseFilter: Story = {
-  args: { search: { codebase: recordedCodebase("codeCodebase") } },
-  decorators: seeded({ code: "codeCodebase", runtime: "runtimeDefault" }),
-  play: async ({ canvasElement, args }) => {
+export const BarTooltips: Story = {
+  decorators: seeded({ code: "codeDefault", runtime: "runtimeDefault" }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await findingsTable(card(canvas, CODE_TITLE), CODE_TITLE);
+
+    // Both scopes are controls of one bar: each says which list it narrows.
+    for (const [label, tip] of [
+      ["Namespace", "Narrows the Runtime list."],
+      ["Project", "Narrows the Code list."],
+    ] as const) {
+      await expectBarTooltip(canvasElement, label, tip);
+    }
+  },
+};
+
+export const ProjectFilter: Story = {
+  decorators: seeded(
+    { code: "codeCodebase", runtime: "runtimeDefault" },
+    `/?codebase=${recordedCodebase("codeCodebase")}`
+  ),
+  play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const codebase = recordedCodebase("codeCodebase");
     const code = recordedData("codeCodebase");
     const codeTable = await findingsTable(card(canvas, CODE_TITLE), CODE_TITLE);
     const runtimeTable = await findingsTable(card(canvas, RUNTIME_TITLE), RUNTIME_TITLE);
 
-    await expect(group(canvas, "Source code").getByRole("combobox", { name: "Codebase" })).toHaveTextContent(codebase);
-    await expect(
-      group(canvas, "Running workloads").queryByRole("combobox", { name: "Codebase" })
-    ).not.toBeInTheDocument();
+    await expect(barControl(canvas, "Project")).toHaveTextContent(codebase);
+    await expectClear(canvas, true);
     await expect(bodyRows(codeTable)).toHaveLength(code.findings.length);
     await expect(codeTable.getAllByRole("link", { name: `Security findings of ${codebase}` })).toHaveLength(
       code.findings.length
     );
+    // The Project narrows the Code list only.
     await expect(bodyRows(runtimeTable)).toHaveLength(recordedData("runtimeDefault").findings.length);
-
-    await userEvent.click(group(canvas, "Severity").getByRole("button", { name: "Critical" }));
-    await expect(args.onSearchChange).toHaveBeenLastCalledWith({
-      codebase,
-      severity: "Critical",
-      codePage: undefined,
-      runtimePage: undefined,
-    });
   },
 };
 
-export const ClusterAndNamespaceFilter: Story = {
-  args: {
-    search: {
-      cluster: recordedClusters("runtimeClusterNamespace"),
-      namespace: recordedWorkloadNamespace("runtimeClusterNamespace"),
-    },
-  },
-  decorators: seeded({ code: "codeDefault", runtime: "runtimeClusterNamespace" }),
-  play: async ({ canvasElement, args }) => {
+export const PlaceFilter: Story = {
+  decorators: seeded(
+    { code: "codeDefault", runtime: "runtimeClusterNamespace" },
+    `/?namespace=${recordedWorkloadNamespace("runtimeClusterNamespace")}&cluster=${recordedClusters("runtimeClusterNamespace")[0]}`
+  ),
+  play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const clusters = recordedClusters("runtimeClusterNamespace");
     const workloadNamespace = recordedWorkloadNamespace("runtimeClusterNamespace");
@@ -395,53 +391,30 @@ export const ClusterAndNamespaceFilter: Story = {
     const codeTable = await findingsTable(card(canvas, CODE_TITLE), CODE_TITLE);
     const runtimeTable = await findingsTable(card(canvas, RUNTIME_TITLE), RUNTIME_TITLE);
 
-    await expect(canvas.getByRole("combobox", { name: "Namespace" })).toHaveTextContent(
-      namespaceOption(clusters[0], workloadNamespace)
-    );
+    await expect(barControl(canvas, "Namespace")).toHaveTextContent(namespaceOption(clusters[0], workloadNamespace));
+    await expectClear(canvas, true);
     await expect(bodyRows(runtimeTable)).toHaveLength(runtime.findings.length);
     await expect(runtimeTable.getAllByText(`${clusters[0]} / ${workloadNamespace}`)).toHaveLength(
       runtime.findings.length
     );
+    // The Namespace narrows the Runtime list only.
     await expect(bodyRows(codeTable)).toHaveLength(recordedData("codeDefault").findings.length);
-
-    const clusterButtons = clusterGroup(canvas);
-    const others = recordedScope().defaultClusters.filter((cluster) => !clusters.includes(cluster));
-    await expect(clusterButtons.getByRole("button", { name: clusterButton(clusters[0]) })).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    );
-    await expect(clusterButtons.getByRole("button", { name: clusterButton(clusters[0]) })).toBeDisabled();
-    for (const cluster of others) {
-      await expect(clusterButtons.getByRole("button", { name: clusterButton(cluster) })).toHaveAttribute(
-        "aria-pressed",
-        "false"
-      );
-    }
-
-    await userEvent.click(clusterButtons.getByRole("button", { name: clusterButton(others[0]) }));
-    await expect(args.onSearchChange).toHaveBeenLastCalledWith({
-      cluster: [...clusters, others[0]].sort((a, b) => a.localeCompare(b)),
-      namespace: undefined,
-      codePage: undefined,
-      runtimePage: undefined,
-    });
   },
 };
 
 export const SeverityFilter: Story = {
-  args: { search: { severity: recordedSeverity("runtimeSeverity") } },
-  decorators: seeded({ code: "codeSeverity", runtime: "runtimeSeverity" }),
-  play: async ({ canvasElement, args }) => {
+  decorators: seeded(
+    { code: "codeSeverity", runtime: "runtimeSeverity" },
+    `/?severity=${recordedSeverity("runtimeSeverity")}`
+  ),
+  play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const severity = recordedSeverity("runtimeSeverity");
     const runtime = recordedData("runtimeSeverity");
     const runtimeTable = await findingsTable(card(canvas, RUNTIME_TITLE), RUNTIME_TITLE);
     const code = card(canvas, CODE_TITLE);
 
-    const severityGroup = group(canvas, "Severity");
-    await expect(severityGroup.getByRole("button", { name: severity })).toHaveAttribute("aria-pressed", "true");
-    await expect(severityGroup.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "false");
-
+    await expect(barControl(canvas, "Severity")).toHaveTextContent(severity);
     await expect(bodyRows(runtimeTable)).toHaveLength(runtime.findings.length);
     await expect(runtimeTable.getAllByText(severity)).toHaveLength(runtime.findings.length);
 
@@ -450,25 +423,18 @@ export const SeverityFilter: Story = {
     await expect(code.getByText(NO_MATCH)).toBeVisible();
     await expect(code.queryByRole("table")).not.toBeInTheDocument();
 
-    await userEvent.click(severityGroup.getByRole("button", { name: severity }));
-    await expect(args.onSearchChange).toHaveBeenLastCalledWith({
-      severity: undefined,
-      codePage: undefined,
-      runtimePage: undefined,
-    });
+    await userEvent.click(canvas.getByRole("button", { name: "Clear" }));
+    await expect(barControl(canvas, "Severity")).toHaveTextContent("All severities");
   },
 };
 
 export const TriagedState: Story = {
-  args: { search: { state: "falsePositive" } },
-  decorators: seeded({ code: "codeTriaged", runtime: "runtimeTriaged" }),
-  play: async ({ canvasElement, args }) => {
+  decorators: seeded({ code: "codeTriaged", runtime: "runtimeTriaged" }, "/?state=falsePositive"),
+  play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const label = "False positive";
-    const states = group(canvas, "Finding state");
 
-    await expect(states.getByRole("button", { name: label })).toHaveAttribute("aria-pressed", "true");
-    await expect(states.getByRole("button", { name: "Active" })).toHaveAttribute("aria-pressed", "false");
+    await expect(barControl(canvas, "State")).toHaveTextContent(label);
 
     // DefectDojo marks a false positive mitigated too: the row shows its triage state only.
     for (const [title, scenario] of [
@@ -490,20 +456,12 @@ export const TriagedState: Story = {
       }
     }
     await expectNoSecretText(canvasElement);
-
-    await userEvent.click(states.getByRole("button", { name: "Active" }));
-    await expect(args.onSearchChange).toHaveBeenLastCalledWith({
-      state: undefined,
-      codePage: undefined,
-      runtimePage: undefined,
-    });
   },
 };
 
 export const MitigatedState: Story = {
-  args: { search: { state: "mitigated" } },
-  decorators: seeded({ code: "codeMitigated", runtime: null }),
-  play: async ({ canvasElement, args }) => {
+  decorators: seeded({ code: "codeMitigated", runtime: null }, "/?state=mitigated"),
+  play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const code = card(canvas, CODE_TITLE);
     const runtime = card(canvas, RUNTIME_TITLE);
@@ -517,22 +475,15 @@ export const MitigatedState: Story = {
     await expect(runtime.queryByRole("table")).not.toBeInTheDocument();
     await expect(runtime.queryByText(NO_MATCH)).not.toBeInTheDocument();
 
-    const states = group(canvas, "Finding state");
-    await expect(buttonLabels(states)).toEqual(STATE_LABELS);
-    await expect(states.getByRole("button", { name: "Mitigated" })).toHaveAttribute("aria-pressed", "true");
-
-    await userEvent.click(states.getByRole("button", { name: "Active" }));
-    await expect(args.onSearchChange).toHaveBeenLastCalledWith({
-      state: undefined,
-      codePage: undefined,
-      runtimePage: undefined,
-    });
+    // This page keeps Mitigated at every Level of its two lists, and the bar offers it.
+    await expect(barControl(canvas, "State")).toHaveTextContent("Mitigated");
+    await expect(await optionNames(canvasElement, "State")).toEqual(ALL_STATE_LABELS);
+    await expectClear(canvas, true);
   },
 };
 
 export const RuntimeNoScanData: Story = {
-  args: { search: { cluster: recordedClusters("runtimeNoScanData") } },
-  decorators: seeded({ code: "codeDefault", runtime: "runtimeNoScanData" }),
+  decorators: seeded({ code: "codeDefault", runtime: "runtimeNoScanData" }, "/?namespace=gone&cluster=no-such-cluster"),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const runtime = card(canvas, RUNTIME_TITLE);
@@ -547,18 +498,16 @@ export const RuntimeNoScanData: Story = {
     const codeTable = await findingsTable(card(canvas, CODE_TITLE), CODE_TITLE);
     await expect(bodyRows(codeTable)).toHaveLength(recordedData("codeDefault").findings.length);
 
-    for (const cluster of recordedScope().defaultClusters) {
-      await expect(clusterGroup(canvas).getByRole("button", { name: clusterButton(cluster) })).toHaveAttribute(
-        "aria-pressed",
-        "false"
-      );
-    }
+    // A namespace that the scope does not list shows as it was given.
+    await expect(barControl(canvas, "Namespace")).toHaveTextContent("gone");
   },
 };
 
 export const CodeNoScanData: Story = {
-  args: { search: { codebase: recordedCodebase("codeNoScanData") } },
-  decorators: seeded({ code: "codeNoScanData", runtime: "runtimeDefault" }),
+  decorators: seeded(
+    { code: "codeNoScanData", runtime: "runtimeDefault" },
+    `/?codebase=${recordedCodebase("codeNoScanData")}`
+  ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const code = card(canvas, CODE_TITLE);
@@ -575,8 +524,10 @@ export const CodeNoScanData: Story = {
 };
 
 export const NoMatch: Story = {
-  args: { search: { severity: recordedSeverity("codeNoMatch") } },
-  decorators: seeded({ code: "codeNoMatch", runtime: "runtimeNoMatch" }),
+  decorators: seeded(
+    { code: "codeNoMatch", runtime: "runtimeNoMatch" },
+    `/?severity=${recordedSeverity("codeNoMatch")}`
+  ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
@@ -585,18 +536,22 @@ export const NoMatch: Story = {
     recordedEmpty("runtimeNoMatch");
     for (const title of [CODE_TITLE, RUNTIME_TITLE]) {
       const list = card(canvas, title);
-      await expect(await list.findByText(NO_MATCH)).toBeVisible();
+      await expectNoMatch(list, NO_MATCH);
       await expect(list.queryByRole("table")).not.toBeInTheDocument();
       await expect(list.queryByText("No scan data")).not.toBeInTheDocument();
       await expect(list.queryByText(/No active findings/)).not.toBeInTheDocument();
       await expect(list.queryByText("Rows per page:")).not.toBeInTheDocument();
     }
+
+    await expect(barControl(canvas, "Severity")).toHaveTextContent(recordedSeverity("codeNoMatch"));
+    await userEvent.click(canvas.getByRole("button", { name: "Clear" }));
+    await expect(barControl(canvas, "Severity")).toHaveTextContent("All severities");
   },
 };
 
 export const CodeSecondPageSynthetic: Story = {
   args: { search: { codePage: 2 } },
-  decorators: seededWith(syntheticCodeSecondPage()),
+  decorators: seededWith(syntheticCodeSecondPage(), "/?codePage=2"),
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     const code = card(canvas, CODE_TITLE);
@@ -615,18 +570,17 @@ export const CodeSecondPageSynthetic: Story = {
     await expect(args.onSearchChange).toHaveBeenLastCalledWith({ codePage: 3 });
     await userEvent.click(code.getByRole("button", { name: "Previous page" }));
     await expect(args.onSearchChange).toHaveBeenLastCalledWith({ codePage: 1 });
-    await userEvent.click(group(canvas, "Severity").getByRole("button", { name: "Critical" }));
-    await expect(args.onSearchChange).toHaveBeenLastCalledWith({
-      severity: "Critical",
-      codePage: undefined,
-      runtimePage: undefined,
-    });
+    await expect(urlSearch(canvas)).toEqual({ codePage: 2 });
+    // A filter is the form's: the provider drops the page keys from the URL in its own write, and the page is not told.
+    await pickOption(canvasElement, "Severity", "Critical");
+    await expect(barControl(canvas, "Severity")).toHaveTextContent("Critical");
+    await waitFor(() => expect(urlSearch(canvas)).toEqual({ severity: "Critical" }));
+    await expect(args.onSearchChange).toHaveBeenCalledTimes(2);
   },
 };
 
 export const RuntimeTriagedTruncatedSynthetic: Story = {
-  args: { search: { state: "falsePositive" } },
-  decorators: seededWith(syntheticTruncatedTriaged()),
+  decorators: seededWith(syntheticTruncatedTriaged(), "/?state=falsePositive"),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const runtime = card(canvas, RUNTIME_TITLE);
@@ -644,8 +598,10 @@ export const RuntimeTriagedTruncatedSynthetic: Story = {
 };
 
 export const CodeNoActiveFindings: Story = {
-  args: { search: { codebase: recordedCodebase("codeNoActive") } },
-  decorators: seeded({ code: "codeNoActive", runtime: "runtimeDefault" }),
+  decorators: seeded(
+    { code: "codeNoActive", runtime: "runtimeDefault" },
+    `/?codebase=${recordedCodebase("codeNoActive")}`
+  ),
   play: async ({ canvasElement }) => {
     const code = card(within(canvasElement), CODE_TITLE);
 
@@ -689,8 +645,9 @@ export const NotConfigured: Story = {
     for (const title of [CODE_TITLE, RUNTIME_TITLE]) {
       await expect(canvas.queryByRole("heading", { name: title })).not.toBeInTheDocument();
     }
-    await expect(canvas.queryByRole("group", { name: "Running workloads" })).not.toBeInTheDocument();
-    await expect(group(canvas, "Finding state").getByRole("button", { name: "Active" })).toBeEnabled();
+    await expect(barLabels(canvasElement)).toEqual(SECRET_BAR_LABELS);
+    await expect(barControl(canvas, "State")).toBeEnabled();
+    await expect(barControl(canvas, "Namespace")).toBeEnabled();
   },
 };
 
@@ -708,11 +665,13 @@ export const Unreachable: Story = {
     await waitFor(() => expect(alert.getByRole("button", { name: "Retry" })).toBeEnabled());
     await expect(canvas.queryByRole("table")).not.toBeInTheDocument();
     await expect(alerts[0]).not.toHaveTextContent(/https?:|token/i);
+    await expect(barLabels(canvasElement)).toEqual(SECRET_BAR_LABELS);
+    await expect(barControl(canvas, "State")).toBeEnabled();
   },
 };
 
 export const KubernetesReadFailed: Story = {
-  decorators: [withFailingTrpc(FORBIDDEN_MESSAGE), withAppProviders()],
+  decorators: [withFailingTrpc(FORBIDDEN_MESSAGE), withAppProviders({ contentWrapper: SecretFilter })],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
@@ -724,5 +683,7 @@ export const KubernetesReadFailed: Story = {
       await waitFor(() => expect(alert.getByRole("button", { name: "Retry" })).toBeEnabled());
     }
     await expect(canvas.queryByRole("table")).not.toBeInTheDocument();
+    await expect(barLabels(canvasElement)).toEqual(SECRET_BAR_LABELS);
+    await expect(barControl(canvas, "State")).toBeEnabled();
   },
 };

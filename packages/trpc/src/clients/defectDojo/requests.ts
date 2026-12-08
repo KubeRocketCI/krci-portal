@@ -123,8 +123,8 @@ export interface FindingsRequestFilter {
   severities: readonly DefectDojoSeverity[];
   /** Ids of the test types of the wanted scan types. Empty: every scan type. */
   testTypeIds: readonly number[];
-  vulnerabilityId?: string;
-  component?: string;
+  /** Contains, case-insensitive, in the title of a finding. Empty: no filter. */
+  search?: string;
   /** Rows of the page. The caller keeps it within `FINDINGS_MAX_PAGE_SIZE`. */
   limit: number;
   offset: number;
@@ -152,8 +152,7 @@ export function findingsRequest(filter: FindingsRequestFilter): DefectDojoReques
       duplicate: false,
       severity: filter.severities.length > 0 ? filter.severities.join(",") : undefined,
       test__test_type: filter.testTypeIds.length > 0 ? filter.testTypeIds.join(",") : undefined,
-      vulnerability_id: filter.vulnerabilityId || undefined,
-      component_name: filter.component || undefined,
+      title: filter.search || undefined,
       o: "numerical_severity,id",
       related_fields: true,
       limit: filter.limit,

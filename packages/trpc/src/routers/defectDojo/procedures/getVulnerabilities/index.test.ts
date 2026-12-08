@@ -80,12 +80,12 @@ const CI_TESTS = [
 
 const FINDINGS: Record<number, DefectDojoFinding[]> = {
   1: [
-    findingOf(1101, 1, "Critical", { vulnerabilityIds: [CVE], componentName: "openssl" }),
+    findingOf(1101, 1, "Critical", { title: `${CVE} openssl`, vulnerabilityIds: [CVE], componentName: "openssl" }),
     findingOf(1102, 1, "High"),
     findingOf(1103, 1, "Low"),
   ],
   2: [findingOf(1201, 2, "High", { title: "AWS access key" })],
-  3: [findingOf(1301, 3, "High", { vulnerabilityIds: [CVE] }), findingOf(1302, 3, "Medium")],
+  3: [findingOf(1301, 3, "High", { title: `${CVE} zlib`, vulnerabilityIds: [CVE] }), findingOf(1302, 3, "Medium")],
   4: [
     findingOf(1401, 4, "Critical"),
     makeTriagedFinding({ id: 1402, testId: 4, severity: "High", falsePositive: true }),
@@ -94,7 +94,7 @@ const FINDINGS: Record<number, DefectDojoFinding[]> = {
   6: [findingOf(1601, 6, "Low")],
   7: [findingOf(1701, 7, "Info")],
   10: [
-    findingOf(2001, 10, "Critical", { vulnerabilityIds: [CVE], componentName: "openssl" }),
+    findingOf(2001, 10, "Critical", { title: `${CVE} openssl`, vulnerabilityIds: [CVE], componentName: "openssl" }),
     makeTriagedFinding({ id: 2002, testId: 10, severity: "High" }),
     makeTriagedFinding({ id: 2003, testId: 10, severity: "High", falsePositive: true }),
   ],
@@ -297,13 +297,15 @@ describe("defectDojo.getVulnerabilities", () => {
       expect(await idsOf({ level: "image", severity: "Critical" })).toEqual([2001]);
     });
 
-    it("filter by vulnerability id, exactly", async () => {
-      expect(await idsOf({ vulnerabilityId: CVE })).toEqual([1101, 1301]);
-      expect(await idsOf({ vulnerabilityId: CVE.toLowerCase() })).toEqual([]);
+    it("filter by a part of the title, whatever its case: the vulnerability id and the component name are in it", async () => {
+      expect(await idsOf({ search: CVE.toLowerCase() })).toEqual([1101, 1301]);
+      expect(await idsOf({ search: "OPENS" })).toEqual([1101]);
+      expect(await idsOf({ search: "no such finding" })).toEqual([]);
     });
 
-    it("filter by a part of the component name, whatever its case", async () => {
-      expect(await idsOf({ component: "OPENS" })).toEqual([1101]);
+    it("filter a triaged state by a part of the title as well", async () => {
+      expect(await idsOf({ state: "falsePositive", search: "FINDING 1402" })).toEqual([1402]);
+      expect(await idsOf({ state: "falsePositive", search: "no such finding" })).toEqual([]);
     });
 
     it("return the page asked for and the total DefectDojo counts, the active row of a closed test included", async () => {

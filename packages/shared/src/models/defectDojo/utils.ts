@@ -172,15 +172,9 @@ export function isRuntimeFindingState(state: DefectDojoFindingState): state is (
 export function hasFindingFilter(request: {
   state: DefectDojoFindingState;
   severity?: DefectDojoSeverity;
-  vulnerabilityId?: string;
-  component?: string;
+  search?: string;
 }): boolean {
-  return (
-    request.state !== "active" ||
-    request.severity !== undefined ||
-    request.vulnerabilityId !== undefined ||
-    request.component !== undefined
-  );
+  return request.state !== "active" || request.severity !== undefined || Boolean(request.search);
 }
 
 /** An Environment of the installation, or a namespace it manages: the first group of a cluster on the overview. */

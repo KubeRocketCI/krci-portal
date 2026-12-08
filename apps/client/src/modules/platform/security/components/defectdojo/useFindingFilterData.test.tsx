@@ -24,7 +24,7 @@ function given(scope: FindingsScope, codebases: string[] = []) {
 }
 
 function filterData(options: Partial<FindingFilterDataOptions> = {}) {
-  return renderHook(() => useFindingFilterData({ namespace: "krci", clusters: undefined, ...options })).result.current;
+  return renderHook(() => useFindingFilterData({ namespace: "krci", ...options })).result.current;
 }
 
 describe("useFindingFilterData", () => {
@@ -32,17 +32,12 @@ describe("useFindingFilterData", () => {
     vi.clearAllMocks();
   });
 
-  it("presses the default clusters of the scope until the user picks clusters", () => {
+  it("gives the scope of the places, and none while the scope cannot be read", () => {
     given(SCOPE);
+    expect(filterData().scope).toEqual(SCOPE);
 
-    expect(filterData().selectedClusters).toEqual(["in-cluster", "remote-cluster"]);
-    expect(filterData({ clusters: ["edge"] }).selectedClusters).toEqual(["edge"]);
-  });
-
-  it("gives no scope and presses no cluster while the scope cannot be read", () => {
     given({ state: "unreachable" });
-
-    expect(filterData()).toMatchObject({ scope: null, selectedClusters: [] });
+    expect(filterData().scope).toBeNull();
   });
 
   it("names the Codebases of the namespace in order, and reads them only when asked", () => {

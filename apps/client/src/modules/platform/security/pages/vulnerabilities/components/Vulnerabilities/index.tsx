@@ -1,34 +1,37 @@
+import { useStore } from "@tanstack/react-form";
 import { Card } from "@/core/components/ui/card";
+import { FindingFilter } from "@/modules/platform/security/components/defectdojo/FindingFilter";
+import { VULNERABILITY_CONTROLS } from "@/modules/platform/security/components/defectdojo/FindingFilter/constants";
+import { useFindingFilter } from "@/modules/platform/security/components/defectdojo/FindingFilter/hooks/useFindingFilter";
 import { PlatformFindingsList } from "@/modules/platform/security/components/defectdojo/PlatformFindingsList";
-import { useFindingFilterData } from "@/modules/platform/security/components/defectdojo/useFindingFilterData";
 import { useVulnerabilities } from "../../hooks/useVulnerabilities";
-import type { Search } from "../../route";
-import { searchToInput, withFilters, type FilterPatch } from "../../utils/search";
-import { VulnerabilityFilters } from "../VulnerabilityFilters";
+import { useVulnerabilitiesInput } from "../../hooks/useVulnerabilitiesInput";
+import type { PageSearch } from "../../utils/search";
 
 export interface VulnerabilitiesProps {
-  search: Search;
-  onSearchChange: (search: Search) => void;
+  /** The page keys of the URL. The filters are the form's. */
+  search: PageSearch;
+  onSearchChange: (patch: PageSearch) => void;
   /** The installation namespace: its Stages, Applications and Codebases. */
   namespace: string;
   /** The portal cluster the row links open in. */
   clusterName: string;
 }
 
-export function Vulnerabilities({ search, onSearchChange, namespace, clusterName }: VulnerabilitiesProps) {
-  const input = searchToInput(search, namespace);
+export function Vulnerabilities({
+  search: pageSearch,
+  onSearchChange,
+  namespace: installationNamespace,
+  clusterName,
+}: VulnerabilitiesProps) {
+  const { form } = useFindingFilter();
+  const level = useStore(form.store, (state) => state.values.level);
+  const input = useVulnerabilitiesInput(pageSearch, installationNamespace);
   const list = useVulnerabilities(input);
-  const filterData = useFindingFilterData({
-    namespace,
-    clusters: search.cluster,
-    readCodebases: input.level !== "runtime",
-  });
-
-  const handleFilterChange = (patch: FilterPatch) => onSearchChange(withFilters(search, patch));
 
   return (
     <div className="space-y-4">
-      <VulnerabilityFilters input={input} {...filterData} onChange={handleFilterChange} />
+      <FindingFilter filterControls={VULNERABILITY_CONTROLS[level]} installationNamespace={installationNamespace} />
       <Card className="p-4">
         <PlatformFindingsList
           query={list}
@@ -37,8 +40,8 @@ export function Vulnerabilities({ search, onSearchChange, namespace, clusterName
           caption="Vulnerability findings"
           name="Vulnerabilities"
           what="vulnerability findings"
-          onPageChange={(page) => onSearchChange({ ...search, page: page + 1 })}
-          onRowsPerPageChange={(rowsPerPage) => onSearchChange({ ...search, rowsPerPage, page: undefined })}
+          onPageChange={(page) => onSearchChange({ page: page + 1 })}
+          onRowsPerPageChange={(rowsPerPage) => onSearchChange({ rowsPerPage, page: undefined })}
           clusterName={clusterName}
         />
       </Card>

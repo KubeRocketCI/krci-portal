@@ -6899,7 +6899,7 @@
       }
     },
     {
-      "request": "GET /api/v2/findings/?active=true&duplicate=false&limit=100&o=numerical_severity%2Cid&offset=0&product=7&related_fields=true&vulnerability_id=CVE-2099-1001",
+      "request": "GET /api/v2/findings/?active=true&duplicate=false&limit=100&o=numerical_severity%2Cid&offset=0&product=7&related_fields=true&title=CVE-2099-1001",
       "status": 200,
       "body": {
         "count": 2,
@@ -7193,7 +7193,7 @@
       }
     },
     {
-      "request": "GET /api/v2/findings/?active=true&component_name=LIBCRYPTO&duplicate=false&limit=100&o=numerical_severity%2Cid&offset=0&related_fields=true&test=41",
+      "request": "GET /api/v2/findings/?active=true&duplicate=false&limit=100&o=numerical_severity%2Cid&offset=0&related_fields=true&test=41&title=LIBCRYPTO",
       "status": 200,
       "body": {
         "count": 1,

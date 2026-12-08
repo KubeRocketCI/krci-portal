@@ -275,7 +275,12 @@ describe("defectDojo.getExposedSecrets", () => {
   });
 
   it("rejects what a secret finding cannot carry and what the browser may not send", async () => {
-    for (const extra of [{ vulnerabilityId: "CVE-2026-0001" }, { component: "openssl" }, { level: "image" }]) {
+    for (const extra of [
+      { search: "openssl" },
+      { vulnerabilityId: "CVE-2026-0001" },
+      { component: "openssl" },
+      { level: "image" },
+    ]) {
       await expect(getExposedSecrets(extra as unknown as Partial<ExposedSecretsInput>)).rejects.toMatchObject({
         code: "BAD_REQUEST",
       });

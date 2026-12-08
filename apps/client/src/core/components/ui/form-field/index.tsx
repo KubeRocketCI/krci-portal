@@ -66,7 +66,9 @@ export const FormField = React.forwardRef<HTMLDivElement, FormFieldProps>(
           )}
           <div
             className={cn(
-              "flex flex-1 items-center",
+              // `min-w-0`: a flex item never shrinks below its content, so a control that cuts its text (a Combobox
+              // trigger) would keep the width of the whole text and the field would clip it with no ellipsis.
+              "flex min-w-0 flex-1 items-center",
               "group-focus-within:border-ring",
               hasError && "border-destructive group-focus-within:border-destructive"
             )}

@@ -1,10 +1,14 @@
 import { PLATFORM_LIST_DEFAULT_PAGE_SIZE } from "@my-project/shared";
 import { describe, expect, it } from "vitest";
-import { searchToInputs, withFilters, withPage, withRowsPerPage } from "./search";
+import { SECRET_FILTER_DEFAULTS } from "@/modules/platform/security/components/defectdojo/FindingFilter/constants";
+import type { SecretFilterValues } from "@/modules/platform/security/components/defectdojo/FindingFilter/types";
+import { valuesToInputs } from "./search";
 
-describe("searchToInputs", () => {
-  it("asks both lists for active secrets on their first page when the URL says nothing", () => {
-    expect(searchToInputs({}, "krci")).toEqual({
+const given = (patch: Partial<SecretFilterValues> = {}) => ({ ...SECRET_FILTER_DEFAULTS, ...patch });
+
+describe("valuesToInputs", () => {
+  it("asks both lists for active secrets on their first page when no filter is set", () => {
+    expect(valuesToInputs(given(), {}, "krci")).toEqual({
       code: {
         level: "code",
         namespace: "krci",
@@ -28,8 +32,9 @@ describe("searchToInputs", () => {
   });
 
   it("gives the codebase to the code list and the clusters and namespace to the runtime list, each its own page", () => {
-    const { code, runtime } = searchToInputs(
-      { codebase: "demo-app", cluster: ["edge"], namespace: "ingress", severity: "High", codePage: 2, runtimePage: 4 },
+    const { code, runtime } = valuesToInputs(
+      given({ codebase: "demo-app", cluster: ["edge"], namespace: "ingress", severity: "High" }),
+      { codePage: 2, runtimePage: 4 },
       "krci"
     );
 
@@ -40,42 +45,16 @@ describe("searchToInputs", () => {
   });
 
   it("sends no runtime request for Mitigated, which Runtime does not offer", () => {
-    expect(searchToInputs({ state: "mitigated" }, "krci")).toMatchObject({
+    expect(valuesToInputs(given({ state: "mitigated" }), {}, "krci")).toMatchObject({
       code: { state: "mitigated" },
       runtime: null,
     });
   });
-});
 
-describe("withFilters", () => {
-  it("starts both lists at their first page again when a filter changes", () => {
-    expect(withFilters({ codePage: 3, runtimePage: 2, rowsPerPage: 50 }, { severity: "Low" })).toEqual({
-      severity: "Low",
-      codePage: undefined,
-      runtimePage: undefined,
-      rowsPerPage: 50,
-    });
-  });
+  it("sizes both lists by the rows per page", () => {
+    const { code, runtime } = valuesToInputs(given(), { rowsPerPage: 50 }, "krci");
 
-  it("keeps Mitigated, which the code list offers", () => {
-    expect(withFilters({}, { state: "mitigated" }).state).toBe("mitigated");
-  });
-});
-
-describe("withRowsPerPage", () => {
-  it("starts both lists at their first page again with the new size", () => {
-    expect(withRowsPerPage({ codePage: 3, runtimePage: 2, severity: "High" }, 50)).toEqual({
-      severity: "High",
-      rowsPerPage: 50,
-      codePage: undefined,
-      runtimePage: undefined,
-    });
-  });
-});
-
-describe("withPage", () => {
-  it("turns the 0-based page of a table into the 1-based page of its own list only", () => {
-    expect(withPage({ codePage: 2, runtimePage: 3 }, "code", 4)).toEqual({ codePage: 5, runtimePage: 3 });
-    expect(withPage({ codePage: 2, runtimePage: 3 }, "runtime", 0)).toEqual({ codePage: 2, runtimePage: 1 });
+    expect(code.pageSize).toBe(50);
+    expect(runtime?.pageSize).toBe(50);
   });
 });

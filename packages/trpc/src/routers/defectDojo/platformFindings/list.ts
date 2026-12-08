@@ -44,9 +44,8 @@ export const SECRET_LIST: PlatformListKind = {
   scanTypes: { code: SECRET_SCAN_TYPES },
 };
 
-/** The secret arm declares the text filters it lacks, so the read passes them on from either arm. */
-export type PlatformListRequest =
-  VulnerabilitiesRequest | (ExposedSecretsRequest & { vulnerabilityId?: never; component?: never });
+/** The secret arm declares the search it lacks, so the read passes it on from either arm. */
+export type PlatformListRequest = VulnerabilitiesRequest | (ExposedSecretsRequest & { search?: never });
 
 interface ListScope {
   testTags: DefectDojoTestTags;
@@ -251,8 +250,7 @@ export async function readPlatformFindings(
     withTests: true,
     state: request.state,
     severities: request.severity ? [request.severity] : [],
-    vulnerabilityId: request.vulnerabilityId,
-    component: request.component,
+    search: request.search,
   };
 
   const read =

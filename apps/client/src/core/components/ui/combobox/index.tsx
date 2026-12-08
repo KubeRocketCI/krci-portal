@@ -76,6 +76,7 @@ export const Combobox = React.forwardRef<HTMLButtonElement, ComboboxProps>(
     const multiValues = multiple ? (value as string[] | undefined) : undefined;
 
     const selectedOption = singleValue ? options.find((option) => option.value === singleValue) : undefined;
+    const selectedLabel = selectedOption ? selectedOption.label : placeholder;
 
     if (multiple) {
       return (
@@ -106,9 +107,10 @@ export const Combobox = React.forwardRef<HTMLButtonElement, ComboboxProps>(
             variant="dark"
             className={cn("w-full justify-between py-1 font-normal normal-case shadow-none", className)}
           >
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               {renderIcon(selectedOption?.icon)}
-              {selectedOption ? selectedOption.label : placeholder}
+              {/* A text is cut with an ellipsis; an element lays itself out (it brings its own `truncate`). */}
+              {typeof selectedLabel === "string" ? <span className="truncate">{selectedLabel}</span> : selectedLabel}
             </div>
             <ChevronsUpDownIcon className="ml-2 size-4 shrink-0 opacity-50" />
           </Button>

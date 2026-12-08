@@ -265,8 +265,7 @@ export class DefectDojoClient {
         state: query.state ?? "active",
         severities: query.severities ?? [],
         testTypeIds,
-        vulnerabilityId: query.vulnerabilityId,
-        component: query.component,
+        search: query.search,
         limit: Math.min(Math.max(query.limit ?? FINDINGS_MAX_PAGE_SIZE, 1), FINDINGS_MAX_PAGE_SIZE),
         offset: Math.max(query.offset ?? 0, 0),
       });
