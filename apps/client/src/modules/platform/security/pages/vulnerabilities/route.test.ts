@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { FINDING_SEARCH_MAX_LENGTH } from "@my-project/shared";
 import { vulnerabilitiesSearchSchema } from "./route";
 
 // The parent route pulls in the tRPC client; the search is validated without it.
@@ -35,7 +36,7 @@ describe("the search params of the vulnerability list", () => {
         state: "deleted",
         page: 0,
         rowsPerPage: 7,
-        vulnerabilityId: " CVE-2026-0001 ",
+        search: "x".repeat(FINDING_SEARCH_MAX_LENGTH + 1),
       })
     ).toEqual({
       level: undefined,
@@ -44,8 +45,39 @@ describe("the search params of the vulnerability list", () => {
       codebase: undefined,
       severity: undefined,
       state: undefined,
-      vulnerabilityId: "CVE-2026-0001",
-      component: undefined,
+      search: undefined,
+      page: undefined,
+      rowsPerPage: undefined,
+    });
+  });
+
+  it("read a search as typed, a number as its text, and keep a trailing space for the box", () => {
+    expect(vulnerabilitiesSearchSchema.parse({ search: "CVE-2026-0001 " }).search).toBe("CVE-2026-0001 ");
+    expect(vulnerabilitiesSearchSchema.parse({ search: 2026 }).search).toBe("2026");
+    const longest = "x".repeat(FINDING_SEARCH_MAX_LENGTH);
+
+    expect(vulnerabilitiesSearchSchema.parse({ search: longest }).search).toBe(longest);
+  });
+
+  it.each([
+    ["null", null],
+    ["a list", [1, 2]],
+    ["an object", { a: 1 }],
+  ])("read %s as no search", (_, search) => {
+    expect(vulnerabilitiesSearchSchema.parse({ search }).search).toBeUndefined();
+  });
+
+  it("ignore the keys that a saved link of the two old text filters carries, and keep the rest", () => {
+    expect(
+      vulnerabilitiesSearchSchema.parse({ vulnerabilityId: "CVE-2025-68121", component: "stdlib", severity: "High" })
+    ).toEqual({
+      level: undefined,
+      cluster: undefined,
+      namespace: undefined,
+      codebase: undefined,
+      severity: "High",
+      state: undefined,
+      search: undefined,
       page: undefined,
       rowsPerPage: undefined,
     });

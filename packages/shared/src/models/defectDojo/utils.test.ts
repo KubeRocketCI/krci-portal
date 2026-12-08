@@ -164,8 +164,7 @@ describe("hasFindingFilter", () => {
   const SCOPE_ONLY = {
     state: "active",
     severity: undefined,
-    vulnerabilityId: undefined,
-    component: undefined,
+    search: undefined,
   } as const;
 
   it("is false for a list with no filter but its scope: an empty page then means no findings", () => {
@@ -175,13 +174,16 @@ describe("hasFindingFilter", () => {
   it.each([
     ["a state other than active", { state: "falsePositive" }],
     ["a severity", { severity: "Critical" }],
-    ["a vulnerability id", { vulnerabilityId: "CVE-2026-0001" }],
-    ["a component", { component: "openssl" }],
+    ["a search text", { search: "openssl" }],
   ] as const)("is true for %s: an empty page then means no match", (_, filter) => {
     expect(hasFindingFilter({ ...SCOPE_ONLY, ...filter })).toBe(true);
   });
 
-  it("reads a secret list, which has no vulnerability id and no component, the same way", () => {
+  it("is false for an empty search text: the request sends no title for it", () => {
+    expect(hasFindingFilter({ ...SCOPE_ONLY, search: "" })).toBe(false);
+  });
+
+  it("reads a secret list, which has no search text, the same way", () => {
     expect(hasFindingFilter({ state: "active" })).toBe(false);
     expect(hasFindingFilter({ state: "riskAccepted" })).toBe(true);
     expect(hasFindingFilter({ state: "active", severity: "High" })).toBe(true);

@@ -1,36 +1,37 @@
 import { PLATFORM_LIST_DEFAULT_PAGE_SIZE } from "@my-project/shared";
 import { describe, expect, it } from "vitest";
-import { searchToInput, withFilters } from "./search";
+import { VULNERABILITY_FILTER_DEFAULTS } from "@/modules/platform/security/components/defectdojo/FindingFilter/constants";
+import type { FindingFilterValues } from "@/modules/platform/security/components/defectdojo/FindingFilter/types";
+import { valuesToInput } from "./search";
 
-describe("searchToInput", () => {
-  it("asks for the active Runtime findings of the default clusters on the first page when the URL says nothing", () => {
-    expect(searchToInput({}, "krci")).toEqual({
+const given = (patch: Partial<FindingFilterValues> = {}) => ({ ...VULNERABILITY_FILTER_DEFAULTS, ...patch });
+
+describe("valuesToInput", () => {
+  it("asks for the active Runtime findings of the default clusters on the first page when no filter is set", () => {
+    expect(valuesToInput(given(), {}, "krci")).toEqual({
       level: "runtime",
       namespace: "krci",
       clusters: undefined,
       workloadNamespace: undefined,
       state: "active",
       severity: undefined,
-      vulnerabilityId: undefined,
-      component: undefined,
+      search: undefined,
       page: 0,
       pageSize: PLATFORM_LIST_DEFAULT_PAGE_SIZE,
     });
   });
 
-  it("sends the clusters, the namespace of the workloads and the filters of a Runtime list", () => {
+  it("sends the clusters, the namespace of the workloads, the search and the filters of a Runtime list", () => {
     expect(
-      searchToInput(
-        {
+      valuesToInput(
+        given({
           cluster: ["remote-cluster"],
           namespace: "demo-prod",
           severity: "Critical",
           state: "falsePositive",
-          vulnerabilityId: "CVE-2026-0001",
-          component: "openssl",
-          page: 3,
-          rowsPerPage: 50,
-        },
+          search: "CVE-2026-0001",
+        }),
+        { page: 3, rowsPerPage: 50 },
         "krci"
       )
     ).toEqual({
@@ -40,53 +41,40 @@ describe("searchToInput", () => {
       workloadNamespace: "demo-prod",
       state: "falsePositive",
       severity: "Critical",
-      vulnerabilityId: "CVE-2026-0001",
-      component: "openssl",
+      search: "CVE-2026-0001",
       page: 2,
       pageSize: 50,
     });
   });
 
   it("sends the codebase of a Code or Image list and drops the Runtime scope", () => {
-    expect(searchToInput({ level: "image", codebase: "demo-app", cluster: ["edge"], namespace: "x" }, "krci")).toEqual({
+    expect(
+      valuesToInput(given({ level: "image", codebase: "demo-app", cluster: ["edge"], namespace: "x" }), {}, "krci")
+    ).toEqual({
       level: "image",
       namespace: "krci",
       codebase: "demo-app",
       state: "active",
       severity: undefined,
-      vulnerabilityId: undefined,
-      component: undefined,
+      search: undefined,
       page: 0,
       pageSize: PLATFORM_LIST_DEFAULT_PAGE_SIZE,
     });
   });
 
-  it("asks a Runtime list for the active findings when the URL names Mitigated, which Runtime does not offer", () => {
-    expect(searchToInput({ state: "mitigated" }, "krci")).toMatchObject({ level: "runtime", state: "active" });
-    expect(searchToInput({ level: "code", state: "mitigated" }, "krci")).toMatchObject({ state: "mitigated" });
-  });
-});
-
-describe("withFilters", () => {
-  it("starts the list at its first page again when a filter changes", () => {
-    expect(withFilters({ page: 4, rowsPerPage: 50, severity: "High" }, { severity: "Low" })).toEqual({
-      page: undefined,
-      rowsPerPage: 50,
-      severity: "Low",
-    });
-  });
-
-  it("drops the Mitigated state when the list turns to the Runtime level", () => {
-    expect(withFilters({ level: "image", state: "mitigated" }, { level: "runtime" })).toEqual({
+  it("asks a Runtime list for the active findings when the state is Mitigated, which Runtime does not offer", () => {
+    expect(valuesToInput(given({ state: "mitigated" }), {}, "krci")).toMatchObject({
       level: "runtime",
-      state: undefined,
-      page: undefined,
+      state: "active",
+    });
+    expect(valuesToInput(given({ level: "code", state: "mitigated" }), {}, "krci")).toMatchObject({
+      state: "mitigated",
     });
   });
 
-  it("keeps a state that the Runtime level offers", () => {
-    expect(withFilters({ level: "image", state: "riskAccepted" }, { level: "runtime" })).toMatchObject({
-      state: "riskAccepted",
-    });
+  it("trims the search, and sends none for a text of spaces or one the server refuses", () => {
+    expect(valuesToInput(given({ search: "  libssl " }), {}, "krci")).toMatchObject({ search: "libssl" });
+    expect(valuesToInput(given({ search: "   " }), {}, "krci").search).toBeUndefined();
+    expect(valuesToInput(given({ search: "a".repeat(256) }), {}, "krci").search).toBeUndefined();
   });
 });

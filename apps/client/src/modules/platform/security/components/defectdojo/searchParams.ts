@@ -45,6 +45,14 @@ export function toPageRequest(page: number | undefined, rowsPerPage: number | un
   };
 }
 
+/**
+ * The `search` of a pager navigation: the page keys change and the filters of the URL stay. The router scrolls the
+ * page to the top.
+ */
+export const withPageSearch =
+  <Search extends object>(patch: Partial<Search>) =>
+  (previous: Search): Search => ({ ...previous, ...patch });
+
 /** The filters a platform list opens with for one namespace of one cluster, with the severity and the state in view. */
 export function namespaceListSearch(
   { cluster, namespace }: NamespacePlace,

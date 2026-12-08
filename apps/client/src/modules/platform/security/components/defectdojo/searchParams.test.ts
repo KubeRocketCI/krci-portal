@@ -1,6 +1,6 @@
 import { PLATFORM_LIST_DEFAULT_PAGE_SIZE, SCAN_FINDINGS_MAX_PAGE } from "@my-project/shared";
 import { describe, expect, it } from "vitest";
-import { namespaceListSearch, toPageRequest } from "./searchParams";
+import { namespaceListSearch, toPageRequest, withPageSearch } from "./searchParams";
 
 describe("toPageRequest", () => {
   it("asks for the first page of the default size when the URL says nothing", () => {
@@ -29,5 +29,13 @@ describe("namespaceListSearch", () => {
       severity: undefined,
       state: undefined,
     });
+  });
+});
+
+describe("withPageSearch", () => {
+  it("changes the page keys and keeps the filters of the URL", () => {
+    const toPage = withPageSearch<{ page?: number; severity?: string }>({ page: 3 });
+
+    expect(toPage({ page: 1, severity: "High" })).toEqual({ page: 3, severity: "High" });
   });
 });

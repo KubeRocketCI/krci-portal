@@ -14,10 +14,10 @@ export const NO_FINDING_COUNTS: Readonly<SeverityCounts> = {
 };
 
 /**
- * Where a finding was found: in a running workload container, in an image a CI scan built, in the code. In the order
- * the vulnerability list offers them.
+ * Where a finding was found: in the code, in an image a CI scan built, in a running workload container. In the order
+ * the level select offers them, from the earliest stage of a delivery.
  */
-export const DEFECTDOJO_LEVELS = ["runtime", "image", "code"] as const;
+export const DEFECTDOJO_LEVELS = ["code", "image", "runtime"] as const;
 
 export type DefectDojoLevel = (typeof DEFECTDOJO_LEVELS)[number];
 
@@ -54,6 +54,9 @@ export const RUNTIME_FINDING_STATES = [
   "outOfScope",
   "riskAccepted",
 ] as const satisfies readonly DefectDojoFindingState[];
+
+/** The longest text a findings list searches for. */
+export const FINDING_SEARCH_MAX_LENGTH = 255;
 
 /** Levels of the codebase "Security Findings" tab that the CI security scan fills. */
 export const CODEBASE_SCAN_LEVELS = ["code", "image"] as const;

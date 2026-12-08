@@ -17,10 +17,17 @@ export interface FilterProviderProps<Item, Values extends FilterValueMap> {
   syncWithUrl?: boolean;
   /**
    * Applied to values read from the URL (when `syncWithUrl`) and to values passed to
-   * `applyValues`, before they reach the form. Use it to translate a legacy URL
-   * vocabulary onto current filter values.
+   * `applyValues`, before they reach the form: returns the values to change, or all of them (the
+   * provider merges the result over its input), so a link and a write reach the same state. Also
+   * usable to translate a legacy URL vocabulary onto current filter values.
    */
   normalizeUrlValues?: (values: Partial<Values>) => Partial<Values>;
+  /**
+   * With `syncWithUrl`: search params that are not filters and are removed in the same navigation as every filter
+   * write, e.g. the page of the list that a filter change must start again, or a key of an old link that no filter
+   * reads. Every write removes them, `reset()` and `applyValues` too, also when no filter changes. Pass a constant.
+   */
+  resetKeys?: readonly string[];
 }
 
 // Internal helper to capture the form type

@@ -6,6 +6,7 @@ import {
   type PlatformFindingsList as PlatformFindingsListData,
   type VulnerabilitiesRequest,
 } from "@my-project/shared";
+import { EmptyList } from "@/core/components/EmptyList";
 import { LoadingSpinner } from "@/core/components/ui/LoadingSpinner";
 import { TablePagination } from "@/core/components/ui/table-pagination";
 import { cn } from "@/core/utils/classname";
@@ -71,8 +72,10 @@ export function PlatformFindingsList({
     );
   }
   if (result === undefined) {
+    // As tall as the window: a shorter page would make the browser take a scrolled page to the top when the list
+    // of another Level is replaced by its loading state.
     return (
-      <div className="flex justify-center p-12">
+      <div className="flex min-h-screen items-start justify-center p-12">
         <LoadingSpinner />
       </div>
     );
@@ -86,16 +89,12 @@ export function PlatformFindingsList({
   }
 
   if (result.total === 0) {
-    return (
+    return hasFindingFilter(input) ? (
+      <EmptyList isSearch customText="No findings match the filters." />
+    ) : (
       <div className="text-muted-foreground flex items-center gap-2 p-3 text-sm">
-        {hasFindingFilter(input) ? (
-          "No findings match the filters."
-        ) : (
-          <>
-            <NoFindingsBadge />
-            No active findings.
-          </>
-        )}
+        <NoFindingsBadge />
+        No active findings.
       </div>
     );
   }

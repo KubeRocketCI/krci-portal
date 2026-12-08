@@ -701,6 +701,23 @@ describe("listFindings", () => {
       }
     });
 
+    it("sends the search text as the title filter", () => {
+      const query = (search?: string) =>
+        findingsRequest({
+          scope: { testId: 41 },
+          state: "active",
+          severities: [],
+          testTypeIds: [],
+          search,
+          limit: FINDINGS_MAX_PAGE_SIZE,
+          offset: 0,
+        }).query;
+
+      expect(query("libcrypto")).toMatchObject({ title: "libcrypto" });
+      expect(query("")).toMatchObject({ title: undefined });
+      expect(query()).toMatchObject({ title: undefined });
+    });
+
     it("keeps the description and the mitigation of a Gitleaks finding on the server", async () => {
       const answer = recordedAnswer(
         requestKeyOf(
@@ -1076,24 +1093,24 @@ describe("listFindings", () => {
       ]);
     });
 
-    it("filters by vulnerability id: one id is found by both scanners of an image, apart", async () => {
+    it("searches the title for a vulnerability id: one id is found by both scanners of an image, apart", async () => {
       const result = await createClient().listFindings({
         scope: { productIds: [7] },
-        vulnerabilityId: "CVE-2099-1001",
+        search: "CVE-2099-1001",
       });
 
       expect(findingIds(result)).toEqual([1030, 1033]);
       expect(result.state === "data" && result.data.findings.map((finding) => finding.test.id)).toEqual([41, 50]);
     });
 
-    it("filters by component name, whatever its case", async () => {
-      const result = await createClient().listFindings({ scope: { testId: 41 }, component: "LIBCRYPTO" });
+    it("searches the title for a component name, whatever its case", async () => {
+      const result = await createClient().listFindings({ scope: { testId: 41 }, search: "LIBCRYPTO" });
 
       expect(findingIds(result)).toEqual([1028]);
     });
 
-    it("applies no text filter for an empty vulnerability id or component", async () => {
-      const result = await createClient().listFindings({ scope: { testId: 41 }, vulnerabilityId: "", component: "" });
+    it("applies no search for an empty text", async () => {
+      const result = await createClient().listFindings({ scope: { testId: 41 }, search: "" });
 
       expect(findingIds(result)).toEqual([1030, 1028, 1031, 1029]);
     });

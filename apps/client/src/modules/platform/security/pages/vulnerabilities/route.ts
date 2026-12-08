@@ -1,5 +1,5 @@
 import { routeSecurity } from "@/core/router/routes";
-import { DEFECTDOJO_LEVELS, componentSearchSchema, vulnerabilityIdSchema } from "@my-project/shared";
+import { DEFECTDOJO_LEVELS, FINDING_SEARCH_MAX_LENGTH } from "@my-project/shared";
 import { createRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import {
@@ -15,8 +15,14 @@ export const ROUTE_ID_VULNERABILITIES = "/_layout/c/$clusterName/security/trivy/
 export const vulnerabilitiesSearchSchema = z.object({
   level: z.enum(DEFECTDOJO_LEVELS).optional().catch(undefined),
   ...platformListSearchParams,
-  vulnerabilityId: z.coerce.string().pipe(vulnerabilityIdSchema).optional().catch(undefined),
-  component: z.coerce.string().pipe(componentSearchSchema).optional().catch(undefined),
+  // Not trimmed here: a trailing space the user types must stay in the box. The request trims it.
+  // A link holds text, a number or a boolean; a null, a list or an object is no search.
+  search: z
+    .union([z.string(), z.number(), z.boolean()])
+    .transform(String)
+    .pipe(z.string().max(FINDING_SEARCH_MAX_LENGTH))
+    .optional()
+    .catch(undefined),
   page: pageSearchParam,
 });
 

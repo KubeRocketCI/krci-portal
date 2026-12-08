@@ -243,9 +243,9 @@ await record(findings({ scope: { testId: ownTrivyTest }, state: "outOfScope" }))
 await record(findings({ scope: { testId: ownGrypeTest }, state: "riskAccepted" }));
 // Every state together.
 await record(findings({ scope: { testId: ownTrivyTest }, state: "any" }));
-// Text filters.
-await record(findings({ scope: { productIds: [goProductId] }, vulnerabilityId: "CVE-2099-1001" }));
-await record(findings({ scope: { testId: ownTrivyTest }, component: "LIBCRYPTO" }));
+// Search: the title of a finding holds its vulnerability id and its component name.
+await record(findings({ scope: { productIds: [goProductId] }, search: "CVE-2099-1001" }));
+await record(findings({ scope: { testId: ownTrivyTest }, search: "LIBCRYPTO" }));
 // Pages of two.
 await record(findings({ scope: { testId: ownTrivyTest }, limit: 2, offset: 0 }));
 await record(findings({ scope: { testId: ownTrivyTest }, limit: 2, offset: 2 }));

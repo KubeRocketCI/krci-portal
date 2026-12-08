@@ -135,8 +135,8 @@ const lists = {
   runtimeTriaged,
   runtimeNoScanData: await recordList(
     defectDojo,
-    "runtime cluster no-such-cluster",
-    runtime({ clusters: ["no-such-cluster"] })
+    "runtime place no-such-cluster / gone",
+    runtime({ clusters: ["no-such-cluster"], workloadNamespace: "gone" })
   ),
   runtimeNoMatch: await recordList(
     defectDojo,

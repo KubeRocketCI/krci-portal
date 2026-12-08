@@ -5,6 +5,7 @@ import {
   DEFECTDOJO_FINDING_STATES,
   DEFECTDOJO_SEVERITIES,
   DEFECTDOJO_MAX_PAGE_SIZE,
+  FINDING_SEARCH_MAX_LENGTH,
   PLATFORM_LIST_DEFAULT_PAGE_SIZE,
   RUNTIME_FINDING_STATES,
   RUNTIME_REPORT_KINDS,
@@ -283,11 +284,8 @@ export const clusterNameSchema = z
 /** The clusters a Runtime list is scoped to. */
 export const findingClustersSchema = z.array(clusterNameSchema).min(1).max(50);
 
-/** A vulnerability id, matched exactly and case-sensitively. */
-export const vulnerabilityIdSchema = z.string().trim().min(1).max(100);
-
-/** A part of a component name, matched case-insensitively. */
-export const componentSearchSchema = z.string().trim().min(1).max(255);
+/** A part of a finding title, matched case-insensitively. At Runtime and Image the title holds the vulnerability id and the component name; at Code it is a rule id. */
+export const findingSearchSchema = z.string().trim().min(1).max(FINDING_SEARCH_MAX_LENGTH);
 
 const listFilters = {
   namespace: k8sResourceNameSchema,
@@ -309,8 +307,7 @@ const ciScope = {
 };
 
 const vulnerabilityFilters = {
-  vulnerabilityId: vulnerabilityIdSchema.optional(),
-  component: componentSearchSchema.optional(),
+  search: findingSearchSchema.optional(),
 };
 
 /** One page of the vulnerability findings of the platform. A tag or a DefectDojo id sent along is an error. */

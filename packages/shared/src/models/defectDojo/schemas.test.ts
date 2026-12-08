@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PLATFORM_LIST_DEFAULT_PAGE_SIZE } from "./constants.js";
+import { FINDING_SEARCH_MAX_LENGTH, PLATFORM_LIST_DEFAULT_PAGE_SIZE } from "./constants.js";
 import {
   environmentSummaryInputSchema,
   exposedSecretsInputSchema,
@@ -8,6 +8,7 @@ import {
   pipelineEnvironmentsSchema,
   securityOverviewCodebasesInputSchema,
   securityOverviewInputSchema,
+  vulnerabilitiesInputSchema,
 } from "./schemas.js";
 
 describe("pipelineEnvironmentsInputSchema", () => {
@@ -93,6 +94,59 @@ describe("securityOverviewCodebasesInputSchema", () => {
 
   it("refuses a namespace that is no Kubernetes name", () => {
     expect(securityOverviewCodebasesInputSchema.safeParse({ namespace: "krci/../x" }).success).toBe(false);
+  });
+});
+
+describe("vulnerabilitiesInputSchema", () => {
+  it.each(["runtime", "image"] as const)("takes one search text at the %s level, trimmed", (level) => {
+    expect(vulnerabilitiesInputSchema.parse({ level, namespace: "krci", search: "  CVE-2026-0001 " }).search).toBe(
+      "CVE-2026-0001"
+    );
+  });
+
+  it("leaves the search out when the list is not searched", () => {
+    expect(vulnerabilitiesInputSchema.parse({ level: "runtime", namespace: "krci" })).not.toHaveProperty("search");
+  });
+
+  it.each([
+    ["an empty text", ""],
+    ["a text of spaces", "   "],
+    ["a text over the longest length", "a".repeat(FINDING_SEARCH_MAX_LENGTH + 1)],
+  ])("refuses %s", (_, search) => {
+    expect(vulnerabilitiesInputSchema.safeParse({ level: "runtime", namespace: "krci", search }).success).toBe(false);
+  });
+
+  it("measures a text after it is trimmed", () => {
+    const padded = (length: number) => `  ${"a".repeat(length)}  `;
+
+    expect(
+      vulnerabilitiesInputSchema.safeParse({
+        level: "image",
+        namespace: "krci",
+        search: padded(FINDING_SEARCH_MAX_LENGTH),
+      }).success
+    ).toBe(true);
+    expect(
+      vulnerabilitiesInputSchema.safeParse({
+        level: "image",
+        namespace: "krci",
+        search: padded(FINDING_SEARCH_MAX_LENGTH + 1),
+      }).success
+    ).toBe(false);
+  });
+
+  it("takes a text of the longest length", () => {
+    const search = "a".repeat(FINDING_SEARCH_MAX_LENGTH);
+
+    expect(vulnerabilitiesInputSchema.safeParse({ level: "image", namespace: "krci", search }).success).toBe(true);
+  });
+
+  it.each([
+    ["a vulnerability id", { vulnerabilityId: "CVE-2026-0001" }],
+    ["a component", { component: "openssl" }],
+    ["a tag from the browser", { tags: ["app.edp.epam.com/tenant:other"] }],
+  ])("refuses %s", (_, extra) => {
+    expect(vulnerabilitiesInputSchema.safeParse({ level: "runtime", namespace: "krci", ...extra }).success).toBe(false);
   });
 });
 

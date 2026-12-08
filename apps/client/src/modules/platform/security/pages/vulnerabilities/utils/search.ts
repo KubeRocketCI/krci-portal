@@ -1,36 +1,38 @@
 import { isRuntimeFindingState, type VulnerabilitiesRequest } from "@my-project/shared";
 import { toPageRequest } from "@/modules/platform/security/components/defectdojo/searchParams";
+import type { FindingFilterValues } from "@/modules/platform/security/components/defectdojo/FindingFilter/types";
+import {
+  requestPlace,
+  requestSeverity,
+  searchText,
+} from "@/modules/platform/security/components/defectdojo/FindingFilter/utils";
 import type { Search } from "../route";
 
-export type FilterPatch = Partial<Omit<Search, "page" | "rowsPerPage">>;
+/** The keys of the URL that are not filters: the page of the list and its size. */
+export type PageSearch = Pick<Search, "page" | "rowsPerPage">;
 
-/** Runtime has no Mitigated state: a state it lacks is cleared, which reads as Active. */
-export function withFilters(search: Search, patch: FilterPatch): Search {
-  const next: Search = { ...search, ...patch, page: undefined };
-  if ((next.level ?? "runtime") === "runtime" && next.state !== undefined && !isRuntimeFindingState(next.state)) {
-    next.state = undefined;
-  }
-  return next;
-}
-
-export function searchToInput(search: Search, namespace: string): VulnerabilitiesRequest {
+/** The request of the list: the filter values of the bar and the page keys of the URL. */
+export function valuesToInput(
+  values: FindingFilterValues,
+  { page, rowsPerPage }: PageSearch,
+  namespace: string
+): VulnerabilitiesRequest {
   const common = {
     namespace,
-    severity: search.severity,
-    vulnerabilityId: search.vulnerabilityId,
-    component: search.component,
-    ...toPageRequest(search.page, search.rowsPerPage),
+    severity: requestSeverity(values),
+    search: searchText(values.search),
+    ...toPageRequest(page, rowsPerPage),
   };
 
-  const level = search.level ?? "runtime";
-  if (level === "runtime") {
+  if (values.level === "runtime") {
     return {
-      level,
-      clusters: search.cluster,
-      workloadNamespace: search.namespace,
-      state: search.state && isRuntimeFindingState(search.state) ? search.state : "active",
+      level: "runtime",
+      ...requestPlace(values),
+      // Runtime has no Mitigated state: it reads as Active.
+      state: isRuntimeFindingState(values.state) ? values.state : "active",
       ...common,
     };
   }
-  return { level, codebase: search.codebase, state: search.state ?? "active", ...common };
+
+  return { level: values.level, codebase: values.codebase || undefined, state: values.state, ...common };
 }

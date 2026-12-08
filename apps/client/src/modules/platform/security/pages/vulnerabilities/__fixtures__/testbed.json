@@ -2208,10 +2208,11 @@
         "truncated": false
       }
     },
-    "runtimeRemoteCluster": {
+    "runtimeRemotePlace": {
       "input": {
         "level": "runtime",
         "clusters": ["remote-cluster"],
+        "workloadNamespace": "krci-demo-prod",
         "state": "active",
         "namespace": "krci",
         "page": 0,
@@ -3174,7 +3175,7 @@
         "namespace": "krci",
         "page": 0,
         "pageSize": 25,
-        "vulnerabilityId": "CVE-2026-77459"
+        "search": "CVE-2026-77459"
       },
       "output": {
         "state": "data",
@@ -3341,7 +3342,7 @@
         "namespace": "krci",
         "page": 0,
         "pageSize": 25,
-        "component": "github.com/argo"
+        "search": "github.com/argo"
       },
       "output": {
         "state": "data",
@@ -3658,7 +3659,7 @@
         "namespace": "krci",
         "page": 0,
         "pageSize": 25,
-        "vulnerabilityId": "CVE-1999-0001"
+        "search": "CVE-1999-0001"
       },
       "output": {
         "state": "data",
@@ -3671,6 +3672,7 @@
       "input": {
         "level": "runtime",
         "clusters": ["no-such-cluster"],
+        "workloadNamespace": "gone",
         "state": "active",
         "namespace": "krci",
         "page": 0,

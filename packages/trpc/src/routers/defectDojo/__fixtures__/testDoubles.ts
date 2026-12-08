@@ -331,13 +331,12 @@ export function createFakeDefectDojo({
 
       const state: DefectDojoFindingStateFilter = query.state ?? "active";
       const severities = query.severities ?? [];
-      const component = query.component?.toLowerCase();
+      const search = query.search?.toLowerCase();
       const matching = read
         .flatMap((test) => findingsOf(test.id))
         .filter((finding) => state === "any" || stateFlag(finding, state))
         .filter((finding) => severities.length === 0 || severities.includes(finding.severity))
-        .filter((finding) => !query.vulnerabilityId || finding.vulnerabilityIds.includes(query.vulnerabilityId))
-        .filter((finding) => !component || (finding.componentName ?? "").toLowerCase().includes(component))
+        .filter((finding) => !search || finding.title.toLowerCase().includes(search))
         .sort((a, b) => severityRank(a.severity) - severityRank(b.severity) || a.id - b.id);
 
       const offset = query.offset ?? 0;

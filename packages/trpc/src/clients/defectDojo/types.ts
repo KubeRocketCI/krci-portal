@@ -141,10 +141,8 @@ export interface DefectDojoFindingsQuery {
   severities?: readonly DefectDojoSeverity[];
   /** Only findings of tests of these scan types. */
   scanTypes?: readonly DefectDojoScanType[];
-  /** Exact, case-sensitive. Empty: no filter. */
-  vulnerabilityId?: string;
-  /** Contains, case-insensitive. Empty: no filter. */
-  component?: string;
+  /** Contains, case-insensitive, in the title of a finding. Empty: no filter. */
+  search?: string;
   /** At most `FINDINGS_MAX_PAGE_SIZE`; default: the maximum. */
   limit?: number;
   offset?: number;

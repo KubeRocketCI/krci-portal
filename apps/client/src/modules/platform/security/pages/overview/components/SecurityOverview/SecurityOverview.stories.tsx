@@ -183,7 +183,7 @@ export const Data: Story = {
 
     await step("Filters", async () => {
       const level = group(canvas, "Level");
-      await expect(buttonLabels(level)).toEqual(["All", "Runtime", "Image", "Code"]);
+      await expect(buttonLabels(level)).toEqual(["All", "Code", "Image", "Runtime"]);
       await expectPressed(level, "All", true);
 
       const clusters = group(canvas, "Clusters");
@@ -224,7 +224,7 @@ export const Data: Story = {
 
       const vulnerabilities = runtime.getByRole("link", { name: "Runtime vulnerabilities" });
       await expectLink(vulnerabilities, VULNERABILITIES_PATH, { level: "runtime" });
-      await expect(linkUrl(vulnerabilities).searchParams.get("cluster")).toContain("remote-cluster");
+      await expect(linkUrl(vulnerabilities).searchParams.has("cluster")).toBe(false);
       await expectLink(runtime.getByRole("link", { name: "Runtime exposed secrets" }), EXPOSED_SECRETS_PATH);
     });
 
@@ -768,6 +768,23 @@ export const NamespaceAndEnvironment: Story = {
         cdPipeline: undefined,
         stage: undefined,
       });
+    });
+  },
+};
+
+/** A namespace without an Environment: the list links carry its cluster too, as the list has no control for one alone. */
+export const NamespaceWithoutEnvironment: Story = {
+  args: { search: { namespace: "argocd" } },
+  decorators: seeded(recordedAnswers("active")),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const runtime = await levelCard(canvas, "runtime");
+
+    const vulnerabilities = runtime.getByRole("link", { name: "Runtime vulnerabilities" });
+    await expectLink(vulnerabilities, VULNERABILITIES_PATH, { level: "runtime", namespace: "argocd" });
+    await expect(linkUrl(vulnerabilities).searchParams.get("cluster")).toContain("in-cluster");
+    await expectLink(runtime.getByRole("link", { name: "Runtime exposed secrets" }), EXPOSED_SECRETS_PATH, {
+      namespace: "argocd",
     });
   },
 };

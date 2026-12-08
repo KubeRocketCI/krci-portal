@@ -70,7 +70,7 @@ if (!vulnerabilityId || !componentName) {
   throw new Error("The default Runtime list names no vulnerability id or component.");
 }
 const component = componentName.slice(0, Math.max(3, Math.ceil(componentName.length / 2)));
-console.log(`filters taken from the default page: vulnerability id ${vulnerabilityId}, component ${component}`);
+console.log(`searches taken from the default page: vulnerability id ${vulnerabilityId}, component ${component}`);
 
 const lists = {
   runtimeDefault,
@@ -80,20 +80,24 @@ const lists = {
     "runtime namespace krci-demo-dev",
     runtime({ workloadNamespace: "krci-demo-dev" })
   ),
-  runtimeRemoteCluster: await recordList(
+  runtimeRemotePlace: await recordList(
     defectDojo,
-    "runtime cluster remote-cluster",
-    runtime({ clusters: ["remote-cluster"] })
+    "runtime place remote-cluster / krci-demo-prod",
+    runtime({ clusters: ["remote-cluster"], workloadNamespace: "krci-demo-prod" })
   ),
   runtimeSeverityCritical: await recordList(defectDojo, "runtime Critical", runtime({ severity: "Critical" })),
   runtimeFalsePositive: await recordList(defectDojo, "runtime false positive", runtime({ state: "falsePositive" })),
-  runtimeVulnerabilityId: await recordList(defectDojo, `runtime ${vulnerabilityId}`, runtime({ vulnerabilityId })),
-  runtimeComponent: await recordList(defectDojo, `runtime component ${component}`, runtime({ component })),
-  runtimeNoMatch: await recordList(defectDojo, "runtime CVE-1999-0001", runtime({ vulnerabilityId: "CVE-1999-0001" })),
+  runtimeVulnerabilityId: await recordList(
+    defectDojo,
+    `runtime search ${vulnerabilityId}`,
+    runtime({ search: vulnerabilityId })
+  ),
+  runtimeComponent: await recordList(defectDojo, `runtime search ${component}`, runtime({ search: component })),
+  runtimeNoMatch: await recordList(defectDojo, "runtime search CVE-1999-0001", runtime({ search: "CVE-1999-0001" })),
   runtimeNoScanData: await recordList(
     defectDojo,
-    "runtime cluster no-such-cluster",
-    runtime({ clusters: ["no-such-cluster"] })
+    "runtime place no-such-cluster / gone",
+    runtime({ clusters: ["no-such-cluster"], workloadNamespace: "gone" })
   ),
   imageDefault: await recordList(defectDojo, "image", { level: "image", namespace: NAMESPACE }),
   imageCodebase: await recordList(defectDojo, "image test-go-app", {

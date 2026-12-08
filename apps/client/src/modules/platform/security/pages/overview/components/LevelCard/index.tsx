@@ -69,7 +69,13 @@ export function RuntimeLevelCard({ rows, filters, secretsTruncated, links, place
   const environmentPlace = filters.environment ? rows[0] : undefined;
   const listSearch = environmentPlace
     ? namespaceListSearch(environmentPlace, links)
-    : { cluster: [...filters.clusters], namespace: filters.namespace, severity: links.severity, state: links.state };
+    : {
+        // The list has no control for a cluster alone: it goes with a namespace.
+        cluster: filters.namespace ? [...filters.clusters] : undefined,
+        namespace: filters.namespace,
+        severity: links.severity,
+        state: links.state,
+      };
 
   if (placeholder) {
     return <LevelCard level="runtime">{placeholder}</LevelCard>;
