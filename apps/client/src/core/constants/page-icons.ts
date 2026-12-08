@@ -1,6 +1,5 @@
 import {
   Activity,
-  AlertCircle,
   Archive,
   Bot,
   Box,
@@ -14,6 +13,7 @@ import {
   Funnel,
   GitBranch,
   Globe,
+  KeyRound,
   Layers,
   Link2,
   Package,
@@ -29,8 +29,8 @@ import {
 import type { LucideIcon } from "lucide-react";
 
 /**
- * Centralized registry of icons for all page types.
- * Used by navigation config and pinned items to ensure consistency.
+ * Centralized registry of icons for all page types, drawn by pinned items.
+ * The sidebar items keep their own icons in navigationConfig.ts: change a page's icon in both.
  */
 export const PAGE_ICONS = {
   // Top-level pages
@@ -65,7 +65,7 @@ export const PAGE_ICONS = {
   // Security - Findings
   "trivy-overview": Shield,
   "trivy-vulnerabilities": ShieldAlert,
-  "trivy-exposed-secrets": AlertCircle,
+  "trivy-exposed-secrets": KeyRound,
 
   // Security - Namespace Security
   "trivy-config-audits": FileText,

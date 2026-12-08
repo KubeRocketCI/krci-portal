@@ -1,6 +1,5 @@
 import {
   Activity,
-  AlertCircle,
   Archive,
   Bot,
   Box,
@@ -13,6 +12,7 @@ import {
   Funnel,
   GitBranch,
   Globe,
+  KeyRound,
   Layers,
   Link2,
   PanelsTopLeft,
@@ -208,7 +208,7 @@ export function createNavigationConfig(clusterName: string, namespace: string, i
           title: "Findings",
           children: [
             {
-              title: "Overview",
+              title: "Findings Overview",
               icon: Shield,
               route: {
                 to: PATH_SECURITY_OVERVIEW_FULL,
@@ -225,7 +225,7 @@ export function createNavigationConfig(clusterName: string, namespace: string, i
             },
             {
               title: "Exposed Secrets",
-              icon: AlertCircle,
+              icon: KeyRound,
               route: {
                 to: PATH_EXPOSED_SECRETS_FULL,
                 params: clusterDefaultParams,

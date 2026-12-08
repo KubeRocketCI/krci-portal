@@ -1,3 +1,4 @@
+import { KeyRound, Shield, ShieldAlert } from "lucide-react";
 import { describe, expect, it } from "vitest";
 import { PATH_TO_ICON_TYPE } from "@/core/constants/page-icons";
 import { createNavigationConfig } from "./navigationConfig";
@@ -73,17 +74,25 @@ describe("createNavigationConfig — Administration section", () => {
 describe("createNavigationConfig — Security section", () => {
   interface NavNode {
     title?: string;
+    icon?: unknown;
     route?: { to?: string };
     children?: NavNode[];
   }
 
-  const security = () =>
-    (createNavigationConfig("test-cluster", "test-namespace") as NavNode[]).find((item) => item.title === "Security");
+  const findingsItems = () =>
+    (createNavigationConfig("test-cluster", "test-namespace") as NavNode[])
+      .find((item) => item.title === "Security")
+      ?.children?.find((group) => group.title === "Findings")?.children ?? [];
 
-  it("groups Overview, Vulnerabilities and Exposed Secrets under Findings, the vulnerability list on its kept URL", () => {
-    const findings = security()?.children?.find((group) => group.title === "Findings");
+  it("groups Findings Overview, Vulnerabilities and Exposed Secrets under Findings, each on its kept URL", () => {
+    expect(findingsItems().map((item) => [item.title, item.route?.to])).toEqual([
+      ["Findings Overview", "/c/$clusterName/security/trivy"],
+      ["Vulnerabilities", "/c/$clusterName/security/trivy/vulnerabilities"],
+      ["Exposed Secrets", "/c/$clusterName/security/container/exposed-secrets"],
+    ]);
+  });
 
-    expect(findings?.children?.map((item) => item.title)).toEqual(["Overview", "Vulnerabilities", "Exposed Secrets"]);
-    expect(findings?.children?.[1]?.route?.to).toBe("/c/$clusterName/security/trivy/vulnerabilities");
+  it("shows Shield, ShieldAlert and KeyRound on the three Findings items", () => {
+    expect(findingsItems().map((item) => item.icon)).toEqual([Shield, ShieldAlert, KeyRound]);
   });
 });
