@@ -1,14 +1,11 @@
 /**
- * Shared severity color constants for Security module
- * Single source of truth for CRITICAL, HIGH, MEDIUM, LOW, UNKNOWN severity levels
- * Used across SCA (DependencyTrack), SAST (SonarQube), and Container Scanning (Trivy)
- *
- * Colors are aligned with Tailwind CSS color palette for consistency
+ * Severity constants for the Security module, used by the DependencyTrack, Trivy and DefectDojo views.
+ * The chip classes (`SEVERITY_BADGE_CLASSES`, `CLEAN_BADGE_CLASSES`) read the `--severity-*` tokens of `tailwind.css`,
+ * which switch with the theme, so they carry no `dark:` variant.
  */
 
 /**
  * Base color palette - hex values for charts and inline styles
- * These match Tailwind's default color palette
  */
 const COLORS = {
   // Primary severity colors
@@ -55,56 +52,49 @@ export const SEVERITY_BG_COLORS = {
   UNASSIGNED: COLORS.GRAY_100,
 } as const;
 
+interface ChipClasses {
+  bg: string;
+  text: string;
+  border: string;
+  combined: string;
+}
+
+/** The arguments are whole class names: Tailwind finds a class only as a whole string. */
+const chip = (bg: string, text: string, border: string): ChipClasses => ({
+  bg,
+  text,
+  border,
+  combined: `${bg} ${text}`,
+});
+
+const INFO_CHIP = chip(
+  "bg-severity-info-soft",
+  "text-severity-info-soft-foreground",
+  "border-severity-info-soft-border"
+);
+
 /**
- * Tailwind CSS class combinations for severity badges
- * Includes proper dark mode support
- *
- * INFO is treated as UNKNOWN (gray): security tools use "INFO" as a low-priority severity level.
+ * INFO, UNKNOWN and UNASSIGNED take the Info chip: security tools use "INFO" as a low-priority severity level.
  */
 export const SEVERITY_BADGE_CLASSES = {
-  CRITICAL: {
-    bg: "bg-red-100 dark:bg-red-900/30",
-    text: "text-red-700 dark:text-red-400",
-    border: "border-red-200 dark:border-red-800",
-    combined: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
-  },
-  HIGH: {
-    bg: "bg-orange-100 dark:bg-orange-900/30",
-    text: "text-orange-700 dark:text-orange-400",
-    border: "border-orange-200 dark:border-orange-800",
-    combined: "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400",
-  },
-  MEDIUM: {
-    bg: "bg-amber-100 dark:bg-amber-900/30",
-    text: "text-amber-700 dark:text-amber-400",
-    border: "border-amber-200 dark:border-amber-800",
-    combined: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400",
-  },
-  LOW: {
-    bg: "bg-blue-100 dark:bg-blue-900/30",
-    text: "text-blue-700 dark:text-blue-400",
-    border: "border-blue-200 dark:border-blue-800",
-    combined: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400",
-  },
-  UNKNOWN: {
-    bg: "bg-gray-100 dark:bg-gray-800",
-    text: "text-gray-700 dark:text-gray-400",
-    border: "border-gray-200 dark:border-gray-700",
-    combined: "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400",
-  },
-  UNASSIGNED: {
-    bg: "bg-gray-100 dark:bg-gray-800",
-    text: "text-gray-700 dark:text-gray-400",
-    border: "border-gray-200 dark:border-gray-700",
-    combined: "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400",
-  },
-  INFO: {
-    bg: "bg-gray-100 dark:bg-gray-800",
-    text: "text-gray-700 dark:text-gray-400",
-    border: "border-gray-200 dark:border-gray-700",
-    combined: "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400",
-  },
+  CRITICAL: chip(
+    "bg-severity-critical-soft",
+    "text-severity-critical-soft-foreground",
+    "border-severity-critical-soft-border"
+  ),
+  HIGH: chip("bg-severity-high-soft", "text-severity-high-soft-foreground", "border-severity-high-soft-border"),
+  MEDIUM: chip("bg-severity-medium-soft", "text-severity-medium-soft-foreground", "border-severity-medium-soft-border"),
+  LOW: chip("bg-severity-low-soft", "text-severity-low-soft-foreground", "border-severity-low-soft-border"),
+  UNKNOWN: INFO_CHIP,
+  UNASSIGNED: INFO_CHIP,
+  INFO: INFO_CHIP,
 } as const;
+
+export const CLEAN_BADGE_CLASSES = chip(
+  "bg-severity-clean-soft",
+  "text-severity-clean-soft-foreground",
+  "border-severity-clean-soft-border"
+);
 
 /**
  * Type definitions

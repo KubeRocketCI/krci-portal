@@ -6,7 +6,8 @@ import {
   type DefectDojoLevel,
   type RuntimeReportKind,
 } from "@my-project/shared";
-import { Code, Package, Server, type LucideIcon } from "lucide-react";
+import { Code, Package, type LucideIcon } from "lucide-react";
+import { ENTITY_ICON } from "@/k8s/constants/entity-icons";
 
 /** Shown in place of a value that does not exist. A count that is missing is never shown as 0. */
 export const NO_VALUE = "—";
@@ -47,7 +48,7 @@ export const LEVEL_META: Record<DefectDojoLevel, LevelMeta> = {
   },
   runtime: {
     label: "Runtime",
-    icon: Server,
+    icon: ENTITY_ICON.stage,
     subject: "Containers of the codebase that run in its Environments",
     producer: "security operator",
     findings: "Runtime findings",
