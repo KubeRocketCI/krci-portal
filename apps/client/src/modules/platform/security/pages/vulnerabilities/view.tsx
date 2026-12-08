@@ -3,6 +3,7 @@ import { PageContentWrapper } from "@/core/components/PageContentWrapper";
 import { PageWrapper } from "@/core/components/PageWrapper";
 import { router } from "@/core/router";
 import { useClusterStore } from "@/k8s/store";
+import { findingsBreadcrumbs } from "@/modules/platform/security/components/defectdojo/findingsBreadcrumbs";
 import { Vulnerabilities } from "./components/Vulnerabilities";
 import { PATH_VULNERABILITIES_FULL, routeVulnerabilities, type Search } from "./route";
 
@@ -15,7 +16,7 @@ export default function VulnerabilitiesPageContent() {
     void router.navigate({ to: PATH_VULNERABILITIES_FULL, params, search: next });
 
   return (
-    <PageWrapper breadcrumbs={[{ label: "Security" }, { label: "Findings" }, { label: "Vulnerabilities" }]}>
+    <PageWrapper breadcrumbs={findingsBreadcrumbs(params.clusterName, "Vulnerabilities")}>
       <PageContentWrapper
         icon={ShieldAlert}
         title="Vulnerabilities"
