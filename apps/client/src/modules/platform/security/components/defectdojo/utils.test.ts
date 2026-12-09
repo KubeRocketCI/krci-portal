@@ -9,6 +9,7 @@ import {
   formatScanTime,
   formatUploadDate,
   getFindingStates,
+  ruleLabel,
   uploadDate,
 } from "./utils";
 
@@ -94,6 +95,55 @@ describe("formatLocation", () => {
     ["a dash when the finding has no file", { filePath: null, line: null }, NO_VALUE],
   ])("is %s", (_, place, expected) => {
     expect(formatLocation(finding(place))).toBe(expected);
+  });
+});
+
+describe("ruleLabel", () => {
+  it.each([
+    [
+      "the file after the word in",
+      "Secret Detected in /app/fixture-0.env - Fixture Secret 2-0",
+      "/app/fixture-0.env",
+      "Secret Detected - Fixture Secret 2-0",
+    ],
+    [
+      "the file after the words Found in",
+      "Hard Coded Generic API Key Found in config/app.env",
+      "config/app.env",
+      "Hard Coded Generic API Key",
+    ],
+    ["the file with no word before it", "Hard Coded Key config/app.env", "config/app.env", "Hard Coded Key"],
+    ["a file with characters a pattern reads", "Secret in src/a+b(1).env", "src/a+b(1).env", "Secret"],
+  ])("takes out %s and closes the gap", (_, title, filePath, expected) => {
+    expect(ruleLabel({ title, filePath })).toBe(expected);
+  });
+
+  it("keeps a title whose path only starts with the file: the file is a whole path", () => {
+    const title = "Secret in /app/x.env.bak - Id";
+
+    expect(ruleLabel({ title, filePath: "/app/x.env" })).toBe(title);
+  });
+
+  it("keeps a title that does not hold the file: the id of a rule", () => {
+    const title = "go.lang.security.audit.net.use-tls.use-tls";
+
+    expect(ruleLabel({ title, filePath: "main.go" })).toBe(title);
+  });
+
+  it("keeps a title when the finding has no file", () => {
+    expect(ruleLabel({ title: "Secret Detected in /app/x.env", filePath: null })).toBe("Secret Detected in /app/x.env");
+  });
+
+  it("takes out the word in only when it stands alone: a word that ends in in stays whole", () => {
+    expect(ruleLabel({ title: "Login /app/x.env failed", filePath: "/app/x.env" })).toBe("Login failed");
+  });
+
+  it("keeps the whole title when the file is all of it: a finding keeps its name", () => {
+    expect(ruleLabel({ title: "/app/x.env", filePath: "/app/x.env" })).toBe("/app/x.env");
+  });
+
+  it("is written in the case the title has: it takes out the file as written, nothing else", () => {
+    expect(ruleLabel({ title: "Secret in /APP/X.env", filePath: "/app/x.env" })).toBe("Secret in /APP/X.env");
   });
 });
 

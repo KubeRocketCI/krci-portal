@@ -15,9 +15,6 @@ import { useExposedSecrets } from "../../hooks/useExposedSecrets";
 import { useExposedSecretsInputs } from "../../hooks/useExposedSecretsInputs";
 import type { PageSearch } from "../../utils/search";
 
-/** A secret finding's title names the rule that matched; its location is a file, with a line for Code. */
-const SECRET_HEADERS: PlatformFindingsListProps["headers"] = { finding: "Rule", location: "File : line" };
-
 export interface ExposedSecretsProps {
   /** The page keys of the URL. The filters are the form's. */
   search: PageSearch;
@@ -53,7 +50,6 @@ function ListCard({ level, title, input, unaskedNote, clusterName, ...listProps 
           caption={title}
           name={title}
           what="secret findings"
-          headers={SECRET_HEADERS}
           clusterName={clusterName}
         />
       ) : (

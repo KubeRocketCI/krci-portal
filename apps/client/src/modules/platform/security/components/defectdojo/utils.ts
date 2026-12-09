@@ -1,3 +1,4 @@
+import escapeRegExp from "lodash/escapeRegExp";
 import type { NamespacePlace, RuntimeEnvironment, ScanFinding } from "@my-project/shared";
 import { FINDING_STATE_LABELS, NO_VALUE } from "./constants";
 
@@ -35,6 +36,24 @@ export function formatLocation(finding: Pick<ScanFinding, "filePath" | "line">):
     return NO_VALUE;
   }
   return finding.line ? `${finding.filePath}:${finding.line}` : finding.filePath;
+}
+
+/**
+ * The title of a finding without its file path, where a scanner writes the path into the title ("Secret Detected in
+ * /app/x.env - Id"). The path and the word before it, "in" or "Found in", go, and the gap closes. A title without the
+ * exact path stays whole, as does a title that is nothing but the path. For display only: no query reads it.
+ */
+export function ruleLabel({ title, filePath }: Pick<ScanFinding, "title" | "filePath">): string {
+  if (!filePath || !title.includes(filePath)) {
+    return title;
+  }
+
+  const path = escapeRegExp(filePath);
+  const label = title
+    .replace(new RegExp(String.raw`(?:^|\s+)(?:(?:Found in|in)\s+)?${path}(?![\w./-])`), " ")
+    .replaceAll(/\s{2,}/g, " ")
+    .trim();
+  return label === "" ? title : label;
 }
 
 function formatIso(iso: string | null | undefined, format: (date: Date) => string): string | null {

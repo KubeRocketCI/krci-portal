@@ -9,6 +9,12 @@ export interface CellLinkBaseProps extends React.ComponentPropsWithoutRef<"a"> {
   icon?: CellLinkIcon;
   /** Renders the icon alone and no text. `CellExternalLink` demands an `aria-label` for it. */
   iconOnly?: boolean;
+  /**
+   * For a value that must be read whole beside other text. The link takes the font of its cell, wraps its text in full,
+   * and is as tall as the text, so the first line sits level with the text beside it.
+   * Default: one clamped line with a tooltip, in a button-sized row.
+   */
+  wrap?: boolean;
 }
 
 type CellLinkIcon = React.ComponentType<{ className?: string }> | React.ReactElement;

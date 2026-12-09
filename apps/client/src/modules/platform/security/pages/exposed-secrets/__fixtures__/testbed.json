@@ -92,7 +92,8 @@
               "branch": "main",
               "image": null,
               "version": ""
-            }
+            },
+            "scanType": "Gitleaks Scan"
           }
         ],
         "truncated": false
@@ -135,7 +136,8 @@
               "branch": "main",
               "image": null,
               "version": ""
-            }
+            },
+            "scanType": "Gitleaks Scan"
           }
         ],
         "truncated": false
@@ -193,7 +195,8 @@
               "branch": "main",
               "image": null,
               "version": ""
-            }
+            },
+            "scanType": "Gitleaks Scan"
           }
         ],
         "truncated": false
@@ -302,7 +305,8 @@
                 "stage": "dev"
               },
               "codebase": null
-            }
+            },
+            "scanType": "Trivy Operator Scan"
           },
           {
             "title": "Secret Detected in /app/fixture-1.env - Fixture Secret 10-1",
@@ -335,7 +339,8 @@
                 "stage": "dev"
               },
               "codebase": "test-go-app"
-            }
+            },
+            "scanType": "Trivy Operator Scan"
           }
         ],
         "truncated": false
@@ -386,7 +391,8 @@
                 "stage": "dev"
               },
               "codebase": null
-            }
+            },
+            "scanType": "Trivy Operator Scan"
           },
           {
             "title": "Secret Detected in /app/fixture-1.env - Fixture Secret 10-1",
@@ -419,7 +425,8 @@
                 "stage": "dev"
               },
               "codebase": "test-go-app"
-            }
+            },
+            "scanType": "Trivy Operator Scan"
           }
         ],
         "truncated": false
@@ -469,7 +476,8 @@
                 "stage": "dev"
               },
               "codebase": "test-go-app"
-            }
+            },
+            "scanType": "Trivy Operator Scan"
           }
         ],
         "truncated": false
@@ -518,7 +526,8 @@
                 "stage": "dev"
               },
               "codebase": "test-go-app"
-            }
+            },
+            "scanType": "Trivy Operator Scan"
           }
         ],
         "truncated": false

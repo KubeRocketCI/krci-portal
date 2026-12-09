@@ -6,13 +6,15 @@ export interface DefectDojoLinkProps {
   href: string;
   /** Visible text. Without it the link is an icon. */
   children?: string;
-  /** Names the object the link opens. Starts with the visible text, if any. */
+  /** Names the object the link opens. Starts with the visible text, unless that is a shortened form of the name. */
   label: string;
+  /** The text wraps in full and takes the font of its cell: for a value that is read whole, beside other text. */
+  wrap?: boolean;
   className?: string;
 }
 
 /** Link into the DefectDojo UI, opened in a new tab. DefectDojo decides who may open the page. */
-export function DefectDojoLink({ href, children, label, className }: DefectDojoLinkProps) {
+export function DefectDojoLink({ href, children, label, wrap, className }: DefectDojoLinkProps) {
   const common = {
     href,
     icon: ExternalLink,
@@ -21,5 +23,9 @@ export function DefectDojoLink({ href, children, label, className }: DefectDojoL
     className: cn("w-auto", className),
   };
 
-  return children ? <CellExternalLink {...common} text={children} /> : <CellExternalLink {...common} iconOnly />;
+  return children ? (
+    <CellExternalLink {...common} text={children} wrap={wrap} />
+  ) : (
+    <CellExternalLink {...common} iconOnly />
+  );
 }

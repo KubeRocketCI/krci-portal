@@ -9,3 +9,4 @@ export { getScanFindingsProcedure as getScanFindings } from "./getScanFindings/i
 export { getSecurityOverviewProcedure as getSecurityOverview } from "./getSecurityOverview/index.js";
 export { getSecurityOverviewCodebasesProcedure as getSecurityOverviewCodebases } from "./getSecurityOverviewCodebases/index.js";
 export { getVulnerabilitiesProcedure as getVulnerabilities } from "./getVulnerabilities/index.js";
+export { getVulnerabilitiesSummaryProcedure as getVulnerabilitiesSummary } from "./getVulnerabilitiesSummary/index.js";

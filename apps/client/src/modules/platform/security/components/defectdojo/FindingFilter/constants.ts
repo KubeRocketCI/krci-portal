@@ -9,6 +9,7 @@ export const VULNERABILITY_FILTER_DEFAULTS: FindingFilterValues = {
   codebase: "",
   severity: ALL,
   state: "active",
+  scanner: "",
 };
 
 /** Exposed Secrets shows its Code and its Runtime list together, so it has no Level and no Search. */
@@ -35,11 +36,14 @@ const { search, level, namespace, codebase, severity, state } = FINDING_FILTER_C
 /** At Code the title of a finding is a rule id, where at Runtime and Image it holds the vulnerability id and the component. */
 const codeSearch = { ...search, tooltip: "Matches the rule id." };
 
-/** The controls of Vulnerabilities by Level: a Runtime finding is in a namespace of a cluster, the others are of a project. */
+/**
+ * The controls of Vulnerabilities by Level: a Runtime finding is in a namespace of a cluster, the others are of a
+ * project. No Severity: the tiles over the list are its control.
+ */
 export const VULNERABILITY_CONTROLS: Record<DefectDojoLevel, readonly FindingFilterControl[]> = {
-  runtime: [search, level, namespace, severity, state],
-  image: [search, level, codebase, severity, state],
-  code: [codeSearch, level, codebase, severity, state],
+  runtime: [search, level, namespace, state],
+  image: [search, level, codebase, state],
+  code: [codeSearch, level, codebase, state],
 };
 
 /** Exposed Secrets shows both of its lists, so both scopes are controls; each narrows one of them. */

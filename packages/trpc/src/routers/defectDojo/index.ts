@@ -11,6 +11,7 @@ import {
   getSecurityOverview,
   getSecurityOverviewCodebases,
   getVulnerabilities,
+  getVulnerabilitiesSummary,
 } from "./procedures/index.js";
 
 export const defectDojoRouter = t.router({
@@ -25,4 +26,5 @@ export const defectDojoRouter = t.router({
   getSecurityOverview,
   getSecurityOverviewCodebases,
   getVulnerabilities,
+  getVulnerabilitiesSummary,
 });

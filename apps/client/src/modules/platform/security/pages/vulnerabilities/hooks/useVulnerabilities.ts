@@ -5,7 +5,7 @@ import { findingsQueryOptions } from "@/modules/platform/security/components/def
 
 export const vulnerabilitiesKey = (input: VulnerabilitiesInput) => ["defectDojo", "getVulnerabilities", input] as const;
 
-export function useVulnerabilities(input: VulnerabilitiesInput) {
+export function useVulnerabilities(input: VulnerabilitiesInput, { enabled = true }: { enabled?: boolean } = {}) {
   const trpc = useTRPCClient();
 
   return useQuery({
@@ -15,6 +15,6 @@ export function useVulnerabilities(input: VulnerabilitiesInput) {
     // The page stays while the next one loads, but not under the columns of another level.
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[2].level === input.level ? previous : undefined,
-    enabled: input.namespace !== "",
+    enabled: enabled && input.namespace !== "",
   });
 }

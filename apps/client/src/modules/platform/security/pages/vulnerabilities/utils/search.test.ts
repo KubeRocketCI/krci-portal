@@ -62,6 +62,46 @@ describe("valuesToInput", () => {
     });
   });
 
+  it("narrows an Image list to the scan a tile of its block set, and to none when none is set", () => {
+    expect(valuesToInput(given({ level: "image", scanner: "Anchore Grype" }), {}, "krci")).toMatchObject({
+      level: "image",
+      scanner: "Anchore Grype",
+    });
+    expect(valuesToInput(given({ level: "image", scanner: "" }), {}, "krci")).toMatchObject({ scanner: undefined });
+  });
+
+  it("opens the active findings of every project at Image for a link that carries a level and a search alone", () => {
+    expect(valuesToInput(given({ level: "image", search: "CVE-2026-77459" }), {}, "krci")).toEqual({
+      level: "image",
+      namespace: "krci",
+      codebase: undefined,
+      scanner: undefined,
+      state: "active",
+      severity: undefined,
+      search: "CVE-2026-77459",
+      page: 0,
+      pageSize: PLATFORM_LIST_DEFAULT_PAGE_SIZE,
+    });
+  });
+
+  it("opens the active findings of the default clusters at Runtime for a link that carries a level and a search alone", () => {
+    expect(valuesToInput(given({ level: "runtime", search: "68121" }), {}, "krci")).toEqual({
+      level: "runtime",
+      namespace: "krci",
+      clusters: undefined,
+      workloadNamespace: undefined,
+      state: "active",
+      severity: undefined,
+      search: "68121",
+      page: 0,
+      pageSize: PLATFORM_LIST_DEFAULT_PAGE_SIZE,
+    });
+  });
+
+  it.each(["code", "runtime"] as const)("sends no scan to a %s list, whatever the form holds", (level) => {
+    expect(valuesToInput(given({ level, scanner: "Trivy Scan" }), {}, "krci")).not.toHaveProperty("scanner");
+  });
+
   it("asks a Runtime list for the active findings when the state is Mitigated, which Runtime does not offer", () => {
     expect(valuesToInput(given({ state: "mitigated" }), {}, "krci")).toMatchObject({
       level: "runtime",

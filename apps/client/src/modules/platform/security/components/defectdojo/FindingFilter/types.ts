@@ -1,4 +1,9 @@
-import type { DefectDojoFindingState, DefectDojoLevel, DefectDojoSeverity } from "@my-project/shared";
+import type {
+  DefectDojoFindingState,
+  DefectDojoImageScanner,
+  DefectDojoLevel,
+  DefectDojoSeverity,
+} from "@my-project/shared";
 
 /** The sentinel of "every value" in the Severity select. */
 export const ALL = "all";
@@ -14,12 +19,14 @@ export type FindingFilterValues = {
   codebase: string;
   severity: DefectDojoSeverity | typeof ALL;
   state: DefectDojoFindingState;
+  /** The scan a press on a tile of the Image level narrows the list to. No control of the bar sets it; empty: both scans. */
+  scanner: DefectDojoImageScanner | "";
 };
 
-export type SecretFilterValues = Omit<FindingFilterValues, "search" | "level">;
+export type SecretFilterValues = Omit<FindingFilterValues, "search" | "level" | "scanner">;
 
 /** A value with a control of its own. `cluster` has none: it is the second half of the Namespace value. */
-type FindingFilterControlName = Exclude<keyof FindingFilterValues, "cluster">;
+type FindingFilterControlName = Exclude<keyof FindingFilterValues, "cluster" | "scanner">;
 
 export interface FindingFilterControl {
   name: FindingFilterControlName;

@@ -12,6 +12,7 @@ import {
   ID_CACHE_MAX_ENTRIES,
   ID_CACHE_TTL_MS,
   LIST_PAGE_SIZE,
+  NEWEST_OPEN_TEST_MAX_PAGES,
   levelOfScanType,
   type DefectDojoFindingStateFilter,
 } from "./constants.js";
@@ -51,6 +52,7 @@ import type {
   DefectDojoFindingsPage,
   DefectDojoFindingsQuery,
   DefectDojoFindingsScope,
+  DefectDojoNewestOpenTest,
   DefectDojoProduct,
   DefectDojoResult,
   DefectDojoScope,
@@ -60,6 +62,7 @@ import type {
 } from "./types.js";
 
 export * from "./constants.js";
+export * from "./count.js";
 export * from "./outage.js";
 export * from "./types.js";
 export { isDefectDojoConfigured } from "./config.js";
@@ -164,10 +167,7 @@ export class DefectDojoClient {
         schema: testEngagementSchema,
       });
 
-      const tests = rows.flatMap((test) => {
-        const engagement = engagements[String(test.engagement)];
-        return this.isOwnProductType(engagement) ? [this.toTest(test, engagement)] : [];
-      });
+      const tests = this.ownTests(rows, engagements);
 
       return tests.length > 0 ? { state: "data", data: tests } : { state: "noScanData" };
     });
@@ -192,6 +192,41 @@ export class DefectDojoClient {
         }
       }
       return { state: "data", data: false };
+    });
+  }
+
+  /**
+   * The open test of the configured Product Type that carries the tags of `filter` and was updated last, a test of the
+   * higher id when two share the time. Reads the tests newest first, page by page, until a page holds an open test or
+   * `NEWEST_OPEN_TEST_MAX_PAGES` pages are read: the tests list has no filter for a closed test or for the Product Type.
+   *
+   * `noScanData`: no test of the Product Type carries the tags. `open: null`: tests exist and none of the newest is open.
+   */
+  newestOpenTest(filter: DefectDojoTestsFilter): Promise<DefectDojoResult<DefectDojoNewestOpenTest>> {
+    return this.run<DefectDojoNewestOpenTest>(async (http) => {
+      const request = testsRequestOf(filter, { newestFirst: true });
+      if (request === null) {
+        return { state: "noScanData" };
+      }
+
+      const pageSchema = listPageSchema(testRowSchema, "engagement", testEngagementSchema);
+      let sawTest = false;
+      let pagesRead = 0;
+      for await (const page of this.readPages(http, request, pageSchema)) {
+        const tests = this.ownTests(page.results, page.prefetch?.engagement ?? {});
+        sawTest ||= tests.length > 0;
+
+        const open = tests
+          .filter((test) => !test.closed)
+          .reduce<DefectDojoTest | null>((newest, test) => newerTest(newest, test), null);
+        if (open !== null) {
+          return { state: "data", data: { open } };
+        }
+        if (++pagesRead >= NEWEST_OPEN_TEST_MAX_PAGES) {
+          break;
+        }
+      }
+      return sawTest ? { state: "data", data: { open: null } } : { state: "noScanData" };
     });
   }
 
@@ -322,6 +357,14 @@ export class DefectDojoClient {
         url: this.url("asset", engagement.product.id),
       },
     };
+  }
+
+  /** The tests of the rows that belong to the configured Product Type; `engagements` holds the prefetched ones by id. */
+  private ownTests(rows: readonly TestRow[], engagements: Record<string, TestEngagement>): DefectDojoTest[] {
+    return rows.flatMap((row) => {
+      const engagement = engagements[String(row.engagement)];
+      return this.isOwnProductType(engagement) ? [this.toTest(row, engagement)] : [];
+    });
   }
 
   private isOwnProductType(engagement: TestEngagement | undefined): engagement is TestEngagement {
@@ -534,8 +577,24 @@ function toRequestScope(scope: DefectDojoFindingsScope): FindingsRequestScope | 
   return all === null || any === null ? null : { testTags: { all, any } };
 }
 
+/** The candidate was updated later than the kept test, or at the same time and has the higher id. */
+export function isNewerTest(
+  candidate: Pick<DefectDojoTest, "updated" | "id">,
+  kept: Pick<DefectDojoTest, "updated" | "id">
+): boolean {
+  const byTime = Date.parse(candidate.updated) - Date.parse(kept.updated);
+  return byTime === 0 ? candidate.id > kept.id : byTime > 0;
+}
+
+function newerTest(newest: DefectDojoTest | null, test: DefectDojoTest): DefectDojoTest {
+  return newest === null || isNewerTest(test, newest) ? test : newest;
+}
+
 /** The request of a tests list by its tags, or `null` when it can match nothing. */
-function testsRequestOf(filter: DefectDojoTestsFilter): ((page: ListPage) => DefectDojoRequest) | null {
+function testsRequestOf(
+  filter: DefectDojoTestsFilter,
+  { newestFirst }: { newestFirst?: boolean } = {}
+): ((page: ListPage) => DefectDojoRequest) | null {
   const tagFilter = toTagFilter(filter.tags);
   const anyTagFilter = toOptionalTagFilter(filter.anyTags);
   // The transport drops an empty value, so tests of every branch or scan type would match.
@@ -547,7 +606,10 @@ function testsRequestOf(filter: DefectDojoTestsFilter): ((page: ListPage) => Def
     return null;
   }
   return (page) =>
-    testsRequest({ tagFilter, anyTagFilter, branchTag: filter.branchTag, scanType: filter.scanType }, page);
+    testsRequest(
+      { tagFilter, anyTagFilter, branchTag: filter.branchTag, scanType: filter.scanType, newestFirst },
+      page
+    );
 }
 
 /** DefectDojo answers 400 with a `test` entry to a test id that does not exist. */

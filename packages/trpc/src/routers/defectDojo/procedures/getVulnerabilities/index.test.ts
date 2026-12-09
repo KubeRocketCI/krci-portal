@@ -292,6 +292,61 @@ describe("defectDojo.getVulnerabilities", () => {
     });
   });
 
+  describe("the scanner of the Image list", () => {
+    it.each([
+      [TRIVY, [2001]],
+      [GRYPE, [2101]],
+    ] as const)("narrows the list to the findings of %s", async (scanner, ids) => {
+      expect(await idsOf({ level: "image", scanner })).toEqual(ids);
+    });
+
+    it("lists both scans when it is left out", async () => {
+      expect(await idsOf({ level: "image" })).toEqual([2001, 2101]);
+    });
+
+    it("counts only the scan in the total", async () => {
+      expect((await getData({ level: "image", scanner: GRYPE })).total).toBe(1);
+    });
+
+    it("works with the other filters of the list", async () => {
+      expect(await idsOf({ level: "image", scanner: TRIVY, severity: "High" })).toEqual([]);
+      expect(await idsOf({ level: "image", scanner: TRIVY, state: "mitigated" })).toEqual([2002]);
+    });
+
+    it("says the filter matches nothing, not that the scope is missing, when the scan has no test", async () => {
+      givenDefectDojo({ tests: CI_TESTS.filter((test) => test.scanType !== GRYPE) });
+
+      expect(await getVulnerabilities({ level: "image", scanner: GRYPE })).toEqual({
+        state: "data",
+        total: 0,
+        findings: [],
+        truncated: false,
+      });
+    });
+
+    it.each(["runtime", "code"] as const)("is refused at the %s level", async (level) => {
+      await expect(
+        getVulnerabilities({ level, scanner: TRIVY } as Partial<VulnerabilitiesInput>)
+      ).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+      });
+    });
+  });
+
+  describe("the scan type of a finding", () => {
+    const scanTypesOf = async (input: Partial<VulnerabilitiesInput> = {}) =>
+      Object.fromEntries((await getData(input)).findings.map((row) => [idOfFindingUrl(row.url), row.scanType]));
+
+    it("is the scan type of the test of the finding at the Image level", async () => {
+      expect(await scanTypesOf({ level: "image" })).toEqual({ 2001: TRIVY, 2101: GRYPE });
+    });
+
+    it("is the scan type of the test at the Code and the Runtime level", async () => {
+      expect(await scanTypesOf({ level: "code", codebase: "demo-app" })).toEqual({ 2201: SEMGREP });
+      expect(Object.values(await scanTypesOf())).toEqual(Array(7).fill("Trivy Operator Scan"));
+    });
+  });
+
   describe("the filters", () => {
     it("filter by severity", async () => {
       expect(await idsOf({ level: "image", severity: "Critical" })).toEqual([2001]);

@@ -1,5 +1,11 @@
 import { parseArgs } from "node:util";
-import { stripTrailingSlash, type FindingsScope, type PlatformFindingsList } from "@my-project/shared";
+import {
+  stripTrailingSlash,
+  type FindingsScope,
+  type FindingsSummary,
+  type PlatformFindingsList,
+  type VulnerabilitiesSummaryRequest,
+} from "@my-project/shared";
 import { DefectDojoClient } from "../../src/clients/defectDojo/index.js";
 import type { PlatformFacts } from "../../src/routers/defectDojo/platformFindings/facts.js";
 import {
@@ -8,6 +14,7 @@ import {
   type PlatformListRequest,
 } from "../../src/routers/defectDojo/platformFindings/list.js";
 import { NAMESPACE_PRODUCT_TAG_TEXT, toFindingsScope } from "../../src/routers/defectDojo/platformFindings/scope.js";
+import { readFindingsSummary } from "../../src/routers/defectDojo/platformFindings/summary.js";
 
 export interface RecorderSettings {
   url: string;
@@ -62,5 +69,32 @@ export async function recordPlatformList<Request extends PlatformListRequest>(
 ): Promise<RecordedList<Request>> {
   const output = await readPlatformFindings(source, facts, input, kind);
   console.log(`${name}: ${describeFindingsList(output)}`);
+  return { input, output };
+}
+
+function describeFindingsSummary(output: FindingsSummary): string {
+  if (output.state !== "data") {
+    return output.state;
+  }
+  return output.parts
+    .map((part) => `${part.scanType}: ${part.state}, ${part.total}${part.truncated ? "+" : ""}`)
+    .join("; ");
+}
+
+export interface RecordedSummary {
+  input: VulnerabilitiesSummaryRequest;
+  output: FindingsSummary;
+}
+
+/** Reads the summary of a scope as its procedure does and logs what it holds. */
+export async function recordPlatformSummary(
+  source: DefectDojoClient,
+  facts: PlatformFacts,
+  kind: PlatformListKind,
+  name: string,
+  input: VulnerabilitiesSummaryRequest
+): Promise<RecordedSummary> {
+  const output = await readFindingsSummary(source, facts, input, kind);
+  console.log(`${name}: ${describeFindingsSummary(output)}`);
   return { input, output };
 }

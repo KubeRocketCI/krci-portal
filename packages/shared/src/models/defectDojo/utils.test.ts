@@ -7,7 +7,7 @@ import {
   type SeverityCounts,
 } from "./constants.js";
 import { runtimeContainerRefSchema } from "./schemas.js";
-import type { CodebaseScanRef, RunningEnvironmentContainer } from "./types.js";
+import type { CodebaseScanRef, RunningEnvironmentContainer, VulnerabilitiesRequest } from "./types.js";
 import {
   compareOverviewNamespaces,
   hasActiveEnvironmentFindings,
@@ -25,6 +25,7 @@ import {
   runtimeStateOf,
   scanRefKey,
   sumCounts,
+  summaryScopeOf,
 } from "./utils.js";
 
 const TRIVY: CodebaseScanRef = {
@@ -175,6 +176,7 @@ describe("hasFindingFilter", () => {
     ["a state other than active", { state: "falsePositive" }],
     ["a severity", { severity: "Critical" }],
     ["a search text", { search: "openssl" }],
+    ["a scanner", { scanner: "Anchore Grype" }],
   ] as const)("is true for %s: an empty page then means no match", (_, filter) => {
     expect(hasFindingFilter({ ...SCOPE_ONLY, ...filter })).toBe(true);
   });
@@ -375,5 +377,85 @@ describe("isRunningEnvironmentContainer", () => {
       true
     );
     expect(isRunningEnvironmentContainer({ ...place, state: "notRunning" })).toBe(false);
+  });
+});
+
+const RUNTIME: VulnerabilitiesRequest = {
+  level: "runtime",
+  namespace: "krci",
+  clusters: ["remote-cluster", "in-cluster", "remote-cluster"],
+  workloadNamespace: "demo-dev",
+  state: "falsePositive",
+  severity: "Critical",
+  search: "CVE-2026-0001",
+  page: 3,
+  pageSize: 50,
+};
+
+describe("summaryScopeOf: the scope the tiles count", () => {
+  it("keeps the place and the state of a Runtime list, and drops what narrows only the list", () => {
+    expect(summaryScopeOf(RUNTIME)).toEqual({
+      level: "runtime",
+      namespace: "krci",
+      clusters: ["in-cluster", "remote-cluster"],
+      workloadNamespace: "demo-dev",
+      state: "falsePositive",
+    });
+  });
+
+  it("keeps the project and the state of a Code list", () => {
+    expect(
+      summaryScopeOf({
+        level: "code",
+        namespace: "krci",
+        codebase: "demo-app",
+        state: "mitigated",
+        severity: "Low",
+        page: 0,
+        pageSize: 25,
+      })
+    ).toEqual({ level: "code", namespace: "krci", codebase: "demo-app", state: "mitigated" });
+  });
+
+  it("drops the scan of an Image list: the tiles hold both scans, never added", () => {
+    const scope = summaryScopeOf({
+      level: "image",
+      namespace: "krci",
+      codebase: "demo-app",
+      state: "active",
+      scanner: "Trivy Scan",
+      severity: "High",
+      page: 2,
+      pageSize: 25,
+    });
+
+    expect(scope).toEqual({ level: "image", namespace: "krci", codebase: "demo-app", state: "active" });
+    expect(scope).not.toHaveProperty("scanner");
+  });
+
+  it("is the same scope, so the same key, whatever the order of the clusters or the narrowing of the list", () => {
+    const other: VulnerabilitiesRequest = {
+      ...RUNTIME,
+      clusters: ["in-cluster", "remote-cluster"],
+      severity: undefined,
+      search: undefined,
+      page: 0,
+      pageSize: 10,
+    };
+
+    expect(JSON.stringify(summaryScopeOf(other))).toBe(JSON.stringify(summaryScopeOf(RUNTIME)));
+  });
+
+  it("is a request the summary procedure accepts: no key it would refuse as unknown", () => {
+    for (const request of [
+      RUNTIME,
+      { level: "image", namespace: "krci", state: "active", page: 0, pageSize: 25 },
+    ] as const) {
+      expect(
+        Object.keys(summaryScopeOf(request)).filter((key) =>
+          ["severity", "search", "page", "pageSize", "scanner"].includes(key)
+        )
+      ).toEqual([]);
+    }
   });
 });

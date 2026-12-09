@@ -1,4 +1,4 @@
-import type { NamespacePlace } from "@my-project/shared";
+import type { DefectDojoLevel, NamespacePlace } from "@my-project/shared";
 import { KeyRound, ShieldAlert } from "lucide-react";
 import { CellLink } from "@/core/components/Table/components/CellLink";
 import {
@@ -29,6 +29,33 @@ export function VulnerabilitiesLink({ clusterName, search, label, text }: ListLi
       search={search}
       icon={ShieldAlert}
       {...labelledLinkProps(label, text)}
+    />
+  );
+}
+
+/** The levels that have a vulnerability list: Code findings are secrets, which have their own. */
+export type VulnerabilityLevel = Exclude<DefectDojoLevel, "code">;
+
+export interface VulnerabilityIdLinkProps {
+  clusterName: string;
+  /** The level of the list the id opens: where the finding was read. */
+  level: VulnerabilityLevel;
+  id: string;
+}
+
+/**
+ * The id of a vulnerability as the link to the list of that level, which opens as if the owner had chosen the level
+ * and typed the id in Search. The link carries those two values and nothing else.
+ */
+export function VulnerabilityIdLink({ clusterName, level, id }: VulnerabilityIdLinkProps) {
+  return (
+    <CellLink
+      to={PATH_VULNERABILITIES_FULL}
+      params={{ clusterName }}
+      search={{ level, search: id }}
+      text={id}
+      wrap
+      className="w-auto"
     />
   );
 }

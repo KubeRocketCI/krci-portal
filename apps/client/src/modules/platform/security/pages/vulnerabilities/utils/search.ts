@@ -34,5 +34,8 @@ export function valuesToInput(
     };
   }
 
-  return { level: values.level, codebase: values.codebase || undefined, state: values.state, ...common };
+  const project = { codebase: values.codebase || undefined, state: values.state, ...common };
+  return values.level === "image"
+    ? { level: "image", scanner: values.scanner || undefined, ...project }
+    : { level: "code", ...project };
 }

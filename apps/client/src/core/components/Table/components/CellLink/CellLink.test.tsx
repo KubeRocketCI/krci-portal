@@ -76,6 +76,26 @@ describe("CellLink", () => {
     expect(link.textContent).toBe("");
   });
 
+  it("keeps the button-sized row and one clamped line unless `wrap` is set", () => {
+    render(<CellExternalLink href="#" icon={Box} text="Plain" />);
+
+    const link = screen.getByRole("link", { name: "Plain" });
+    expect(link).toHaveClass("h-9");
+    expect(link).not.toHaveClass("h-auto");
+    expect(screen.getByText("Plain")).toHaveClass("line-clamp-1");
+  });
+
+  it("wraps the text in full with `wrap`: no clamp, no fixed height", () => {
+    render(<CellExternalLink href="#" icon={Box} text="A long value" wrap />);
+
+    const link = screen.getByRole("link", { name: "A long value" });
+    expect(link).toHaveClass("h-auto");
+    expect(link).not.toHaveClass("h-9");
+    expect(link).not.toHaveAttribute("wrap");
+    expect(screen.getByText("A long value")).toHaveClass("line-clamp-none");
+    expect(screen.getByText("A long value")).not.toHaveClass("line-clamp-1");
+  });
+
   it("requires an aria-label for an icon-only link (type-only; never rendered)", () => {
     // @ts-expect-error An icon-only link has no text to name it: it needs an aria-label.
     const element = <CellExternalLink href="#" iconOnly icon={Box} />;

@@ -66,6 +66,24 @@ describe("normalizeFindingValues: the value rules on the values of a URL or of a
     ).toEqual({ namespace: "", cluster: [] });
   });
 
+  it("keeps the scan of the Image level, which the tiles of two scans write", () => {
+    expect(normalizeFindingValues(values({ level: "image", scanner: "Anchore Grype" }))).toEqual({});
+  });
+
+  it.each(["code", "runtime"] as const)(
+    "clears the scan at the %s level, which has no pair of scans to narrow",
+    (level) => {
+      expect(normalizeFindingValues(values({ level, scanner: "Trivy Scan" }))).toEqual({ scanner: "" });
+    }
+  );
+
+  it("clears the scan when the Level changes away from Image: a click and a link reach the same state", () => {
+    const atImage = values({ level: "image", scanner: "Trivy Scan", severity: "High" });
+
+    expect(normalizeFindingValues({ ...atImage, level: "code" })).toEqual({ scanner: "" });
+    expect(normalizeFindingValues(atImage)).toEqual({});
+  });
+
   it("drops a cluster that no namespace goes with: nothing would show it and Clear would show for nothing", () => {
     expect(normalizeFindingValues(values({ cluster: ["in-cluster"] }))).toEqual({ cluster: [] });
     expect(normalizeFindingValues(values({ namespace: "krci-demo-dev", cluster: ["in-cluster"] }))).toEqual({});

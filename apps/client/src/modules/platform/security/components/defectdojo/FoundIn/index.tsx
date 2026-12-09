@@ -77,7 +77,7 @@ export function FoundIn({ place, clusterName, namespace }: FoundInProps) {
     return (
       <div className="flex min-w-0 flex-col gap-1">
         <TextWithTooltip text={placeLabel(place)} />
-        <span className="text-muted-foreground text-xs break-all">
+        <span className="text-muted-foreground text-xs break-words">
           {joined([joined([place.workload, place.container], " / "), place.version], " : ") || NO_VALUE}
         </span>
         {environment && <EnvironmentLink clusterName={clusterName} namespace={namespace} environment={environment} />}
@@ -91,7 +91,7 @@ export function FoundIn({ place, clusterName, namespace }: FoundInProps) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <CodebaseLink clusterName={clusterName} namespace={namespace} codebase={place.codebase} />
-      <span className="text-muted-foreground text-xs break-all">
+      <span className="text-muted-foreground text-xs break-words">
         {joined([place.branch, joined([place.image, place.version], ":")], " · ") || NO_VALUE}
       </span>
     </div>

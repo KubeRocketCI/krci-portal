@@ -6,6 +6,7 @@ import {
   type CodebaseScanLevel,
   type DefectDojoFindingState,
   type DefectDojoLevel,
+  type DefectDojoScanType,
   type DefectDojoSeverity,
   type SeverityCounts,
   type RuntimeReportKind,
@@ -19,6 +20,8 @@ import type {
   RuntimeContainer,
   RuntimeContainerRef,
   RuntimeEnvironment,
+  VulnerabilitiesRequest,
+  VulnerabilitiesSummaryRequest,
 } from "./types.js";
 
 /** Identity of a scan as one string: equal for the same scan, different for any other. Not a lookup key sent to DefectDojo. */
@@ -71,6 +74,27 @@ export function sumCounts(list: readonly Readonly<SeverityCounts>[]): SeverityCo
     }
   }
   return sum;
+}
+
+/**
+ * The scope of a vulnerabilities list: the request without what narrows only the list (severity, search, scan, page).
+ * The summary counts the scope, so its key is the same for every narrowing and a press on a tile asks it nothing.
+ */
+export function summaryScopeOf(request: VulnerabilitiesRequest): VulnerabilitiesSummaryRequest {
+  const { namespace, state } = request;
+
+  if (request.level === "runtime") {
+    return {
+      level: "runtime",
+      namespace,
+      // Sorted by code unit and without repeats, so the same clusters in another order are the same key.
+      clusters: request.clusters && [...new Set(request.clusters)].sort((a, b) => (a < b ? -1 : 1)),
+      workloadNamespace: request.workloadNamespace,
+      state: request.state,
+    };
+  }
+
+  return { level: request.level, namespace, codebase: request.codebase, state };
 }
 
 export function totalOf(counts: Readonly<SeverityCounts>): number {
@@ -173,8 +197,15 @@ export function hasFindingFilter(request: {
   state: DefectDojoFindingState;
   severity?: DefectDojoSeverity;
   search?: string;
+  /** The scan an Image list is narrowed to. */
+  scanner?: DefectDojoScanType;
 }): boolean {
-  return request.state !== "active" || request.severity !== undefined || Boolean(request.search);
+  return (
+    request.state !== "active" ||
+    request.severity !== undefined ||
+    request.scanner !== undefined ||
+    Boolean(request.search)
+  );
 }
 
 /** An Environment of the installation, or a namespace it manages: the first group of a cluster on the overview. */

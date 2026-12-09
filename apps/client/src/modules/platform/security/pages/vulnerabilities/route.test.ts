@@ -1,3 +1,4 @@
+import { defaultParseSearch, defaultStringifySearch } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vitest";
 import { FINDING_SEARCH_MAX_LENGTH } from "@my-project/shared";
 import { vulnerabilitiesSearchSchema } from "./route";
@@ -17,6 +18,42 @@ describe("the search params of the vulnerability list", () => {
     ]);
   });
 
+  it("read the scan of an Image list as one of the two Image scans, and drop any other text", () => {
+    const image = (scanner: string) => vulnerabilitiesSearchSchema.parse({ level: "image", scanner }).scanner;
+
+    expect(image("Anchore Grype")).toBe("Anchore Grype");
+    expect(image("Trivy Scan")).toBe("Trivy Scan");
+    expect(image("Gitleaks Scan")).toBeUndefined();
+    expect(image("trivy scan")).toBeUndefined();
+  });
+
+  it.each([["code"], ["runtime"], [undefined]])(
+    "read no scan at the %s level: only an Image list has two scans",
+    (level) => {
+      expect(vulnerabilitiesSearchSchema.parse({ level, scanner: "Trivy Scan" }).scanner).toBeUndefined();
+    }
+  );
+
+  it("keep the level of a link that carries a scan and drop the scan only", () => {
+    expect(vulnerabilitiesSearchSchema.parse({ level: "code", scanner: "Trivy Scan", severity: "High" })).toMatchObject(
+      {
+        level: "code",
+        scanner: undefined,
+        severity: "High",
+      }
+    );
+  });
+
+  it.each([["CVE-2025-68121"], ["GHSA:abcd-1234"], ["68121"], ["1e3"], ["true"]])(
+    "read the id %s of a link, as the router writes and parses it, unchanged and as text",
+    (id) => {
+      const written = defaultStringifySearch({ level: "image", search: id });
+      const parsed = defaultParseSearch(written);
+
+      expect(vulnerabilitiesSearchSchema.parse(parsed)).toMatchObject({ level: "image", search: id });
+    }
+  );
+
   it("drop a cluster that no tag can hold, as the server would refuse it: a space or a comma", () => {
     expect(vulnerabilitiesSearchSchema.parse({ cluster: "a,b" }).cluster).toBeUndefined();
     expect(vulnerabilitiesSearchSchema.parse({ cluster: ["in-cluster", "a b"] }).cluster).toBeUndefined();
@@ -34,6 +71,7 @@ describe("the search params of the vulnerability list", () => {
         namespace: "Not A Name",
         severity: "Fatal",
         state: "deleted",
+        scanner: "Nessus",
         page: 0,
         rowsPerPage: 7,
         search: "x".repeat(FINDING_SEARCH_MAX_LENGTH + 1),
@@ -45,6 +83,7 @@ describe("the search params of the vulnerability list", () => {
       codebase: undefined,
       severity: undefined,
       state: undefined,
+      scanner: undefined,
       search: undefined,
       page: undefined,
       rowsPerPage: undefined,
@@ -77,6 +116,7 @@ describe("the search params of the vulnerability list", () => {
       codebase: undefined,
       severity: "High",
       state: undefined,
+      scanner: undefined,
       search: undefined,
       page: undefined,
       rowsPerPage: undefined,

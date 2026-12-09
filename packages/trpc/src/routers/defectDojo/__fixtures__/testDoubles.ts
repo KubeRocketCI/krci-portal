@@ -15,12 +15,14 @@ import { K8sClient } from "../../../clients/k8s/index.js";
 import {
   FINDINGS_MAX_PAGE_SIZE,
   FINDING_STATE_PARAMS,
+  isNewerTest,
   levelOfScanType,
   type DefectDojoFinding,
   type DefectDojoFindingStateFilter,
   type DefectDojoOutage,
   type DefectDojoFindingsPage,
   type DefectDojoFindingsQuery,
+  type DefectDojoNewestOpenTest,
   type DefectDojoScope,
   type DefectDojoProduct,
   type DefectDojoResult,
@@ -91,7 +93,7 @@ export const DEMO_APPLICATION = "demo-dev-demo-app";
 export const DEMO_WORKLOAD = "deployment.demo-app";
 export const DEMO_CONTAINER = "demo-app";
 
-const RUNTIME_SCAN_TYPE = "Trivy Operator Scan";
+export const RUNTIME_SCAN_TYPE = "Trivy Operator Scan";
 
 export type RuntimeTestOverrides = Partial<Omit<DefectDojoTest, "tags" | "level" | "scanType" | "closed">> &
   Pick<DefectDojoTest, "id"> & {
@@ -282,6 +284,20 @@ export function createFakeDefectDojo({
 
     async hasTests(filter: DefectDojoTestsFilter): Promise<DefectDojoResult<boolean>> {
       return outageResult("hasTests") ?? { state: "data", data: testsOf(filter).length > 0 };
+    },
+
+    async newestOpenTest(filter: DefectDojoTestsFilter): Promise<DefectDojoResult<DefectDojoNewestOpenTest>> {
+      const matching = testsOf(filter);
+      const open = matching
+        .filter((test) => !test.closed)
+        .reduce<DefectDojoTest | null>(
+          (newest, test) => (newest === null || isNewerTest(test, newest) ? test : newest),
+          null
+        );
+      return (
+        outageResult("newestOpenTest") ??
+        (matching.length > 0 ? { state: "data", data: { open } } : { state: "noScanData" })
+      );
     },
 
     async listProductsWithTagText(text: string): Promise<DefectDojoResult<DefectDojoProduct[]>> {
