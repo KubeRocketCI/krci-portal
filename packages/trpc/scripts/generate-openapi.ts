@@ -1,12 +1,14 @@
-import { appRouter } from "../src/routers/index.js";
-import { OPENAPI_DOCUMENT_OPTIONS, rewriteErrorEnvelopeSchemas } from "../src/utils/openapi/index.js";
-import { generateOpenApiDocument } from "trpc-to-openapi";
-import { writeFileSync, mkdirSync } from "node:fs";
+import {
+  buildOpenApiDocument,
+  ROUTES_WITHOUT_PROCEDURE_FILE,
+  type OpenApiFragment,
+} from "../src/utils/openapi/index.js";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { resolve, dirname, relative, isAbsolute } from "node:path";
 
-const doc = generateOpenApiDocument(appRouter, OPENAPI_DOCUMENT_OPTIONS);
-
-rewriteErrorEnvelopeSchemas(doc);
+const fragmentUrl = new URL(`../api/${ROUTES_WITHOUT_PROCEDURE_FILE}`, import.meta.url);
+const fragment = JSON.parse(readFileSync(fragmentUrl, "utf8")) as OpenApiFragment;
+const doc = buildOpenApiDocument(fragment);
 
 const rawPath = process.argv[2] || "dist/openapi.json";
 const outPath = resolve(rawPath);
@@ -19,5 +21,5 @@ if (relPath.startsWith("..") || isAbsolute(relPath)) {
 }
 
 mkdirSync(dirname(outPath), { recursive: true });
-writeFileSync(outPath, JSON.stringify(doc, null, 2));
+writeFileSync(outPath, `${JSON.stringify(doc, null, 2)}\n`);
 console.log(`OpenAPI spec written to ${outPath}`);

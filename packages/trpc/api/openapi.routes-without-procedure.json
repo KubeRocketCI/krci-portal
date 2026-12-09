@@ -1,0 +1,1840 @@
+{
+  "paths": {
+    "/v1/sca/components": {
+      "get": {
+        "operationId": "sca-components",
+        "tags": ["sca"],
+        "description": "Return paginated dependencies for `(codebase, branch)`. Branch resolution + NONE state semantics identical to `/v1/sca/get`. `onlyOutdated` / `onlyDirect` are forwarded to Dep-Track as server-side filters. Authentication required. Upstream failures: 502 / 503 as above.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "codebase",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "branch",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageNumber",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "onlyOutdated",
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"]
+            }
+          },
+          {
+            "in": "query",
+            "name": "onlyDirect",
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"]
+            }
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "description": "Comma-separated canonical Dep-Track severity set (CRITICAL,HIGH,MEDIUM,LOW,INFO,UNASSIGNED). Filter applied server-side across all components in the project before paginating. When set, response may include truncated=true if the auto-paging safety cap is reached.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SCAComponentsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/error.BAD_REQUEST"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PlainError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization not provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No permission to read the Codebase",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.FORBIDDEN"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Codebase not found or default branch missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/error.NOT_FOUND"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ScaBranchResolutionError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Dependency-Track returned an error response; REST error envelope with code BAD_GATEWAY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_GATEWAY"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency-Track integration not configured, or Dependency-Track unreachable; REST error envelope with code SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.SERVICE_UNAVAILABLE"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Dependency-Track request timed out; REST error envelope with code GATEWAY_TIMEOUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.GATEWAY_TIMEOUT"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sca/findings": {
+      "get": {
+        "operationId": "sca-findings",
+        "tags": ["sca"],
+        "description": "Return vulnerability findings for `(codebase, branch)`. Dep-Track returns all findings in a single upstream response; the Portal caps the response at 1000 rows and sets `truncated=true` when capped. Default excludes suppressed rows unless `suppressed=true`. Authentication required. Upstream failures: 502 / 503 as above.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "codebase",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "branch",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "suppressed",
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"]
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "description": "Comma-separated canonical Dep-Track severity set (CRITICAL,HIGH,MEDIUM,LOW,INFO,UNASSIGNED). Filter applied server-side before the 1000-row cap, so truncated=true accurately reports more matching findings exist.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SCAFindingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/error.BAD_REQUEST"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PlainError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization not provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No permission to read the Codebase",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.FORBIDDEN"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Codebase not found or default branch missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/error.NOT_FOUND"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ScaBranchResolutionError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Dependency-Track returned an error response; REST error envelope with code BAD_GATEWAY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_GATEWAY"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency-Track integration not configured, or Dependency-Track unreachable; REST error envelope with code SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.SERVICE_UNAVAILABLE"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Dependency-Track request timed out; REST error envelope with code GATEWAY_TIMEOUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.GATEWAY_TIMEOUT"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sca/get": {
+      "get": {
+        "operationId": "sca-get",
+        "tags": ["sca"],
+        "description": "Return Dep-Track project overview for `(codebase, branch)`. When `branch` is omitted, the Portal resolves `Codebase.spec.defaultBranch` from the Kubernetes API and uses that value. A missing Codebase CR or empty `spec.defaultBranch` yields 404; a missing Dep-Track project yields 200 with `{ status: \"NONE\" }`. Authentication required. Upstream failures: 502 unreachable, 503 unconfigured.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "codebase",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "branch",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SCAGetResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/error.BAD_REQUEST"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PlainError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization not provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No permission to read the Codebase",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.FORBIDDEN"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Codebase not found or default branch missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/error.NOT_FOUND"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ScaBranchResolutionError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Dependency-Track returned an error response; REST error envelope with code BAD_GATEWAY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_GATEWAY"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency-Track integration not configured, or Dependency-Track unreachable; REST error envelope with code SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.SERVICE_UNAVAILABLE"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Dependency-Track request timed out; REST error envelope with code GATEWAY_TIMEOUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.GATEWAY_TIMEOUT"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sca/list": {
+      "get": {
+        "operationId": "sca-list",
+        "tags": ["sca"],
+        "description": "List Dependency-Track projects known to the Portal. Returns `{ items, totalCount }` envelope; an empty Dep-Track portfolio yields `items: []` with `totalCount: 0`. Authentication required (401 when the session/bearer token is missing). Upstream failures: 502 Bad Gateway when the Dep-Track instance is unreachable, 503 Service Unavailable when the Portal's DEPENDENCY_TRACK_URL / DEPENDENCY_TRACK_API_KEY environment is unset.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "pageNumber",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "searchTerm",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "onlyRoot",
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"]
+            }
+          },
+          {
+            "in": "query",
+            "name": "excludeInactive",
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SCAListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/error.BAD_REQUEST"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PlainError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization not provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Dependency-Track returned an error response; REST error envelope with code BAD_GATEWAY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_GATEWAY"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency-Track integration not configured, or Dependency-Track unreachable; REST error envelope with code SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.SERVICE_UNAVAILABLE"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Dependency-Track request timed out; REST error envelope with code GATEWAY_TIMEOUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.GATEWAY_TIMEOUT"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sonar/gate": {
+      "get": {
+        "operationId": "sonar-gate",
+        "tags": ["sonar"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "projectKey",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "pullRequest",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "branch",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SonarGate"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/error.BAD_REQUEST"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PlainError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization not provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.FORBIDDEN"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.NOT_FOUND"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "SonarQube returned an error response; REST error envelope with code BAD_GATEWAY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_GATEWAY"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SonarQube integration not configured, or SonarQube unreachable; REST error envelope with code SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.SERVICE_UNAVAILABLE"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "SonarQube request timed out; REST error envelope with code GATEWAY_TIMEOUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.GATEWAY_TIMEOUT"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sonar/get": {
+      "get": {
+        "operationId": "sonar-get",
+        "tags": ["sonar"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "projectKey",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "pullRequest",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "branch",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SonarProjectDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/error.BAD_REQUEST"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PlainError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization not provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.FORBIDDEN"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.NOT_FOUND"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "SonarQube returned an error response; REST error envelope with code BAD_GATEWAY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_GATEWAY"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SonarQube integration not configured, or SonarQube unreachable; REST error envelope with code SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.SERVICE_UNAVAILABLE"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "SonarQube request timed out; REST error envelope with code GATEWAY_TIMEOUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.GATEWAY_TIMEOUT"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sonar/issues": {
+      "get": {
+        "operationId": "sonar-issues",
+        "tags": ["sonar"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "projectKey",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "pullRequest",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "branch",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "types",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "severities",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "statuses",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resolved",
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"]
+            }
+          },
+          {
+            "in": "query",
+            "name": "s",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "asc",
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"]
+            }
+          },
+          {
+            "in": "query",
+            "name": "p",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "ps",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SonarIssueList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/error.BAD_REQUEST"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PlainError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization not provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.FORBIDDEN"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.NOT_FOUND"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "SonarQube returned an error response; REST error envelope with code BAD_GATEWAY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_GATEWAY"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SonarQube integration not configured, or SonarQube unreachable; REST error envelope with code SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.SERVICE_UNAVAILABLE"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "SonarQube request timed out; REST error envelope with code GATEWAY_TIMEOUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.GATEWAY_TIMEOUT"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sonar/list": {
+      "get": {
+        "operationId": "sonar-list",
+        "tags": ["sonar"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          },
+          {
+            "in": "query",
+            "name": "searchTerm",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SonarProjectList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/error.BAD_REQUEST"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PlainError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization not provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.FORBIDDEN"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.NOT_FOUND"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "SonarQube returned an error response; REST error envelope with code BAD_GATEWAY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_GATEWAY"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SonarQube integration not configured, or SonarQube unreachable; REST error envelope with code SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.SERVICE_UNAVAILABLE"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "SonarQube request timed out; REST error envelope with code GATEWAY_TIMEOUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.GATEWAY_TIMEOUT"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "PlainError": {
+        "type": "object",
+        "description": "Body of a 400 that a sonar or sca route sends when a query value fails its own check, before the procedure call.",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Names the query parameter and its rule."
+          }
+        }
+      },
+      "SCAComponent": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "latestVersion": {
+            "type": "string"
+          },
+          "outdated": {
+            "type": "boolean"
+          },
+          "group": {
+            "type": "string"
+          },
+          "license": {
+            "type": "string"
+          },
+          "isInternal": {
+            "type": "boolean"
+          },
+          "riskScore": {
+            "type": "number"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/SCAMetrics"
+          },
+          "purl": {
+            "type": "string"
+          },
+          "isOutdated": {
+            "type": "boolean"
+          }
+        },
+        "required": ["uuid", "name", "version"]
+      },
+      "SCAComponentsResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["OK", "NONE"]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SCAComponent"
+            }
+          },
+          "totalCount": {
+            "type": "integer"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": ["status", "items", "totalCount", "truncated"]
+      },
+      "SCAFinding": {
+        "type": "object",
+        "properties": {
+          "component": {
+            "$ref": "#/components/schemas/SCAFindingComponent"
+          },
+          "vulnerability": {
+            "$ref": "#/components/schemas/SCAFindingVulnerability"
+          },
+          "analysis": {
+            "$ref": "#/components/schemas/SCAFindingAnalysis"
+          },
+          "attribution": {
+            "$ref": "#/components/schemas/SCAFindingAttribution"
+          },
+          "matrix": {
+            "type": "string"
+          }
+        },
+        "required": ["component", "vulnerability", "analysis"]
+      },
+      "SCAFindingAnalysis": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "isSuppressed": {
+            "type": "boolean"
+          }
+        },
+        "required": ["state", "isSuppressed"]
+      },
+      "SCAFindingAttribution": {
+        "type": "object",
+        "properties": {
+          "analyzerIdentity": {
+            "type": "string"
+          },
+          "attributedOn": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "alternateIdentifier": {
+            "type": "string"
+          },
+          "referenceUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "SCAFindingComponent": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "latestVersion": {
+            "type": "string"
+          }
+        },
+        "required": ["uuid", "name"]
+      },
+      "SCAFindingVulnerability": {
+        "type": "object",
+        "properties": {
+          "vulnId": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string",
+            "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO", "UNASSIGNED"]
+          },
+          "cvssV3BaseScore": {
+            "type": "number"
+          },
+          "cvssV2BaseScore": {
+            "type": "number"
+          },
+          "severityRank": {
+            "type": "number"
+          },
+          "cwes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "cweId": {
+                  "type": "number"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": ["cweId", "name"]
+            }
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string"
+                },
+                "vulnId": {
+                  "type": "string"
+                }
+              },
+              "required": ["source", "vulnId"]
+            }
+          },
+          "epssScore": {
+            "type": "number"
+          },
+          "epssPercentile": {
+            "type": "number"
+          }
+        },
+        "required": ["vulnId", "source", "severity"]
+      },
+      "SCAFindingsResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["OK", "NONE"]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SCAFinding"
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": ["status", "items", "truncated"]
+      },
+      "SCAGetResponse": {
+        "type": "object",
+        "description": "Either `{ status: \"OK\", project, metrics }` or `{ status: \"NONE\" }` when the codebase has no Dep-Track binding.",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["OK", "NONE"]
+          },
+          "project": {
+            "$ref": "#/components/schemas/SCAProject"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/SCAMetrics"
+          }
+        },
+        "required": ["status"]
+      },
+      "SCAListResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SCAProject"
+            }
+          },
+          "totalCount": {
+            "type": "integer"
+          }
+        },
+        "required": ["items", "totalCount"]
+      },
+      "SCAMetrics": {
+        "type": "object",
+        "description": "Vulnerability-count metrics for a project or component.",
+        "properties": {
+          "critical": {
+            "type": "integer"
+          },
+          "high": {
+            "type": "integer"
+          },
+          "medium": {
+            "type": "integer"
+          },
+          "low": {
+            "type": "integer"
+          },
+          "unassigned": {
+            "type": "integer"
+          },
+          "vulnerabilities": {
+            "type": "integer"
+          },
+          "components": {
+            "type": "integer"
+          },
+          "vulnerableComponents": {
+            "type": "integer"
+          }
+        }
+      },
+      "SCAProject": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "classifier": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "isLatest": {
+            "type": "boolean"
+          },
+          "lastBomImport": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lastBomImportFormat": {
+            "type": "string"
+          },
+          "lastVulnerabilityAnalysis": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "riskScore": {
+            "type": "number"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/SCAMetrics"
+          }
+        },
+        "required": ["uuid", "name", "version"]
+      },
+      "ScaBranchResolutionError": {
+        "type": "object",
+        "description": "Body of the 404 when the route resolves the branch from the Codebase and cannot.",
+        "required": ["reason", "message"],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": ["codebase_not_found", "default_branch_missing"]
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "SonarGate": {
+        "type": "object",
+        "properties": {
+          "projectStatus": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": ["OK", "WARN", "ERROR", "NONE"]
+              },
+              "conditions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SonarGateCondition"
+                }
+              },
+              "ignoredConditions": {
+                "type": "boolean"
+              }
+            },
+            "required": ["status"]
+          }
+        },
+        "required": ["projectStatus"]
+      },
+      "SonarGateCondition": {
+        "type": "object",
+        "properties": {
+          "metricKey": {
+            "type": "string"
+          },
+          "comparator": {
+            "type": "string"
+          },
+          "errorThreshold": {
+            "type": "string"
+          },
+          "actualValue": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["OK", "WARN", "ERROR", "NONE"]
+          }
+        },
+        "required": ["metricKey", "status"]
+      },
+      "SonarIssue": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string",
+            "enum": ["BLOCKER", "CRITICAL", "MAJOR", "MINOR", "INFO"]
+          },
+          "type": {
+            "type": "string",
+            "enum": ["BUG", "VULNERABILITY", "CODE_SMELL"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["OPEN", "CONFIRMED", "REOPENED", "RESOLVED", "CLOSED"]
+          },
+          "component": {
+            "type": "string"
+          },
+          "project": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "effort": {
+            "type": "string"
+          },
+          "debt": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "creationDate": {
+            "type": "string"
+          },
+          "updateDate": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["key", "rule", "severity", "type", "status", "component", "project", "message", "creationDate"]
+      },
+      "SonarIssueComponent": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "qualifier": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "longName": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": ["key"]
+      },
+      "SonarIssueList": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "p": {
+            "type": "integer"
+          },
+          "ps": {
+            "type": "integer"
+          },
+          "paging": {
+            "$ref": "#/components/schemas/SonarPaging"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SonarIssue"
+            }
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SonarIssueComponent"
+            }
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SonarIssueRule"
+            }
+          }
+        },
+        "required": ["total", "p", "ps", "paging", "issues"]
+      },
+      "SonarIssueRule": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "lang": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "langName": {
+            "type": "string"
+          }
+        },
+        "required": ["key"]
+      },
+      "SonarPaging": {
+        "type": "object",
+        "properties": {
+          "pageIndex": {
+            "type": "integer"
+          },
+          "pageSize": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": ["pageIndex", "pageSize", "total"]
+      },
+      "SonarProject": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "qualifier": {
+            "type": "string"
+          },
+          "visibility": {
+            "type": "string"
+          },
+          "lastAnalysisDate": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "managed": {
+            "type": "boolean"
+          },
+          "qualityGateStatus": {
+            "type": "string",
+            "enum": ["OK", "WARN", "ERROR", "NONE"]
+          },
+          "measures": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["key", "name"]
+      },
+      "SonarProjectDetail": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "qualifier": {
+            "type": "string"
+          },
+          "visibility": {
+            "type": "string"
+          },
+          "lastAnalysisDate": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "managed": {
+            "type": "boolean"
+          },
+          "qualityGateStatus": {
+            "type": "string",
+            "enum": ["OK", "WARN", "ERROR", "NONE"]
+          },
+          "measures": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["key", "name"]
+      },
+      "SonarProjectList": {
+        "type": "object",
+        "properties": {
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SonarProject"
+            }
+          },
+          "paging": {
+            "$ref": "#/components/schemas/SonarPaging"
+          }
+        },
+        "required": ["projects", "paging"]
+      }
+    }
+  }
+}
