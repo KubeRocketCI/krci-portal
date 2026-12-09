@@ -24,7 +24,7 @@ export interface LevelMeta {
   label: string;
   icon: LucideIcon;
   subject: string;
-  /** `NoScanDataState` reads "The {producer} has not reported {findings} for …". */
+  /** `noScanSentence` reads "The {producer} has not reported {findings} for …". */
   producer: string;
   findings: string;
 }
@@ -35,21 +35,21 @@ export const LEVEL_META: Record<DefectDojoLevel, LevelMeta> = {
   code: {
     label: "Code",
     icon: Code,
-    subject: "Source code of a branch: SAST and secret detection",
+    subject: "Source code of a branch",
     producer: SCAN_PRODUCER,
     findings: "Code findings",
   },
   image: {
     label: "Image",
     icon: Package,
-    subject: "Container images built from a branch and the images of its chart",
+    subject: "Images built from a branch",
     producer: SCAN_PRODUCER,
     findings: "Image findings",
   },
   runtime: {
     label: "Runtime",
     icon: ENTITY_ICON.stage,
-    subject: "Containers of the codebase that run in its Environments",
+    subject: "Containers running in an Environment",
     producer: "security operator",
     findings: "Runtime findings",
   },
@@ -60,7 +60,7 @@ export const SECRETS_TRUNCATED_NOTE = `More than ${TRIAGED_RUNTIME_SCAN_LIMIT} e
 
 /** Said where a Runtime part is not asked for under Mitigated. */
 export const RUNTIME_WITHOUT_MITIGATED_NOTE =
-  "Running workloads have no Mitigated state: closing a scan mitigates every finding of its test.";
+  "Runtime findings have no Mitigated state: closing a scan mitigates all of its findings.";
 
 export const FINDING_STATE_LABELS: Record<DefectDojoFindingState, string> = {
   active: "Active",
@@ -85,4 +85,14 @@ export const DEFECTDOJO_STATE_TEXT = {
   notRunning: "Not running",
   noFindings: "No findings",
   clean: "Clean",
+} as const;
+
+/** The chip word of each state of the security status element. */
+export const STATUS_WORDS = {
+  notConfigured: "Not connected",
+  unreachable: "Unreachable",
+  loadFailed: "Failed to load",
+  noScanData: DEFECTDOJO_STATE_TEXT.noScanData,
+  notRunning: DEFECTDOJO_STATE_TEXT.notRunning,
+  clean: DEFECTDOJO_STATE_TEXT.clean,
 } as const;

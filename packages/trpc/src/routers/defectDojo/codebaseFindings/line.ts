@@ -1,9 +1,8 @@
 import {
-  DEFECTDOJO_SEVERITIES,
   mostSevereScan,
+  worstOf,
   type CodebaseScanLevel,
   type CodebaseSecurityLine,
-  type DefectDojoSeverity,
   type RuntimeReportKind,
   type SecurityLineRuntime,
   type SecurityLineScanLevel,
@@ -29,11 +28,6 @@ function mostSevereCounted<T extends { testId: number }>(candidates: readonly T[
   );
 }
 
-function mostSevereFinding(counts: SeverityCounts): { severity: DefectDojoSeverity; count: number } | null {
-  const severity = DEFECTDOJO_SEVERITIES.find((candidate) => counts[candidate] > 0);
-  return severity ? { severity, count: counts[severity] } : null;
-}
-
 function levelOf<T extends { testId: number }, D extends object>(
   candidates: readonly T[],
   countOf: ActiveCountOf,
@@ -44,7 +38,7 @@ function levelOf<T extends { testId: number }, D extends object>(
     return { state: "noScanData" } as const;
   }
 
-  const finding = mostSevereFinding(worst.counts);
+  const finding = worstOf(worst.counts);
   return finding ? { state: "data" as const, ...finding, ...detail(worst) } : ({ state: "clean" } as const);
 }
 

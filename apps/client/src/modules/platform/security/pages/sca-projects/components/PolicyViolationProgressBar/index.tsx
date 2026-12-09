@@ -1,9 +1,6 @@
 import { VIOLATION_COLORS } from "@/modules/platform/security/pages/sca/constants/colors";
 import { DependencyTrackProjectMetrics } from "@my-project/shared";
-import {
-  StackedProgressBar,
-  ProgressSegment,
-} from "@/modules/platform/security/pages/sca/components/shared/StackedProgressBar";
+import { StackedProgressBar, ProgressSegment } from "@/modules/platform/security/components/shared/StackedProgressBar";
 
 export interface PolicyViolationProgressBarProps {
   metrics: DependencyTrackProjectMetrics;

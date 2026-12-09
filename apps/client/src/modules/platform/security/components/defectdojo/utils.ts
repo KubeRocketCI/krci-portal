@@ -37,15 +37,26 @@ export function formatLocation(finding: Pick<ScanFinding, "filePath" | "line">):
   return finding.line ? `${finding.filePath}:${finding.line}` : finding.filePath;
 }
 
+function formatIso(iso: string | null | undefined, format: (date: Date) => string): string | null {
+  const date = iso ? new Date(iso) : null;
+  return date && !Number.isNaN(date.getTime()) ? format(date) : null;
+}
+
 /** Date and time of an upload in the browser's locale. */
 export function formatScanTime(iso: string | null): string {
-  if (!iso) {
-    return NO_VALUE;
-  }
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime())
-    ? NO_VALUE
-    : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  return (
+    formatIso(iso, (date) => date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })) ?? NO_VALUE
+  );
+}
+
+/** The date of an upload without its time, in the browser's locale and time zone: "Dec 1, 2026"; `null` without one. */
+export function uploadDate(iso: string | null | undefined): string | null {
+  return formatIso(iso, (date) => date.toLocaleDateString(undefined, { dateStyle: "medium" }));
+}
+
+/** `uploadDate`, or a dash where there is no date to print. */
+export function formatUploadDate(iso: string | null | undefined): string {
+  return uploadDate(iso) ?? NO_VALUE;
 }
 
 export function findingsFailed({ data, isError }: { data: { state: string } | undefined; isError: boolean }): boolean {

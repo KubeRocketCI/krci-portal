@@ -14,6 +14,9 @@ export {
   type SeverityLevel,
 } from "@/modules/platform/security/constants/severity";
 
+// Re-export the status colors the shared bar uses too
+export { STATUS_COLORS, type StatusColor } from "@/modules/platform/security/constants/colors";
+
 // Base color palette for SCA-specific colors
 const COLORS = {
   RED_600: "#DC2626",
@@ -22,7 +25,6 @@ const COLORS = {
   BLUE_500: "#3B82F6",
   GRAY_500: "#6B7280",
   GRAY_600: "#888888",
-  GREEN_500: "#10B981",
   PURPLE_500: "#A66BF8",
   // Background colors
   BLUE_100: "#DBEAFE",
@@ -36,15 +38,6 @@ export const VIOLATION_COLORS = {
   SECURITY: COLORS.RED_600,
   LICENSE: COLORS.AMBER_500,
   OPERATIONAL: COLORS.BLUE_500,
-} as const;
-
-// Status colors
-export const STATUS_COLORS = {
-  PASSED: COLORS.GREEN_500,
-  FAILED: COLORS.RED_600,
-  WARNING: COLORS.AMBER_500,
-  AUDITED: COLORS.GREEN_500,
-  UNAUDITED: COLORS.GRAY_500,
 } as const;
 
 // Variant colors for generic UI elements
@@ -85,6 +78,5 @@ export const EPSS_COLORS = {
 
 // Type exports
 export type ViolationColor = (typeof VIOLATION_COLORS)[keyof typeof VIOLATION_COLORS];
-export type StatusColor = (typeof STATUS_COLORS)[keyof typeof STATUS_COLORS];
 export type VariantColor = (typeof VARIANT_COLORS)[keyof typeof VARIANT_COLORS];
 export type CvssColor = (typeof CVSS_COLORS)[keyof typeof CVSS_COLORS];

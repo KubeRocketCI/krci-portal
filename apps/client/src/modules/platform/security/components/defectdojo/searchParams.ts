@@ -7,6 +7,7 @@ import {
   type DefectDojoFindingState,
   type DefectDojoSeverity,
   type NamespacePlace,
+  type StageRef,
 } from "@my-project/shared";
 import { z } from "zod";
 import { k8sNameSearchParam } from "@/core/router/searchParams";
@@ -53,10 +54,24 @@ export const withPageSearch =
   <Search extends object>(patch: Partial<Search>) =>
   (previous: Search): Search => ({ ...previous, ...patch });
 
+/** The severity and the state a list of one namespace opens with. */
+export interface NamespaceListFilters {
+  severity?: DefectDojoSeverity;
+  state?: DefectDojoFindingState;
+}
+
 /** The filters a platform list opens with for one namespace of one cluster, with the severity and the state in view. */
 export function namespaceListSearch(
   { cluster, namespace }: NamespacePlace,
-  { severity, state }: { severity?: DefectDojoSeverity; state?: DefectDojoFindingState } = {}
+  { severity, state }: NamespaceListFilters = {}
 ) {
   return { cluster: [cluster], namespace, severity, state };
+}
+
+export function namespaceVulnerabilitiesSearch(place: NamespacePlace, filters?: NamespaceListFilters) {
+  return { level: "runtime" as const, ...namespaceListSearch(place, filters) };
+}
+
+export function projectFindingsSearch(environment?: StageRef | null) {
+  return { tab: "findings" as const, ...(environment ?? {}) };
 }

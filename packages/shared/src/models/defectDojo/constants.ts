@@ -69,8 +69,9 @@ export const RUNTIME_REPORT_KINDS = ["vulnerabilityreport", "exposedsecretreport
 export type RuntimeReportKind = (typeof RUNTIME_REPORT_KINDS)[number];
 
 /**
- * The state of the runtime findings of containers. `noScanData`: no container; `notRunning`: containers exist and none
- * runs; `clean`: running containers, none with an active finding or secret.
+ * The state of the findings of containers, and of a target's verdict (`findingsVerdict`). `noScanData`: no container
+ * or scan, or none running with a report; `notRunning`: containers exist and none runs; `clean`: running reports, none
+ * with an active finding or secret.
  */
 export const RUNTIME_STATES = ["noScanData", "notRunning", "clean", "data"] as const;
 
