@@ -121,10 +121,11 @@ export interface DefectDojoFindingsPage {
   tests: DefectDojoFindingTest[];
 }
 
+/** A filter with no tag in `tags` and none in `anyTags` is refused: it would select every test. */
 export interface DefectDojoTestsFilter {
-  /** Tests that carry every one of these tags. */
+  /** Tests that carry every one of these tags; empty: no such condition. */
   tags: readonly string[];
-  /** Tests that also carry at least one of these tags. */
+  /** Tests that carry at least one of these tags. */
   anyTags?: readonly string[];
   /** Exact. An empty value matches no test. */
   branchTag?: string;

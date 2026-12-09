@@ -1,15 +1,10 @@
-import type { ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 
-/** One part of the overview: a procedure, and the cards, lists and tab that show its answer. */
+/** One part of the page: a procedure, and the blocks and the tab that show its answer. */
 export interface Part {
-  /** "Runtime findings", "Code and Image findings". */
   what: string;
-  /** `null`: the part is not asked for, and its places say `unaskedNote`. */
+  /** `null`: the part is not asked for. */
   query: Pick<UseQueryResult<{ state: string }>, "data" | "isPending" | "error" | "isFetching" | "refetch"> | null;
-  unaskedNote?: string;
-  /** What its places show when DefectDojo holds no scan data for the part. */
-  noScanData: ReactNode;
 }
 
 export type Failure = { kind: "unreachable" } | { kind: "failed"; message: string };
@@ -25,9 +20,15 @@ export function failureOf({ query }: Part): Failure | null {
   return query.data.state === "unreachable" ? { kind: "unreachable" } : null;
 }
 
-/** The places of the part show a placeholder, not its data: not asked for, loading, failed, or no scan data. */
-export function showsPlaceholder(part: Part): boolean {
-  return part.query?.data?.state !== "data";
+export type PartStatus = "unasked" | "loading" | "failed" | "notConfigured" | "noScanData" | "data";
+
+/** What the places of a part show: its data, or why they have none. */
+export function partStatus(part: Part): PartStatus {
+  if (part.query === null) return "unasked";
+  if (part.query.isPending) return "loading";
+  if (failureOf(part)) return "failed";
+  const state = part.query.data?.state;
+  return state === "data" || state === "notConfigured" ? state : "noScanData";
 }
 
 /** Failed parts by how they failed: parts that failed alike share one alert. */

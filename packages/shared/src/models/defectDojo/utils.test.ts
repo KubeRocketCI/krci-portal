@@ -278,6 +278,9 @@ describe("compareOverviewNamespaces", () => {
           url: "",
           vulnerabilities: { ...NO_FINDING_COUNTS, Critical, Low },
           secrets: { ...NO_FINDING_COUNTS, High: secrets },
+          lastUpload: null,
+          notRunning: false,
+          secretsScanned: true,
         }
       : null,
   });

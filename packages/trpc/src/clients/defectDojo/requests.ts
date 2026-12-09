@@ -56,12 +56,12 @@ export function productsByTagTextRequest(text: string, page: ListPage): DefectDo
 }
 
 /**
- * Tests that carry every tag of `tagFilter` and, with `anyTagFilter`, one of its tags, with their engagement,
- * product and Product Type, in a stable order for paging.
+ * Tests that carry every tag of `tagFilter` and one of the tags of `anyTagFilter`, each condition only when given,
+ * with their engagement, product and Product Type, in a stable order for paging.
  */
 export function testsRequest(
   filter: {
-    tagFilter: string;
+    tagFilter?: string;
     anyTagFilter?: string;
     branchTag?: string;
     scanType?: string;

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { failureOf, groupFailures, showsPlaceholder, type Part } from "./parts";
+import { failureOf, groupFailures, partStatus, type Part } from "./parts";
 
 type Query = NonNullable<Part["query"]>;
 
@@ -10,7 +10,6 @@ function part(query: Partial<Query> | null, what = "Runtime findings"): Part {
       query === null
         ? null
         : { data: undefined, isPending: false, error: null, isFetching: false, refetch: vi.fn(), ...query },
-    noScanData: null,
   };
 }
 
@@ -32,15 +31,18 @@ describe("failureOf", () => {
   });
 });
 
-describe("showsPlaceholder", () => {
-  it("is true for every state but data", () => {
-    expect([NOT_ASKED, LOADING, FAILED, UNREACHABLE, NO_SCAN_DATA, DATA].map(showsPlaceholder)).toEqual([
-      true,
-      true,
-      true,
-      true,
-      true,
-      false,
+describe("partStatus", () => {
+  it("says what the places of a part show", () => {
+    const notConfigured = part({ data: { state: "notConfigured" } });
+
+    expect([NOT_ASKED, LOADING, FAILED, UNREACHABLE, notConfigured, NO_SCAN_DATA, DATA].map(partStatus)).toEqual([
+      "unasked",
+      "loading",
+      "failed",
+      "failed",
+      "notConfigured",
+      "noScanData",
+      "data",
     ]);
   });
 });

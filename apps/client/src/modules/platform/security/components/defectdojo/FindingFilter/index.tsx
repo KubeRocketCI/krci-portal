@@ -12,13 +12,15 @@ import { useFindingFilterData } from "../useFindingFilterData";
 import { PlaceField } from "./components/PlaceField";
 import { SPAN_CLASSES } from "./constants";
 import { useFindingFilter } from "./hooks/useFindingFilter";
-import { ALL, type FindingFilterControl } from "./types";
-import { isBlankSearch, levelView } from "./utils";
+import { ALL, type FilterFormValues, type FindingFilterControl } from "./types";
+import { isBlankSearch, levelView, type ScopeData } from "./utils";
 
 const LEVEL_OPTIONS: SelectOption[] = DEFECTDOJO_LEVELS.map((level) => {
   const { label, icon: Icon } = LEVEL_META[level];
   return { value: level, label, icon: <Icon className="size-4" /> };
 });
+
+const LEVEL_OPTIONS_WITH_ALL: SelectOption[] = [{ value: ALL, label: "All" }, ...LEVEL_OPTIONS];
 
 const SEVERITY_OPTIONS: SelectOption[] = [
   { value: ALL, label: "All severities" },
@@ -30,17 +32,20 @@ export interface FindingFilterProps {
   filterControls: readonly FindingFilterControl[];
   /** The installation namespace: its Stages, Applications and Codebases. */
   installationNamespace: string;
+  /** The places of the Namespace control when the page holds them (`null` while they load): the bar reads none. */
+  scope?: ScopeData | null;
 }
 
 /**
  * The filter bar of the Security > Findings lists: a page gives the controls it shows.
  */
-export function FindingFilter({ filterControls, installationNamespace }: FindingFilterProps) {
+export function FindingFilter({ filterControls, installationNamespace, scope: givenScope }: FindingFilterProps) {
   const { form, reset, isDefaultValue, patchValues } = useFindingFilter();
-  const level = useStore(form.store, (state) => state.values.level);
+  const level = useStore(form.store, (state) => (state.values as FilterFormValues).level);
   const { scope, codebases } = useFindingFilterData({
     namespace: installationNamespace,
     readCodebases: filterControls.some((control) => control.name === "codebase"),
+    scope: givenScope,
   });
 
   const stateSelectOptions = useMemo(
@@ -49,7 +54,7 @@ export function FindingFilter({ filterControls, installationNamespace }: Finding
   );
   const codebaseOptions = useMemo(() => mapArrayToSelectOptions(codebases), [codebases]);
 
-  const renderControl = ({ name, tooltip }: FindingFilterControl) => {
+  const renderControl = ({ name, tooltip, allOption }: FindingFilterControl) => {
     switch (name) {
       case "search":
         // A Search of spaces is no Search: the provider's value rules empty it, as they do on a Level change.
@@ -78,7 +83,13 @@ export function FindingFilter({ filterControls, installationNamespace }: Finding
         // A new Level clears what it hides: the provider applies its value rules to the form it is given.
         return (
           <form.AppField name="level" listeners={{ onChange: () => patchValues({}) }}>
-            {(field) => <field.FormSelect label="Level" placeholder="Select level" options={LEVEL_OPTIONS} />}
+            {(field) => (
+              <field.FormSelect
+                label="Level"
+                placeholder="Select level"
+                options={allOption ? LEVEL_OPTIONS_WITH_ALL : LEVEL_OPTIONS}
+              />
+            )}
           </form.AppField>
         );
       case "namespace":
@@ -99,7 +110,14 @@ export function FindingFilter({ filterControls, installationNamespace }: Finding
       case "severity":
         return (
           <form.AppField name="severity">
-            {(field) => <field.FormSelect label="Severity" placeholder="All severities" options={SEVERITY_OPTIONS} />}
+            {(field) => (
+              <field.FormSelect
+                label="Severity"
+                placeholder="All severities"
+                tooltipText={tooltip}
+                options={SEVERITY_OPTIONS}
+              />
+            )}
           </form.AppField>
         );
       case "state":

@@ -151,3 +151,7 @@ _Avoid_: score, grade, rating
 **Needs attention (findings)**:
 A target whose verdict is Critical or High. Not the fleet condition of Agent Substrate.
 _Avoid_: at risk, vulnerable, insecure
+
+**Project (findings)**:
+A codebase of the tenant's CI scans or a Codebase the caller can read, judged at Code and Image by the scans of its default branch.
+_Avoid_: codebase (in page text), application

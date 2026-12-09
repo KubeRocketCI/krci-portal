@@ -40,6 +40,15 @@ describe("useFindingFilterData", () => {
     expect(filterData().scope).toBeNull();
   });
 
+  it("reads no scope of its own when the page gives the places, also while they load", () => {
+    given({ state: "unreachable" });
+    const places = { ...SCOPE, namespaces: [{ cluster: "in-cluster", namespace: "argocd", environment: null }] };
+
+    expect(filterData({ scope: places }).scope).toEqual(places);
+    expect(filterData({ scope: null }).scope).toBeNull();
+    expect(vi.mocked(useFindingsScope).mock.calls.map(([, options]) => options?.enabled)).toEqual([false, false]);
+  });
+
   it("names the Codebases of the namespace in order, and reads them only when asked", () => {
     given(SCOPE, ["web", "api"]);
 

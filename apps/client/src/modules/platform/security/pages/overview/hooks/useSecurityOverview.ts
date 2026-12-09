@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import {
-  isRuntimeFindingState,
   type DefectDojoFindingState,
   type SecurityOverviewCodebasesRequest,
   type SecurityOverviewRequest,
@@ -21,14 +20,14 @@ export interface SecurityOverviewOptions {
 }
 
 /**
- * Both parts of the overview, asked for at once: the Code and Image cards come from the Codebases part. Under a state
- * Runtime does not have, Mitigated, the Runtime part is not asked for: `runtime` is `null`.
+ * Both parts of the overview, asked for at once: the Code and Image blocks come from the Codebases part. Under a state
+ * other than Active the Runtime part is not asked for, and `runtime` is `null`: DefectDojo would count the findings of
+ * closed runtime tests.
  */
 export function useSecurityOverview({ namespace, state }: SecurityOverviewOptions) {
   const trpc = useTRPCClient();
-  const askedForRuntime = isRuntimeFindingState(state);
-  // Off under Mitigated, the query keeps Active's key and may hold an Active answer: `runtime` is `null` then.
-  const runtimeInput: SecurityOverviewRequest = { namespace, state: askedForRuntime ? state : "active" };
+  const askedForRuntime = state === "active";
+  const runtimeInput: SecurityOverviewRequest = { namespace, state: "active" };
 
   const runtime = useQuery({
     queryKey: securityOverviewKey(runtimeInput),

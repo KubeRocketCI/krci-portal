@@ -1,6 +1,5 @@
 import {
   TRIAGED_RUNTIME_SCAN_LIMIT,
-  runtimeLines,
   type DefectDojoSeverity,
   type SecurityOverview,
   type SecurityOverviewInput,
@@ -32,6 +31,9 @@ vi.mock("../../../../clients/defectDojo/index.js", async (importOriginal) => ({
 }));
 
 vi.mock("../../../../clients/k8s/index.js", () => ({ K8sClient: vi.fn() }));
+
+/** The DefectDojo requests a cold load of the Runtime part may make on the testbed. */
+const RUNTIME_REQUEST_BUDGET = 11;
 
 const DEV = makeNamespaceProduct(4, "in-cluster", "demo-dev", [
   "app.edp.epam.com/tenant:krci",
@@ -94,6 +96,9 @@ describe("defectDojo.getSecurityOverview", () => {
         url: DEV.url,
         vulnerabilities: { Critical: 1, High: 2, Medium: 0, Low: 1, Info: 0 },
         secrets: { Critical: 0, High: 1, Medium: 0, Low: 0, Info: 0 },
+        lastUpload: "2026-11-23T10:00:00Z",
+        notRunning: false,
+        secretsScanned: true,
       });
     });
 
@@ -115,20 +120,92 @@ describe("defectDojo.getSecurityOverview", () => {
     });
   });
 
-  describe("the totals of the Runtime level", () => {
-    it("add the vulnerabilities and, apart, the exposed secrets of the namespaces with a namespace product", async () => {
-      givenCluster([
-        makeStage({ name: "dev", namespace: "demo-dev" }),
-        makeStage({ name: "prod", clusterName: "remote-cluster", namespace: "demo-prod", order: 1 }),
-      ]);
+  describe("the runtime of a namespace product", () => {
+    it("says when its open tests last uploaded, whether it runs, and whether it has an exposed-secrets scan", async () => {
+      const KRCI = makeNamespaceProduct(3, "in-cluster", "krci");
+      const QA = makeNamespaceProduct(5, "in-cluster", "demo-qa");
+      givenDefectDojo({
+        products: [ARGOCD, KRCI, DEV, QA],
+        tests: [
+          DEV_VULNERABILITIES,
+          DEV_SECRETS,
+          makeProductRuntimeTest(DEV, { id: 12, workload: "deployment.web", updated: "2026-11-24T08:00:00Z" }),
+          makeProductRuntimeTest(DEV, {
+            id: 13,
+            workload: "deployment.old",
+            buildId: "",
+            updated: "2026-11-25T08:00:00Z",
+          }),
+          makeProductRuntimeTest(QA, { id: 20, buildId: "" }),
+          makeProductRuntimeTest(QA, { id: 21, reportKind: "exposedsecretreport", buildId: "" }),
+          makeProductRuntimeTest(ARGOCD, { id: 30, updated: "2026-11-22T08:00:00Z" }),
+        ],
+      });
+
+      const { namespaces } = await getData();
+      const runtimeOf = (namespace: string) => {
+        const product = namespaces.find((row) => row.namespace === namespace)?.product;
+        return (
+          product && {
+            lastUpload: product.lastUpload,
+            notRunning: product.notRunning,
+            secretsScanned: product.secretsScanned,
+          }
+        );
+      };
+
+      // The newest open test of demo-dev is of Nov 24: a closed test of Nov 25 is not counted.
+      expect(runtimeOf("demo-dev")).toEqual({
+        lastUpload: "2026-11-24T08:00:00Z",
+        notRunning: false,
+        secretsScanned: true,
+      });
+      expect(runtimeOf("demo-qa")).toEqual({ lastUpload: null, notRunning: true, secretsScanned: false });
+      expect(runtimeOf("argocd")).toEqual({
+        lastUpload: "2026-11-22T08:00:00Z",
+        notRunning: false,
+        secretsScanned: false,
+      });
+      // A product without a runtime test neither runs nor is stopped: the page shows no scan data for it.
+      expect(runtimeOf("krci")).toEqual({ lastUpload: null, notRunning: false, secretsScanned: false });
+    });
+
+    it("is the product whose namespace runs, of two products that carry the tags of one place", async () => {
+      const STALE = makeNamespaceProduct(9, "in-cluster", "demo-dev");
+      givenDefectDojo({
+        products: [ARGOCD, DEV, STALE],
+        tests: [
+          DEV_VULNERABILITIES,
+          DEV_SECRETS,
+          makeProductRuntimeTest(STALE, { id: 40, buildId: "", updated: "2026-11-25T08:00:00Z" }),
+        ],
+      });
 
       const { namespaces } = await getData();
 
-      expect(runtimeLines(namespaces)).toEqual({
-        size: 2,
-        vulnerabilities: { Critical: 1, High: 2, Medium: 0, Low: 1, Info: 0 },
-        secrets: { Critical: 0, High: 1, Medium: 0, Low: 0, Info: 0 },
+      expect(namespaces.filter((row) => row.namespace === "demo-dev").map((row) => row.product?.url)).toEqual([
+        DEV.url,
+      ]);
+    });
+  });
+
+  describe("the product of a place", () => {
+    it("is the one with the newer open test, of two that run: a newer closed test does not count", async () => {
+      const OTHER = makeNamespaceProduct(9, "in-cluster", "demo-dev");
+      givenDefectDojo({
+        products: [ARGOCD, DEV, OTHER],
+        tests: [
+          makeProductRuntimeTest(DEV, { id: 10, updated: "2026-11-20T08:00:00Z" }),
+          makeProductRuntimeTest(DEV, { id: 12, buildId: "", updated: "2026-11-25T08:00:00Z" }),
+          makeProductRuntimeTest(OTHER, { id: 40, updated: "2026-11-22T08:00:00Z" }),
+        ],
       });
+
+      const { namespaces } = await getData();
+
+      expect(namespaces.filter((row) => row.namespace === "demo-dev").map((row) => row.product?.url)).toEqual([
+        OTHER.url,
+      ]);
     });
   });
 
@@ -180,6 +257,7 @@ describe("defectDojo.getSecurityOverview", () => {
       const defectDojo = givenDefectDojo();
       const reads = [
         vi.spyOn(defectDojo, "listProductsWithTagText"),
+        vi.spyOn(defectDojo, "listTests"),
         vi.spyOn(defectDojo, "getSeverityCounts"),
         vi.spyOn(defectDojo, "listFindings"),
       ];
@@ -189,14 +267,48 @@ describe("defectDojo.getSecurityOverview", () => {
       mockContext = createMockedContext();
       const next = await getData();
 
-      // One list of products, a count per namespace product, one list of the exposed secrets.
-      expect(reads.map((read) => read.mock.calls.length)).toEqual([1, 2, 1]);
+      // One list of products, one of their runtime tests, a count per namespace product, one list of the exposed secrets.
+      expect(reads.map((read) => read.mock.calls.length)).toEqual([1, 1, [ARGOCD, DEV].length, 1]);
       expect(first.namespaces.find((row) => row.namespace === "demo-dev")?.environment).toEqual({
         cdPipeline: "demo",
         stage: "dev",
       });
       expect(next.namespaces.find((row) => row.namespace === "demo-dev")?.environment).toBeNull();
       expect(next.namespaces.map((row) => row.product)).toEqual(first.namespaces.map((row) => row.product));
+    });
+
+    it("list the runtime tests of every namespace product at once, by the tags of their clusters", async () => {
+      const EDGE = makeNamespaceProduct(9, "edge", "ingress");
+      const listTests = vi.spyOn(givenDefectDojo({ products: [ARGOCD, DEV, EDGE] }), "listTests");
+
+      await getData();
+
+      expect(listTests.mock.calls).toEqual([[{ tags: [], anyTags: ["k8s-cluster:edge", "k8s-cluster:in-cluster"] }]]);
+    });
+
+    it("cost a cold read of the testbed's shape at most the budget: the products, their runtime tests, a count each, the secrets", async () => {
+      const products = ["argocd", "krci", "krci-security", "krci-other-dev", "krci-demo-dev", "krci-demo-qa"]
+        .map((namespace, index) => makeNamespaceProduct(index + 1, "in-cluster", namespace))
+        .concat(makeNamespaceProduct(7, "remote-cluster", "krci-demo-prod"));
+      const tests = products.flatMap((product) => [
+        makeProductRuntimeTest(product, { id: product.id * 10 }),
+        makeProductRuntimeTest(product, { id: product.id * 10 + 1, reportKind: "exposedsecretreport" }),
+      ]);
+      const defectDojo = givenDefectDojo({
+        products,
+        tests,
+        findings: Object.fromEntries(tests.map((test) => [test.id, makeFindingsOf(test, ["Critical", "High"])])),
+      });
+      const reads = (["listProductsWithTagText", "listTests", "getSeverityCounts", "listFindings"] as const).map(
+        (name) => vi.spyOn(defectDojo, name)
+      );
+
+      await getData();
+
+      const calls = reads.map((read) => read.mock.calls.length);
+      expect(calls).toEqual([1, 1, products.length, 1]);
+      // A cold client also looks up the Product Type once, for the list of the secrets.
+      expect(calls.reduce((sum, count) => sum + count, 1)).toBeLessThanOrEqual(RUNTIME_REQUEST_BUDGET);
     });
 
     it("are kept apart for each state", async () => {

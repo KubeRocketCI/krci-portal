@@ -443,12 +443,30 @@ export const namespaceProductCountsSchema = z.object({
   secrets: findingSeverityCountsSchema,
 });
 
+/**
+ * An exposed-secrets scan exists for the namespace: an open ExposedSecretReport test. `false`: none was read, so the
+ * zero counts of `secrets` mean no scan data and not that no secret was found.
+ */
+const secretsScanned = z.boolean();
+
+/**
+ * A namespace product of the overview: its counts, and what its runtime tests say. A product with no runtime test has
+ * `lastUpload` null and `notRunning` false: no scan data.
+ */
+export const overviewNamespaceProductSchema = namespaceProductCountsSchema.extend({
+  /** The newest update of its open runtime tests; `null` when none is open. */
+  lastUpload: z.string().nullable(),
+  /** It has runtime tests and every one is closed. */
+  notRunning: z.boolean(),
+  secretsScanned,
+});
+
 /** A namespace option of the scope, with the counts of its namespace product. */
 export const overviewNamespaceSchema = findingsScopeNamespaceSchema.extend({
   /** The namespace product carries the tenant tag of the installation namespace. */
   managed: z.boolean(),
   /** `null`: DefectDojo holds no namespace product for it, as for a Stage the security operator does not cover. */
-  product: namespaceProductCountsSchema.nullable(),
+  product: overviewNamespaceProductSchema.nullable(),
 });
 
 export const securityOverviewSchema = z.discriminatedUnion("state", [
@@ -474,27 +492,30 @@ export const overviewScanSchema = z.object({
   counts: findingSeverityCountsSchema,
 });
 
+/** A project of the overview: a codebase tag of the tenant's CI tests, or a Codebase the caller can read. */
 export const overviewCodebaseSchema = z.object({
-  /** Value of the test tag `app.edp.epam.com/codebase`. */
+  /** Value of the test tag `app.edp.epam.com/codebase`, or the name of the Codebase. */
   codebase: z.string(),
-  /** The caller can read a Codebase of that name in the installation namespace; `false` when the caller may not list them. */
+  /** The caller can read a Codebase of that name in the installation namespace: `defaultBranch` is not `null`. */
   known: z.boolean(),
+  /**
+   * `spec.defaultBranch` of the Codebase, which the project is judged by; `null`: the caller cannot read the Codebase.
+   * Its scans are read only when a CodebaseBranch has that name, or when the caller may not list the CodebaseBranches.
+   */
+  defaultBranch: z.string().nullable(),
+  /** The newest scans of the default branch, counted; empty: no scan data, or none read without a default branch. */
   scans: z.array(overviewScanSchema),
 });
 
 export const securityOverviewCodebasesSchema = z.discriminatedUnion("state", [
   z.object({ state: z.literal("notConfigured") }),
   z.object({ state: z.literal("unreachable") }),
-  z.object({
-    state: z.literal("noScanData"),
-    /** The Codebases the caller can read: none has a scan. */
-    unscanned: z.array(z.string()),
-  }),
+  /** No project: the tenant has no CI test and the caller can read no Codebase. */
+  z.object({ state: z.literal("noScanData") }),
   z.object({
     state: z.literal("data"),
+    /** Every project, by name. */
     codebases: z.array(overviewCodebaseSchema),
-    /** The Codebases the caller can read that have no scan: no CI test, or tests of deleted branches only. */
-    unscanned: z.array(z.string()),
   }),
 ]);
 
@@ -529,12 +550,6 @@ export const environmentApplicationSchema = z.object({
   lastUpload: z.string().nullable(),
   containers: z.array(environmentContainerSchema),
 });
-
-/**
- * An exposed-secrets scan exists for the namespace: an open ExposedSecretReport test. `false`: none was read, so the
- * zero counts of `secrets` mean no scan data and not that no secret was found.
- */
-const secretsScanned = z.boolean();
 
 /** The namespace product of an Environment. */
 export const environmentRuntimeSchema = z.discriminatedUnion("state", [

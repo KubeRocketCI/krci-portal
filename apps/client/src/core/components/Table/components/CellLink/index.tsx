@@ -15,6 +15,7 @@ const WRAP_TEXT_CLASS = "line-clamp-none min-w-0 text-[length:inherit] leading-[
  * The "icon plus name that links somewhere" table cell markup. One look for every name
  * column: the primary-coloured button link. `text` is the only content rendered (none when `iconOnly`); any
  * `children` the router passes through `anchorProps` is overridden by the JSX below.
+ * The Button's size pads a link that holds an icon (`has-[>svg]:px-3`); a cell link has no padding of its own.
  */
 const CellLinkBase = React.forwardRef<HTMLAnchorElement, CellLinkBaseProps>(
   ({ text, icon: Icon, iconOnly = false, wrap = false, className, ...anchorProps }, ref) => (
@@ -22,7 +23,7 @@ const CellLinkBase = React.forwardRef<HTMLAnchorElement, CellLinkBaseProps>(
       data-slot="cell-link"
       variant="link"
       asChild
-      className={cn("w-full justify-start p-0 whitespace-normal", wrap && WRAP_LINK_CLASS, className)}
+      className={cn("w-full justify-start p-0 whitespace-normal has-[>svg]:px-0", wrap && WRAP_LINK_CLASS, className)}
     >
       <a ref={ref} {...anchorProps}>
         {React.isValidElement(Icon) ? Icon : Icon && <Icon className="text-muted-foreground/70 shrink-0" />}

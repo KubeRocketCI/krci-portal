@@ -2,7 +2,6 @@ import { routeSecurity } from "@/core/router/routes";
 import { DEFECTDOJO_LEVELS } from "@my-project/shared";
 import { createRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { k8sNameSearchParam } from "@/core/router/searchParams";
 import { platformListSearchParams } from "@/modules/platform/security/components/defectdojo/searchParams";
 
 /** "trivy": the sidebar, pinned items and links store this path. */
@@ -18,9 +17,6 @@ export const securityOverviewSearchSchema = z.object({
   level: z.enum(DEFECTDOJO_LEVELS).optional().catch(undefined),
   cluster: platformListSearchParams.cluster,
   namespace: platformListSearchParams.namespace,
-  /** An Environment, by its CDPipeline and the `spec.name` of its Stage, as the Stage page names it. */
-  cdPipeline: k8sNameSearchParam,
-  stage: k8sNameSearchParam,
   codebase: platformListSearchParams.codebase,
   severity: platformListSearchParams.severity,
   state: platformListSearchParams.state,
@@ -28,6 +24,12 @@ export const securityOverviewSearchSchema = z.object({
 });
 
 export type Search = z.infer<typeof securityOverviewSearchSchema>;
+
+/** The search after a tab change: the keys of this page and the tab, so a key a saved link still carries drops. */
+export const tabSearch = (previous: Record<string, unknown>, tab: OverviewTab): Search => ({
+  ...securityOverviewSearchSchema.parse(previous),
+  tab,
+});
 
 export const routeSecurityOverview = createRoute({
   getParentRoute: () => routeSecurity,

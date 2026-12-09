@@ -25,6 +25,14 @@ export type FindingFilterValues = {
 
 export type SecretFilterValues = Omit<FindingFilterValues, "search" | "level" | "scanner">;
 
+export type LevelOrAll = DefectDojoLevel | typeof ALL;
+
+/** The values as the bar reads them: a page without a Level control has no `level`, the Findings Overview has All. */
+export type FilterFormValues = Omit<FindingFilterValues, "level"> & { level?: LevelOrAll };
+
+/** The Findings Overview covers every level at once: its Level opens on All. It has no Search and no scanner. */
+export type OverviewFilterValues = Omit<FilterFormValues, "search" | "level" | "scanner"> & { level: LevelOrAll };
+
 /** A value with a control of its own. `cluster` has none: it is the second half of the Namespace value. */
 type FindingFilterControlName = Exclude<keyof FindingFilterValues, "cluster" | "scanner">;
 
@@ -33,6 +41,8 @@ export interface FindingFilterControl {
   /** Columns of the bar's grid at the widest layout; `SPAN_CLASSES` has the narrower ones. */
   spans: 1 | 2 | 3;
   tooltip?: string;
+  /** The Level control only: All comes first among its options. */
+  allOption?: boolean;
 }
 
-export type FindingFilterKind = "vulnerabilities" | "secrets";
+export type FindingFilterKind = "vulnerabilities" | "secrets" | "overview";

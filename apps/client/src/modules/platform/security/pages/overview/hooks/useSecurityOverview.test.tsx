@@ -13,7 +13,7 @@ const runtimeQuery = vi.fn();
 const codebasesQuery = vi.fn();
 
 const RUNTIME: SecurityOverview = { state: "noScanData" };
-const CODEBASES: SecurityOverviewCodebases = { state: "noScanData", unscanned: ["demo-app"] };
+const CODEBASES: SecurityOverviewCodebases = { state: "noScanData" };
 
 function renderOverview(input: Parameters<typeof useSecurityOverview>[0]) {
   return renderHook(() => useSecurityOverview(input), {
@@ -37,22 +37,26 @@ describe("useSecurityOverview", () => {
     } as never);
   });
 
-  it("asks for both parts at once, with the namespace and the state", async () => {
-    const { result } = renderOverview({ namespace: "krci", state: "falsePositive" });
+  it("asks for both parts at once under Active, with the namespace", async () => {
+    const { result } = renderOverview({ namespace: "krci", state: "active" });
 
     await waitFor(() => expect(result.current.codebases.data).toEqual(CODEBASES));
     await waitFor(() => expect(result.current.runtime?.data).toEqual(RUNTIME));
-    expect(runtimeQuery).toHaveBeenCalledWith({ namespace: "krci", state: "falsePositive" });
-    expect(codebasesQuery).toHaveBeenCalledWith({ namespace: "krci", state: "falsePositive" });
+    expect(runtimeQuery).toHaveBeenCalledWith({ namespace: "krci", state: "active" });
+    expect(codebasesQuery).toHaveBeenCalledWith({ namespace: "krci", state: "active" });
   });
 
-  it("asks only for the Codebases part under Mitigated, and has no Runtime part: Runtime has no such state", async () => {
-    const { result } = renderOverview({ namespace: "krci", state: "mitigated" });
+  it.each(["mitigated", "falsePositive", "outOfScope", "riskAccepted"] as const)(
+    "asks only for the Code and Image part under %s: DefectDojo would count the findings of closed runtime tests",
+    async (state) => {
+      const { result } = renderOverview({ namespace: "krci", state });
 
-    await waitFor(() => expect(result.current.codebases.data).toEqual(CODEBASES));
-    expect(runtimeQuery).not.toHaveBeenCalled();
-    expect(result.current.runtime).toBeNull();
-  });
+      await waitFor(() => expect(result.current.codebases.data).toEqual(CODEBASES));
+      expect(codebasesQuery).toHaveBeenCalledWith({ namespace: "krci", state });
+      expect(runtimeQuery).not.toHaveBeenCalled();
+      expect(result.current.runtime).toBeNull();
+    }
+  );
 
   it("asks nothing before the installation namespace is known", () => {
     renderOverview({ namespace: "", state: "active" });

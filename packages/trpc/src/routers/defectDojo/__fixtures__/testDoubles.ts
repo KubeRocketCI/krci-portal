@@ -247,10 +247,11 @@ export function createFakeDefectDojo({
     return tests.some((test) => test.id === scope.testId) ? findingsOf(scope.testId) : null;
   };
 
-  const testsOf = (filter: DefectDojoTestsFilter) =>
+  const testsOf = ({ tags: all, anyTags: any = [], ...filter }: DefectDojoTestsFilter) =>
     tests.filter(
       (test) =>
-        carriesTags(test, filter.tags, filter.anyTags) &&
+        all.length + any.length > 0 &&
+        carriesTags(test, all, any) &&
         (filter.branchTag === undefined || test.branchTag === filter.branchTag) &&
         (filter.scanType === undefined || test.scanType === filter.scanType)
     );

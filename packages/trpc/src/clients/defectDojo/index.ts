@@ -152,8 +152,8 @@ export class DefectDojoClient {
   }
 
   /**
-   * Tests that carry every one of `filter.tags` and, with `anyTags`, one of those, of the configured Product Type,
-   * with their engagement and product. Tags are lower-cased; `branchTag` and `scanType` match exactly.
+   * Tests that carry every one of `filter.tags` and one of `filter.anyTags`, of the configured Product Type, with their
+   * engagement and product. Tags are lower-cased; `branchTag` and `scanType` match exactly.
    */
   listTests(filter: DefectDojoTestsFilter): Promise<DefectDojoResult<DefectDojoTest[]>> {
     return this.run<DefectDojoTest[]>(async (http) => {
@@ -590,17 +590,18 @@ function newerTest(newest: DefectDojoTest | null, test: DefectDojoTest): DefectD
   return newest === null || isNewerTest(test, newest) ? test : newest;
 }
 
-/** The request of a tests list by its tags, or `null` when it can match nothing. */
+/** The request of a tests list by its tags, or `null` when it can match nothing or would select every test. */
 function testsRequestOf(
   filter: DefectDojoTestsFilter,
   { newestFirst }: { newestFirst?: boolean } = {}
 ): ((page: ListPage) => DefectDojoRequest) | null {
-  const tagFilter = toTagFilter(filter.tags);
+  const tagFilter = toOptionalTagFilter(filter.tags);
   const anyTagFilter = toOptionalTagFilter(filter.anyTags);
   // The transport drops an empty value, so tests of every branch or scan type would match.
   if (
     tagFilter === null ||
     anyTagFilter === null ||
+    (tagFilter === undefined && anyTagFilter === undefined) ||
     [filter.branchTag, filter.scanType].some((value) => value === "")
   ) {
     return null;

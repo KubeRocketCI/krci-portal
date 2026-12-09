@@ -34,12 +34,14 @@ export interface FindingCandidate<Ref = null> {
   lastUpload?: string | null;
   truncated?: boolean;
   ref?: Ref;
+  /** Of equal counts the lower order comes first, before the name: the order of the caller's answer. Default 0. */
+  order?: number;
 }
 
 const compareCounts = mostSevereFindingFirst();
 
 /** By code unit, not `localeCompare`: the server and every browser order the same way. */
-function compareNames(a: string, b: string): number {
+export function compareNames(a: string, b: string): number {
   if (a === b) return 0;
   return a < b ? -1 : 1;
 }
@@ -55,14 +57,14 @@ function rowGroup(candidate: FindingCandidate<unknown>): number {
 /**
  * The order of the rows of a list: candidates with an active finding first, by `mostSevereFindingFirst` (Critical
  * first, then High, Medium, Low, Info; the larger count first), then Clean, Not running and No scan data; within each
- * group, by name. Unlike `mostSevereScan`, equal counts are ordered by name.
+ * group, by `order`, then by name. Unlike `mostSevereScan`, equal counts are ordered.
  */
 export function compareCandidates(a: FindingCandidate<unknown>, b: FindingCandidate<unknown>): number {
   const group = rowGroup(a);
   const byGroup = group - rowGroup(b);
   if (byGroup !== 0) return byGroup;
   const byCounts = group === ROW_GROUP.active && a.counts && b.counts ? compareCounts(a.counts, b.counts) : 0;
-  return byCounts || compareNames(a.name, b.name);
+  return byCounts || (a.order ?? 0) - (b.order ?? 0) || compareNames(a.name, b.name);
 }
 
 /** The scan or container that represents its report kind. `worst: null`: the part is clean. */
@@ -81,7 +83,7 @@ export type VerdictKind = "vulnerabilities" | "secrets";
  * A target's verdict. Each part comes from the most severe running candidate of its kind, never from a sum; `null`
  * when the kind has no running report. `secrets` is left out when the input has no secrets kind (Image), so that a
  * level without the kind is not told "no scan data". `worst` is the more severe part's worst severity. `lastUpload` is
- * the newest upload of the counted candidates, not the part's: equal parts are picked by name.
+ * the newest upload of the counted candidates, not the part's: equal parts are picked by `order`, then by name.
  */
 export interface FindingsVerdict<Ref = null> {
   state: RuntimeState;
@@ -118,7 +120,7 @@ function partOf<Ref>(candidates: readonly FindingCandidate<Ref>[]): VerdictPart<
 }
 
 /** The more severe of the two parts; the vulnerabilities part on a tie. */
-function moreSeverePart<Ref>(
+export function moreSeverePart<Ref>(
   verdict: Pick<FindingsVerdict<Ref>, "vulnerabilities" | "secrets">
 ): { kind: VerdictKind; part: VerdictPart<Ref> } | null {
   const { vulnerabilities, secrets } = verdict;
@@ -132,13 +134,18 @@ function moreSeverePart<Ref>(
   return null;
 }
 
-function newestUpload(candidates: readonly FindingCandidate<unknown>[]): string | null {
+/** The newest of the dates that parse; `null` for none. */
+export function newestDate(dates: readonly (string | null | undefined)[]): string | null {
   let newest: { at: number; value: string } | null = null;
-  for (const { lastUpload } of candidates) {
-    const at = lastUpload ? Date.parse(lastUpload) : Number.NaN;
-    if (lastUpload && !Number.isNaN(at) && (newest === null || at > newest.at)) newest = { at, value: lastUpload };
+  for (const value of dates) {
+    const at = value ? Date.parse(value) : Number.NaN;
+    if (value && !Number.isNaN(at) && (newest === null || at > newest.at)) newest = { at, value };
   }
   return newest?.value ?? null;
+}
+
+function newestUpload(candidates: readonly FindingCandidate<unknown>[]): string | null {
+  return newestDate(candidates.map((candidate) => candidate.lastUpload));
 }
 
 /**

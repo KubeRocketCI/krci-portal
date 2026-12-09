@@ -55,6 +55,14 @@ export interface CodebaseFacts {
   environments: CodebaseEnvironment[];
 }
 
+/**
+ * The branch a project is judged by: `spec.defaultBranch` of its Codebase when a CodebaseBranch has that name, as
+ * written. `branchNames` `null`: the caller may not list the CodebaseBranches, so the Codebase is taken at its word.
+ */
+export function confirmedDefaultBranch(defaultBranch: string, branchNames: readonly string[] | null): string | null {
+  return branchNames === null || branchNames.includes(defaultBranch) ? defaultBranch : null;
+}
+
 /** Branch names with the default branch first, if it is one of them, then the others by name. */
 export function orderBranches(names: Iterable<string>, defaultBranch: string | null): string[] {
   const others = new Set(names);
@@ -119,7 +127,7 @@ export async function readCodebaseFacts(
   return {
     name,
     namespace,
-    defaultBranch: branchNames.includes(defaultBranch) ? defaultBranch : null,
+    defaultBranch: confirmedDefaultBranch(defaultBranch, branchNames),
     branches: orderBranches(branchNames, defaultBranch),
     ownImageNames: parseAll(codebaseImageStreamSchema, imageStreams.items)
       .filter((imageStream) => imageStream.spec.codebase === name)

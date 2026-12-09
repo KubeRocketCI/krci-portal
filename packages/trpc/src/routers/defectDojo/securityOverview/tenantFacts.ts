@@ -1,6 +1,7 @@
 import { k8sCodebaseBranchConfig, k8sCodebaseConfig, k8sCodebaseImageStreamConfig } from "@my-project/shared";
 import type { CustomSession } from "../../../context/types.js";
 import { groupBy } from "../../../utils/groupBy/index.js";
+import { confirmedDefaultBranch } from "../codebaseFindings/facts.js";
 import {
   codebaseBranchSchema,
   codebaseImageStreamSchema,
@@ -50,6 +51,21 @@ export async function readTenantFacts(reader: FindingsKubeReader, namespace: str
         ({ spec }) => spec.imageName
       ),
   };
+}
+
+/**
+ * The branch whose scans are read for each project the caller can read: its confirmed default branch. A Codebase whose
+ * default branch no CodebaseBranch has is left out: it has no scan data.
+ */
+export function countedBranches({ defaultBranches, branches }: TenantFacts): Map<string, string> {
+  const counted = new Map<string, string>();
+  for (const [codebase, defaultBranch] of defaultBranches ?? []) {
+    const branch = confirmedDefaultBranch(defaultBranch, branches === null ? null : (branches.get(codebase) ?? []));
+    if (branch !== null) {
+      counted.set(codebase, branch);
+    }
+  }
+  return counted;
 }
 
 export function loadTenantFacts(session: CustomSession, namespace: string): Promise<TenantFacts> {

@@ -1,7 +1,12 @@
 import { FINDING_SEARCH_MAX_LENGTH } from "@my-project/shared";
 import { describe, expect, it } from "vitest";
 import type { SelectOption } from "@/core/components/form";
-import { SECRET_FILTER_DEFAULTS, VULNERABILITY_FILTER_DEFAULTS } from "./constants";
+import {
+  OVERVIEW_CONTROLS,
+  OVERVIEW_FILTER_DEFAULTS,
+  SECRET_FILTER_DEFAULTS,
+  VULNERABILITY_FILTER_DEFAULTS,
+} from "./constants";
 import { ALL } from "./types";
 import {
   VALUE_RULES,
@@ -130,6 +135,48 @@ describe("normalizeFindingValues without a Level: Exposed Secrets has none, so b
 
   it("has no Search to empty: the form holds no `search`", () => {
     expect(normalizeFindingValues(values({}))).toEqual({});
+  });
+});
+
+describe("normalizeFindingValues on the Findings Overview: Level All keeps every scope in view", () => {
+  const values = (patch: Partial<typeof OVERVIEW_FILTER_DEFAULTS>) => ({ ...OVERVIEW_FILTER_DEFAULTS, ...patch });
+  const picked: Partial<typeof OVERVIEW_FILTER_DEFAULTS> = {
+    namespace: "krci-demo-dev",
+    cluster: ["in-cluster"],
+    codebase: "demo-app",
+    state: "mitigated",
+  };
+
+  it("keeps the Namespace, the Project and Mitigated at All", () => {
+    expect(normalizeFindingValues(values(picked))).toEqual({});
+  });
+
+  it("clears the Namespace at Code, and the Project and Mitigated at Runtime", () => {
+    expect(normalizeFindingValues(values({ ...picked, level: "code" }))).toEqual({ namespace: "", cluster: [] });
+    expect(normalizeFindingValues(values({ ...picked, level: "runtime" }))).toEqual({ codebase: "", state: "active" });
+  });
+});
+
+describe("OVERVIEW_CONTROLS: the bar of the Findings Overview by the Level in view", () => {
+  const names = (level: keyof typeof OVERVIEW_CONTROLS) => OVERVIEW_CONTROLS[level].map((control) => control.name);
+
+  it("shows the Namespace while Runtime is in view and the Project while Code or Image is", () => {
+    expect(names(ALL)).toEqual(["level", "namespace", "codebase", "severity", "state"]);
+    expect(names("runtime")).toEqual(["level", "namespace", "severity", "state"]);
+    expect(names("code")).toEqual(["level", "codebase", "severity", "state"]);
+    expect(names("image")).toEqual(["level", "codebase", "severity", "state"]);
+  });
+
+  it("fits one row of 12 columns at All with Clear, and has All among the Levels", () => {
+    const clear = 1;
+    expect(OVERVIEW_CONTROLS[ALL].reduce((sum, control) => sum + control.spans, clear)).toBeLessThanOrEqual(12);
+    expect(OVERVIEW_CONTROLS[ALL][0]).toMatchObject({ name: "level", allOption: true });
+  });
+
+  it("says on the Severity that it narrows the tabs only", () => {
+    expect(OVERVIEW_CONTROLS[ALL].find((control) => control.name === "severity")?.tooltip).toBe(
+      "Narrows the Namespaces and Projects tabs."
+    );
   });
 });
 
