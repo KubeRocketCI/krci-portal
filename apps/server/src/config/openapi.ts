@@ -479,6 +479,25 @@ export function registerOpenApi(
     );
   }
 
+  /** `null`: the procedure throws NOT_FOUND when no project has this name and version. */
+  async function findScaProject(
+    caller: Awaited<ReturnType<typeof buildCaller>>,
+    codebase: string,
+    branch: string
+  ) {
+    try {
+      return await caller.dependencyTrack.getProjectByNameAndVersion({
+        projectName: codebase,
+        defaultBranch: branch,
+      });
+    } catch (error) {
+      if (error instanceof TRPCError && error.code === "NOT_FOUND") {
+        return null;
+      }
+      throw error;
+    }
+  }
+
   function sendResolveBranchFailure(
     res: FastifyReply,
     failure: Extract<ResolvedBranch, { ok: false }>,
@@ -566,10 +585,7 @@ export function registerOpenApi(
         return sendResolveBranchFailure(res, resolved, codebase);
       }
 
-      const project = await caller.dependencyTrack.getProjectByNameAndVersion({
-        projectName: codebase,
-        defaultBranch: resolved.branch,
-      });
+      const project = await findScaProject(caller, codebase, resolved.branch);
 
       if (!project) {
         return { status: "NONE" as const };
@@ -650,10 +666,7 @@ export function registerOpenApi(
         return sendResolveBranchFailure(res, resolved, codebase);
       }
 
-      const project = await caller.dependencyTrack.getProjectByNameAndVersion({
-        projectName: codebase,
-        defaultBranch: resolved.branch,
-      });
+      const project = await findScaProject(caller, codebase, resolved.branch);
 
       if (!project) {
         return {
@@ -772,10 +785,7 @@ export function registerOpenApi(
         return sendResolveBranchFailure(res, resolved, codebase);
       }
 
-      const project = await caller.dependencyTrack.getProjectByNameAndVersion({
-        projectName: codebase,
-        defaultBranch: resolved.branch,
-      });
+      const project = await findScaProject(caller, codebase, resolved.branch);
 
       if (!project) {
         return { status: "NONE" as const, items: [], truncated: false };
