@@ -148,24 +148,38 @@ export const ExposedSecretsBar: Story = {
 };
 
 export const FilledWithClear: Story = {
-  decorators: [
-    seededBar("vulnerabilities", "/?search=stdlib&severity=High&state=falsePositive&namespace=krci-demo-dev"),
-  ],
+  decorators: [seededBar("vulnerabilities", "/?search=stdlib&state=falsePositive&namespace=krci-demo-dev")],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
     await expect(barControl(canvas, "Search")).toHaveValue("stdlib");
-    await expect(barControl(canvas, "Severity")).toHaveTextContent("High");
     await expect(barControl(canvas, "State")).toHaveTextContent("False positive");
     await expect(barControl(canvas, "Namespace")).toHaveTextContent(DEV_NAMESPACE_OPTION);
     await expectClear(canvas, true);
 
     await userEvent.click(canvas.getByRole("button", { name: "Clear" }));
     await expect(barControl(canvas, "Search")).toHaveValue("");
-    await expect(barControl(canvas, "Severity")).toHaveTextContent("All severities");
     await expect(barControl(canvas, "State")).toHaveTextContent("Active");
     await expect(barControl(canvas, "Namespace")).toHaveTextContent("Select namespace");
     await expectClear(canvas, false);
+  },
+};
+
+// A severity pressed on a tile and a scan chosen by a tile have no control in the bar: Clear is how they go.
+export const ClearWhileSeverityAndScanAreSet: Story = {
+  args: { filterControls: VULNERABILITY_CONTROLS.image },
+  decorators: [seededBar("vulnerabilities", "/?level=image&severity=High&scanner=Trivy%20Scan")],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await expect(barLabels(canvasElement)).toEqual(PROJECT_BAR_LABELS);
+    await expect(canvas.queryByRole("combobox", { name: "Severity" })).not.toBeInTheDocument();
+    await expectClear(canvas, true);
+
+    await userEvent.click(canvas.getByRole("button", { name: "Clear" }));
+    await expectClear(canvas, false);
+    await waitFor(() => expect(urlSearch(canvas)).not.toHaveProperty("scanner"));
+    await expect(urlSearch(canvas)).not.toHaveProperty("severity");
   },
 };
 

@@ -1,5 +1,6 @@
 import {
   DEFECTDOJO_MAX_PAGE_SIZE,
+  defectDojoScanTypeSchema,
   SECRET_SCAN_TYPES,
   TRIAGED_RUNTIME_SCAN_LIMIT,
   hasFindingFilter,
@@ -9,6 +10,7 @@ import {
   type PlatformFindingsList,
   type RuntimeReportKind,
   type VulnerabilitiesRequest,
+  type VulnerabilitiesSummaryRequest,
 } from "@my-project/shared";
 import {
   DEFECTDOJO_LEVEL_SCAN_TYPES,
@@ -47,7 +49,7 @@ export const SECRET_LIST: PlatformListKind = {
 /** The secret arm declares the search it lacks, so the read passes it on from either arm. */
 export type PlatformListRequest = VulnerabilitiesRequest | (ExposedSecretsRequest & { search?: never });
 
-interface ListScope {
+export interface ListScope {
   testTags: DefectDojoTestTags;
   scanTypes: readonly DefectDojoScanType[];
 }
@@ -63,7 +65,11 @@ interface Rows {
   truncated: boolean;
 }
 
-function scopeOf(request: PlatformListRequest, facts: PlatformFacts, kind: PlatformListKind): ListScope {
+/** The scope of a list: what a page of it and a count of it have in common. */
+type PlatformScopeRequest = PlatformListRequest | VulnerabilitiesSummaryRequest;
+
+/** The tests and the scan types a list of `request` reads. An Image list with a `scanner` reads that scan only. */
+export function scopeOf(request: PlatformScopeRequest, facts: PlatformFacts, kind: PlatformListKind): ListScope {
   if (request.level === "runtime") {
     const clusters = request.clusters ? sortedUnique(request.clusters) : defaultRuntimeClusters(facts);
     return {
@@ -82,13 +88,14 @@ function scopeOf(request: PlatformListRequest, facts: PlatformFacts, kind: Platf
   if (!scanTypes) {
     throw new Error(`The list has no ${request.level} level`);
   }
+  const scanner = "scanner" in request ? request.scanner : undefined;
   return {
     testTags: {
       all: request.codebase
         ? ciTestTags({ name: request.codebase, namespace: request.namespace })
         : [formatTag(TAG_KEY.tenant, request.namespace)],
     },
-    scanTypes,
+    scanTypes: scanner ? scanTypes.filter((scanType) => scanType === scanner) : scanTypes,
   };
 }
 
@@ -232,6 +239,11 @@ function ciPlace(test: DefectDojoFindingTest): FindingPlace | null {
   };
 }
 
+/** The scan type of the test of a finding, `null` for a test the page does not hold or of a scan type of no level. */
+function scanTypeOf(test: DefectDojoFindingTest | undefined): DefectDojoScanType | null {
+  return defectDojoScanTypeSchema.safeParse(test?.scanType).data ?? null;
+}
+
 /**
  * One page of the findings of a platform list at one level, most severe first, each with where it was found. Rows of
  * closed runtime tests are never listed. `noScanData`: an empty page with no filter but the scope, and no test in the
@@ -278,6 +290,7 @@ export async function readPlatformFindings(
     findings: read.data.rows.map(({ finding, test }) => ({
       ...toScanFinding(finding),
       place: test === undefined ? null : placeOf(test),
+      scanType: scanTypeOf(test),
     })),
     truncated: read.data.truncated,
   };

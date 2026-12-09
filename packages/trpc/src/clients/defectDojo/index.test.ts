@@ -515,6 +515,189 @@ describe("hasTests", () => {
   });
 });
 
+describe("newestOpenTest", () => {
+  interface StubTest {
+    id: number;
+    updated: string;
+    /** Runtime tests: an empty build id closes the test. */
+    buildId?: string;
+    scanType?: string;
+    prodType?: string;
+  }
+
+  /** A DefectDojo that holds `tests` as the tests list answers them: ordered by `o`, paged, with the engagements. */
+  async function startTestsStub(tests: readonly StubTest[]) {
+    const urls: URL[] = [];
+    const address = await startStub((request, response) => {
+      const url = new URL(request.url ?? "", "http://stub");
+      urls.push(url);
+      const ordered = [...tests].sort((a, b) =>
+        url.searchParams.get("o") === "-updated" ? b.updated.localeCompare(a.updated) : a.id - b.id
+      );
+      const limit = Number(url.searchParams.get("limit"));
+      const offset = Number(url.searchParams.get("offset"));
+      const page = ordered.slice(offset, offset + limit);
+      response.writeHead(200, { "content-type": "application/json" }).end(
+        JSON.stringify({
+          count: tests.length,
+          results: page.map((test) => ({
+            id: test.id,
+            scan_type: test.scanType ?? "Trivy Operator Scan",
+            build_id: test.buildId ?? "build-1",
+            tags: ["report-kind:vulnerabilityreport"],
+            created: test.updated,
+            updated: test.updated,
+            engagement: 1000 + test.id,
+          })),
+          prefetch: {
+            engagement: Object.fromEntries(
+              page.map((test) => [
+                String(1000 + test.id),
+                {
+                  id: 1000 + test.id,
+                  name: `engagement-${test.id}`,
+                  product: { id: 7, name: "cluster", prod_type: { id: 1, name: test.prodType ?? "KubeRocketCI" } },
+                },
+              ])
+            ),
+          },
+        })
+      );
+    });
+    return { address, urls };
+  }
+
+  const RUNTIME_TESTS = { tags: ["report-kind:vulnerabilityreport"] };
+
+  it("returns the test that was updated last", async () => {
+    const { address } = await startTestsStub([
+      { id: 1, updated: "2026-12-01T10:00:00Z" },
+      { id: 2, updated: "2026-12-03T10:00:00Z" },
+      { id: 3, updated: "2026-12-02T10:00:00Z" },
+    ]);
+
+    const result = await createClient({ apiBaseURL: address }).newestOpenTest(RUNTIME_TESTS);
+
+    expect(result.state === "data" && result.data.open?.id).toBe(2);
+  });
+
+  it("takes the test of the higher id when two were updated at the same time", async () => {
+    const { address } = await startTestsStub([
+      { id: 5, updated: "2026-12-03T10:00:00Z" },
+      { id: 9, updated: "2026-12-03T10:00:00Z" },
+      { id: 7, updated: "2026-12-03T10:00:00Z" },
+    ]);
+
+    const result = await createClient({ apiBaseURL: address }).newestOpenTest(RUNTIME_TESTS);
+
+    expect(result.state === "data" && result.data.open?.id).toBe(9);
+  });
+
+  it("asks for the tests newest first, with the tags and the scan type of the filter", async () => {
+    const { address, urls } = await startTestsStub([{ id: 1, updated: "2026-12-01T10:00:00Z" }]);
+
+    await createClient({ apiBaseURL: address }).newestOpenTest({
+      tags: ["report-kind:vulnerabilityreport"],
+      scanType: "Trivy Operator Scan",
+    });
+
+    expect(urls).toHaveLength(1);
+    expect(Object.fromEntries(urls[0]!.searchParams)).toMatchObject({
+      tags__and: "report-kind:vulnerabilityreport",
+      scan_type: "Trivy Operator Scan",
+      o: "-updated",
+    });
+  });
+
+  it("skips a closed test: a newer closed test does not hide an open one", async () => {
+    const { address } = await startTestsStub([
+      { id: 1, updated: "2026-12-01T10:00:00Z" },
+      { id: 2, updated: "2026-12-03T10:00:00Z", buildId: "" },
+    ]);
+
+    const result = await createClient({ apiBaseURL: address }).newestOpenTest(RUNTIME_TESTS);
+
+    expect(result.state === "data" && result.data.open?.id).toBe(1);
+  });
+
+  it("reads on past a page of closed tests until it finds an open one, and no further", async () => {
+    const { address, urls } = await startTestsStub([
+      { id: 1, updated: "2026-12-05T10:00:00Z", buildId: "" },
+      { id: 2, updated: "2026-12-04T10:00:00Z", buildId: "" },
+      { id: 3, updated: "2026-12-03T10:00:00Z" },
+      { id: 4, updated: "2026-12-02T10:00:00Z" },
+      { id: 5, updated: "2026-12-01T10:00:00Z" },
+    ]);
+
+    const result = await createClient({ apiBaseURL: address, listPageSize: 2 }).newestOpenTest(RUNTIME_TESTS);
+
+    expect(result.state === "data" && result.data.open?.id).toBe(3);
+    expect(urls.map((url) => url.searchParams.get("offset"))).toEqual(["0", "2"]);
+  });
+
+  it("stops after the pages it is bounded to when the newest tests are all closed", async () => {
+    const closed = Array.from({ length: 10 }, (_, index) => ({
+      id: index + 1,
+      updated: `2026-12-${String(index + 1).padStart(2, "0")}T10:00:00Z`,
+      buildId: "",
+    }));
+    const { address, urls } = await startTestsStub(closed);
+
+    const result = await createClient({ apiBaseURL: address, listPageSize: 2 }).newestOpenTest(RUNTIME_TESTS);
+
+    expect(result).toEqual({ state: "data", data: { open: null } });
+    expect(urls.map((url) => url.searchParams.get("offset"))).toEqual(["0", "2", "4"]);
+  });
+
+  it("says no test is open when every test of the scope is closed", async () => {
+    const { address } = await startTestsStub([
+      { id: 1, updated: "2026-12-01T10:00:00Z", buildId: "" },
+      { id: 2, updated: "2026-12-02T10:00:00Z", buildId: "" },
+    ]);
+
+    const result = await createClient({ apiBaseURL: address }).newestOpenTest(RUNTIME_TESTS);
+
+    expect(result).toEqual({ state: "data", data: { open: null } });
+  });
+
+  it("says no scan data when the scope has no test", async () => {
+    const { address } = await startTestsStub([]);
+
+    const result = await createClient({ apiBaseURL: address }).newestOpenTest(RUNTIME_TESTS);
+
+    expect(result).toEqual({ state: "noScanData" });
+  });
+
+  it("does not count the tests of another Product Type", async () => {
+    const { address } = await startTestsStub([{ id: 1, updated: "2026-12-01T10:00:00Z", prodType: "Platform" }]);
+
+    const result = await createClient({ apiBaseURL: address }).newestOpenTest(RUNTIME_TESTS);
+
+    expect(result).toEqual({ state: "noScanData" });
+  });
+
+  it("never closes a CI test: only a Runtime test is closed by an empty build id", async () => {
+    const { address } = await startTestsStub([
+      { id: 1, updated: "2026-12-01T10:00:00Z", scanType: "Trivy Scan", buildId: "" },
+    ]);
+
+    const result = await createClient({ apiBaseURL: address }).newestOpenTest({
+      tags: ["report-kind:vulnerabilityreport"],
+    });
+
+    expect(result.state === "data" && result.data.open?.id).toBe(1);
+  });
+
+  it("sends no request for tags that no stored tag matches", async () => {
+    const { address, urls } = await startTestsStub([{ id: 1, updated: "2026-12-01T10:00:00Z" }]);
+
+    const result = await createClient({ apiBaseURL: address }).newestOpenTest({ tags: ["report-kind:a,b"] });
+
+    expect(result).toEqual({ state: "noScanData" });
+    expect(urls).toEqual([]);
+  });
+});
+
 describe("getSeverityCounts", () => {
   it("counts the active findings of a set of products in one request", async () => {
     const result = await createClient().getSeverityCounts({ productIds: [4, 5] });

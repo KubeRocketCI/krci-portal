@@ -11,7 +11,7 @@ import { LoadingSpinner } from "@/core/components/ui/LoadingSpinner";
 import { TablePagination } from "@/core/components/ui/table-pagination";
 import { cn } from "@/core/utils/classname";
 import { LEVEL_META, PLATFORM_LIST_PAGE_SIZES } from "../constants";
-import { FindingsTable, type FindingColumn, type FindingsTableProps } from "../FindingsTable";
+import { FOUND_IN_SHARE, FindingsTable, type FindingColumn } from "../FindingsTable";
 import { FoundIn } from "../FoundIn";
 import {
   LoadFailedState,
@@ -40,7 +40,8 @@ export interface PlatformFindingsListProps {
   name: string;
   /** The noun of "The {producer} has not reported {what} for this installation" (or this project). */
   what: string;
-  headers?: FindingsTableProps["headers"];
+  /** The scan under the id of each row, which the table prints when the rows hold two scans. */
+  scanTypeOf?: (finding: PlatformFinding) => string | null;
   onPageChange: (page: number) => void;
   onRowsPerPageChange: (rowsPerPage: number) => void;
   clusterName: string;
@@ -53,7 +54,7 @@ export function PlatformFindingsList({
   caption,
   name,
   what,
-  headers,
+  scanTypeOf,
   onPageChange,
   onRowsPerPageChange,
   clusterName,
@@ -102,7 +103,8 @@ export function PlatformFindingsList({
   const foundIn: FindingColumn<PlatformFinding> = {
     id: "foundIn",
     header: "Found in",
-    headClassName: "w-[24%]",
+    // The free width at Code, as wide as the Rule; the rest of the percentages at Image and Runtime.
+    share: columns === "code" ? undefined : FOUND_IN_SHARE,
     cellClassName: "text-xs",
     cell: (finding) => <FoundIn place={finding.place} clusterName={clusterName} namespace={input.namespace} />,
   };
@@ -119,7 +121,7 @@ export function PlatformFindingsList({
         level={columns}
         caption={caption}
         extraColumn={foundIn}
-        headers={headers}
+        scanTypeOf={scanTypeOf}
       />
       <TablePagination
         totalCount={result.total}

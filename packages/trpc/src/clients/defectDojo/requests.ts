@@ -60,7 +60,14 @@ export function productsByTagTextRequest(text: string, page: ListPage): DefectDo
  * product and Product Type, in a stable order for paging.
  */
 export function testsRequest(
-  filter: { tagFilter: string; anyTagFilter?: string; branchTag?: string; scanType?: string },
+  filter: {
+    tagFilter: string;
+    anyTagFilter?: string;
+    branchTag?: string;
+    scanType?: string;
+    /** Order by the last update, newest first. DefectDojo orders tests by no unique field, so a tie has no order. */
+    newestFirst?: boolean;
+  },
   page: ListPage
 ): DefectDojoRequest {
   return {
@@ -71,7 +78,7 @@ export function testsRequest(
       branch_tag: filter.branchTag,
       scan_type: filter.scanType,
       prefetch: "engagement",
-      o: "created",
+      o: filter.newestFirst ? "-updated" : "created",
       limit: page.limit,
       offset: page.offset,
     },

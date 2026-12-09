@@ -21,16 +21,18 @@ interface LevelView {
   project: boolean;
   /** The states of the level: a running workload has no Mitigated. */
   states: readonly DefectDojoFindingState[];
+  /** The scan: the Image level has two, whose tiles are blocks of their own. */
+  scans: boolean;
 }
 
 const LEVEL_VIEWS: Record<DefectDojoLevel, LevelView> = {
-  code: { place: false, project: true, states: DEFECTDOJO_FINDING_STATES },
-  image: { place: false, project: true, states: DEFECTDOJO_FINDING_STATES },
-  runtime: { place: true, project: false, states: RUNTIME_FINDING_STATES },
+  code: { place: false, project: true, states: DEFECTDOJO_FINDING_STATES, scans: false },
+  image: { place: false, project: true, states: DEFECTDOJO_FINDING_STATES, scans: true },
+  runtime: { place: true, project: false, states: RUNTIME_FINDING_STATES, scans: false },
 };
 
 /** Exposed Secrets shows both of its lists at once: no control is hidden, and Mitigated stays (the Runtime list is left unasked). */
-const BOTH_LISTS_VIEW: LevelView = { place: true, project: true, states: DEFECTDOJO_FINDING_STATES };
+const BOTH_LISTS_VIEW: LevelView = { place: true, project: true, states: DEFECTDOJO_FINDING_STATES, scans: false };
 
 /** What a level shows. No level is Exposed Secrets, which has none. */
 export function levelView(level?: DefectDojoLevel): LevelView {
@@ -59,6 +61,8 @@ export const VALUE_RULES: readonly ValueRule[] = [
     inert: (view, { namespace }) => !view.place || !namespace,
   },
   { name: "codebase", reset: VULNERABILITY_FILTER_DEFAULTS.codebase, inert: (view) => !view.project },
+  // A Level change clears it: the scan of the Image level narrows no list of another level.
+  { name: "scanner", reset: VULNERABILITY_FILTER_DEFAULTS.scanner, inert: (view) => !view.scans },
   {
     name: "state",
     reset: VULNERABILITY_FILTER_DEFAULTS.state,

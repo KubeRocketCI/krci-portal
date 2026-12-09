@@ -22,7 +22,7 @@
  * The host is localhost: DefectDojo answers 400 to 127.0.0.1.
  */
 import { resolve } from "node:path";
-import { vulnerabilitiesInputSchema, type VulnerabilitiesInput } from "@my-project/shared";
+import { summaryScopeOf, vulnerabilitiesInputSchema, type VulnerabilitiesInput } from "@my-project/shared";
 import { ANSWER_ORIGIN } from "../src/clients/defectDojo/__fixtures__/answers.js";
 import { DefectDojoClient } from "../src/clients/defectDojo/index.js";
 import { readPlatformFacts } from "../src/routers/defectDojo/platformFindings/facts.js";
@@ -32,6 +32,7 @@ import {
   readRecorderSettings,
   recordFindingsScope,
   recordPlatformList,
+  recordPlatformSummary,
 } from "./lib/defectDojoRecorder.js";
 import { readCodebaseNames, readKubeObjectsFile } from "./lib/kubeObjects.js";
 import { writeFixtureJson } from "./lib/writeFixture.js";
@@ -50,6 +51,16 @@ const defectDojo = new DefectDojoClient({ apiBaseURL: url, token, webBaseURL: AN
 
 const recordList = (source: DefectDojoClient, name: string, input: VulnerabilitiesInput) =>
   recordPlatformList(source, facts, VULNERABILITY_LIST, name, vulnerabilitiesInputSchema.parse(input));
+
+/** The scope of a list: what the summary of its tiles counts. */
+const recordSummary = (source: DefectDojoClient, name: string, { input }: { input: VulnerabilitiesInput }) =>
+  recordPlatformSummary(
+    source,
+    facts,
+    VULNERABILITY_LIST,
+    name,
+    summaryScopeOf(vulnerabilitiesInputSchema.parse(input))
+  );
 
 const runtime = (filters: Omit<Extract<VulnerabilitiesInput, { level: "runtime" }>, "level" | "namespace"> = {}) =>
   ({ level: "runtime", namespace: NAMESPACE, ...filters }) satisfies VulnerabilitiesInput;
@@ -108,21 +119,33 @@ const lists = {
   codeDefault: await recordList(defectDojo, "code", { level: "code", namespace: NAMESPACE }),
 };
 
+// One summary for each list: the counts of its scope, which a stories page seeds beside the list.
+const summaries = Object.fromEntries(
+  await Promise.all(
+    Object.entries(lists).map(async ([name, list]) => [
+      name,
+      await recordSummary(defectDojo, `summary of ${name}`, list),
+    ])
+  )
+);
+
 const codebases = await readCodebaseNames(reader, NAMESPACE);
 
 const { notConfigured: notConfiguredClient, unreachable: unreachableClient } = outageClients();
 
-const notConfigured = {
-  scope: await recordFindingsScope(notConfiguredClient, facts),
-  list: await recordList(notConfiguredClient, "not configured", runtime()),
-};
-const unreachable = {
-  scope: await recordFindingsScope(unreachableClient, facts),
-  list: await recordList(unreachableClient, "unreachable", runtime()),
-};
+async function recordOutage(source: DefectDojoClient, name: string) {
+  const list = await recordList(source, name, runtime());
+  return {
+    scope: await recordFindingsScope(source, facts),
+    list,
+    summary: await recordSummary(source, `${name} summary`, list),
+  };
+}
+const notConfigured = await recordOutage(notConfiguredClient, "not configured");
+const unreachable = await recordOutage(unreachableClient, "unreachable");
 console.log(`not configured scope: ${notConfigured.scope.state}, unreachable scope: ${unreachable.scope.state}`);
 
-const recorded = { scope, codebases, lists, notConfigured, unreachable };
+const recorded = { scope, codebases, lists, summaries, notConfigured, unreachable };
 
 await writeFixtureJson(OUTPUT, recorded, [token, url]);
 console.log(`Wrote ${OUTPUT}`);

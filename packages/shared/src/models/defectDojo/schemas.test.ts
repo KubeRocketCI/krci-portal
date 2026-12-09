@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { z } from "zod";
 import { FINDING_SEARCH_MAX_LENGTH, PLATFORM_LIST_DEFAULT_PAGE_SIZE } from "./constants.js";
 import {
   environmentSummaryInputSchema,
@@ -10,6 +11,7 @@ import {
   securityOverviewCodebasesInputSchema,
   securityOverviewInputSchema,
   vulnerabilitiesInputSchema,
+  vulnerabilitiesSummaryInputSchema,
 } from "./schemas.js";
 
 describe("pipelineEnvironmentsInputSchema", () => {
@@ -225,6 +227,96 @@ describe("vulnerabilitiesInputSchema", () => {
     ["a tag from the browser", { tags: ["app.edp.epam.com/tenant:other"] }],
   ])("refuses %s", (_, extra) => {
     expect(vulnerabilitiesInputSchema.safeParse({ level: "runtime", namespace: "krci", ...extra }).success).toBe(false);
+  });
+
+  describe("scanner", () => {
+    it.each(["Trivy Scan", "Anchore Grype"])("narrows the Image list to %s", (scanner) => {
+      expect(vulnerabilitiesInputSchema.parse({ level: "image", namespace: "krci", scanner })).toMatchObject({
+        scanner,
+      });
+    });
+
+    it("leaves the scanner out when both scans are listed", () => {
+      expect(vulnerabilitiesInputSchema.parse({ level: "image", namespace: "krci" })).not.toHaveProperty("scanner");
+    });
+
+    it.each(["code", "runtime"])("is refused at the %s level, which has one scan type to list", (level) => {
+      expect(vulnerabilitiesInputSchema.safeParse({ level, namespace: "krci", scanner: "Trivy Scan" }).success).toBe(
+        false
+      );
+    });
+
+    it.each([
+      ["a scan type of another level", "Semgrep JSON Report"],
+      ["a free text", "grype"],
+      ["an empty text", ""],
+    ])("refuses %s", (_, scanner) => {
+      expect(vulnerabilitiesInputSchema.safeParse({ level: "image", namespace: "krci", scanner }).success).toBe(false);
+    });
+  });
+});
+
+describe("vulnerabilitiesSummaryInputSchema", () => {
+  const SCOPES = [
+    ["runtime, the default clusters", { level: "runtime", namespace: "krci" }],
+    [
+      "runtime, one cluster and one workload namespace",
+      { level: "runtime", namespace: "krci", clusters: ["core"], workloadNamespace: "demo", state: "falsePositive" },
+    ],
+    ["code, every codebase", { level: "code", namespace: "krci" }],
+    ["image, one codebase", { level: "image", namespace: "krci", codebase: "demo-app", state: "mitigated" }],
+  ] as const;
+
+  it.each(SCOPES)("takes the scope of the list: %s", (_, scope) => {
+    expect(vulnerabilitiesSummaryInputSchema.parse(scope)).toMatchObject(scope);
+  });
+
+  it("asks for the active findings when no state is given", () => {
+    expect(vulnerabilitiesSummaryInputSchema.parse({ level: "image", namespace: "krci" }).state).toBe("active");
+  });
+
+  it.each([
+    ["a severity", { severity: "High" }],
+    ["a search text", { search: "CVE-2026-0001" }],
+    ["a scanner", { scanner: "Trivy Scan" }],
+    ["a page", { page: 1 }],
+    ["a page size", { pageSize: 50 }],
+  ])("refuses %s: a tile counts the whole scope, whatever the list shows", (_, extra) => {
+    for (const level of ["runtime", "image", "code"]) {
+      expect(vulnerabilitiesSummaryInputSchema.safeParse({ level, namespace: "krci", ...extra }).success).toBe(false);
+    }
+  });
+
+  it("refuses a state that Runtime does not list", () => {
+    expect(
+      vulnerabilitiesSummaryInputSchema.safeParse({ level: "runtime", namespace: "krci", state: "mitigated" }).success
+    ).toBe(false);
+  });
+
+  // The summary and the list read one scope: a field added to the scope of one must reach the other.
+  it.each([
+    ["runtime", [] as string[]],
+    ["code", []],
+    ["image", ["scanner"]],
+  ])("the %s list is the summary scope plus its own filters", (level, listOnly) => {
+    const keysOf = (schema: { options: readonly { shape: object }[] }, at: string) =>
+      Object.keys(
+        schema.options.find((arm) => {
+          const levelSchema = (arm.shape as { level: z.ZodTypeAny }).level;
+          return levelSchema.safeParse(at).success;
+        })!.shape
+      ).sort();
+
+    expect(keysOf(vulnerabilitiesInputSchema, level)).toEqual(
+      [
+        ...keysOf(vulnerabilitiesSummaryInputSchema, level),
+        "page",
+        "pageSize",
+        "search",
+        "severity",
+        ...listOnly,
+      ].sort()
+    );
   });
 });
 

@@ -43,9 +43,10 @@ export const chipLabels = (group: HTMLElement): (string | null)[] =>
 export const barControl = (scope: Scope, label: string): HTMLElement =>
   label === "Search" ? scope.getByRole("textbox", { name: label }) : scope.getByRole("combobox", { name: label });
 
-/** The labels of the bar of Vulnerabilities at Runtime, at Code and Image, and of Exposed Secrets. */
-export const RUNTIME_BAR_LABELS = ["Search", "Level", "Namespace", "Severity", "State"];
-export const PROJECT_BAR_LABELS = ["Search", "Level", "Project", "Severity", "State"];
+/** The bar of Vulnerabilities: the severity is pressed on a tile, so the bar has no Severity control. */
+export const RUNTIME_BAR_LABELS = ["Search", "Level", "Namespace", "State"];
+export const PROJECT_BAR_LABELS = ["Search", "Level", "Project", "State"];
+/** The bar of Exposed Secrets, which keeps its Severity control. */
 export const SECRET_BAR_LABELS = ["Namespace", "Project", "Severity", "State"];
 
 /** The State options of every level but Runtime. */

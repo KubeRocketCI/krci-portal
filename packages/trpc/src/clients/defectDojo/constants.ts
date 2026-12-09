@@ -16,8 +16,22 @@ export const DEFECTDOJO_TIMEOUT_MS = 30_000;
 /** DefectDojo sets no maximum page size; a findings page is capped here, at the cap the browser is held to. */
 export const FINDINGS_MAX_PAGE_SIZE = DEFECTDOJO_MAX_PAGE_SIZE;
 
+/**
+ * The offset of a count: a findings page far past the end holds no row and still carries the count of the filter.
+ * DefectDojo's limit and offset pagination answers an offset beyond the count with an empty page. The offset stays
+ * below 2^31 - 1, the largest value a 32-bit offset takes.
+ */
+export const COUNT_OFFSET = 1_000_000_000;
+
 /** Rows per request when a list of products or tests is read completely. */
 export const LIST_PAGE_SIZE = 500;
+
+/**
+ * The pages of tests, newest first, that `newestOpenTest` reads before it answers that none is open. The running
+ * scan keeps its test updated, so an open test sits among the newest; a scope whose history is all closed costs a
+ * bounded number of reads instead of one for every test it ever had.
+ */
+export const NEWEST_OPEN_TEST_MAX_PAGES = 3;
 
 /** How long a looked-up id of a test type or of the Product Type is kept. */
 export const ID_CACHE_TTL_MS = 10 * 60 * 1000;

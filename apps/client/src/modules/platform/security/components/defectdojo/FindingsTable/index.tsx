@@ -1,34 +1,63 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { CodebaseScanLevel, ScanFinding } from "@my-project/shared";
 import { Badge } from "@/core/components/ui/badge";
 import { TableBodyUI, TableCellUI, TableHeadUI, TableHeaderUI, TableRowUI, TableUI } from "@/core/components/ui/table";
 import { cn } from "@/core/utils/classname";
+import { useClusterStore } from "@/k8s/store";
 import { SeverityBadge } from "@/modules/platform/security/components/shared/SeverityBadge";
 import { HEAD_CLASS, NO_VALUE } from "../constants";
 import { DefectDojoLink } from "../DefectDojoLink";
-import { formatFix, formatLocation, getFindingStates } from "../utils";
+import { VulnerabilityIdLink, type VulnerabilityLevel } from "../ListLinks";
+import { formatFix, formatLocation, getFindingStates, ruleLabel } from "../utils";
 
 export interface FindingColumn<Finding = ScanFinding> {
   id: string;
   header: ReactNode;
   headClassName?: string;
+  /**
+   * The width as a share of the columns that have neither a fixed width nor a free one. The table scales the shares of
+   * the columns it draws to 100 per cent, so every consumer fills the row, whichever columns it adds.
+   */
+  share?: number;
   cellClassName?: string;
   cell: (finding: Finding) => ReactNode;
 }
 
-export interface FindingsTableProps<Finding extends ScanFinding = ScanFinding> {
+interface FindingsTableBaseProps<Finding extends ScanFinding> {
   findings: Finding[];
-  /** Code findings have a place in the source; image findings have a component and a fix. */
-  level: CodebaseScanLevel;
   /** Accessible name of the table. */
   caption: string;
-  /** One more column, before the DefectDojo link. */
+  /** One more column, after the columns of the level. */
   extraColumn?: FindingColumn<Finding>;
-  /** Replaces the header of a column of the level, by column id. */
-  headers?: Partial<Record<string, ReactNode>>;
+  /**
+   * The scan of a finding, which the Vulnerability cell names under the id when the rows of the page hold at least two
+   * scans: a line that said the same on every row would only take the room.
+   */
+  scanTypeOf?: (finding: Finding) => string | null;
 }
 
+/** Code findings have a place in the source; image findings have a component and a fix. */
+type FindingsTableLevelProps =
+  | { level: "code"; vulnerabilityLevel?: undefined }
+  | {
+      level: Extract<CodebaseScanLevel, "image">;
+      /**
+       * The level of the vulnerability list the ids of the findings open: an id of an active finding links to that
+       * list, and the DefectDojo icon column stays. Without it the id is the link to DefectDojo and there is no icon column.
+       */
+      vulnerabilityLevel?: VulnerabilityLevel;
+    };
+
+export type FindingsTableProps<Finding extends ScanFinding = ScanFinding> = FindingsTableBaseProps<Finding> &
+  FindingsTableLevelProps;
+
 const CELL_CLASS = "px-3 py-2 align-top";
+
+/** The Found in column of the lists beside the three Image columns of this table; their shares make 100. */
+export const FOUND_IN_SHARE = 38;
+
+/** A triaged row takes the muted text colour, not an opacity: a faded text fails the contrast check. */
+const TRIAGED_ROW_CLASS = "text-muted-foreground";
 
 const SEVERITY_COLUMN: FindingColumn = {
   id: "severity",
@@ -37,49 +66,88 @@ const SEVERITY_COLUMN: FindingColumn = {
   cell: (finding) => <SeverityBadge severity={finding.severity} />,
 };
 
-const FINDING_COLUMN: FindingColumn = {
-  id: "finding",
-  header: "Finding",
-  cell: (finding) => {
-    const states = getFindingStates(finding);
+function TriageBadges({ finding }: { finding: ScanFinding }) {
+  const states = getFindingStates(finding);
 
-    return (
-      <div className="flex min-w-0 flex-col gap-1">
-        <span className={cn("text-sm break-words", !finding.active && "line-through")}>{finding.title}</span>
-        {states.length > 0 && (
-          <span className="inline-flex flex-wrap items-center gap-1">
-            {states.map((state) => (
-              <Badge key={state} variant="neutral">
-                {state}
-              </Badge>
-            ))}
-          </span>
-        )}
-      </div>
-    );
-  },
-};
+  return (
+    states.length > 0 && (
+      <span className="inline-flex flex-wrap items-center gap-1">
+        {states.map((state) => (
+          <Badge key={state} variant="neutral">
+            {state}
+          </Badge>
+        ))}
+      </span>
+    )
+  );
+}
 
-const LOCATION_COLUMN: FindingColumn = {
-  id: "location",
-  header: "Location",
-  headClassName: "w-[30%]",
-  cellClassName: "text-muted-foreground text-xs break-all",
-  cell: formatLocation,
-};
+interface IdLinksProps {
+  finding: ScanFinding;
+  vulnerabilityLevel: VulnerabilityLevel;
+}
 
-const VULNERABILITY_COLUMN: FindingColumn = {
-  id: "vulnerability",
-  header: "Vulnerability",
-  headClassName: "w-[18%]",
-  cellClassName: "text-xs break-all",
-  cell: (finding) => (finding.vulnerabilityIds.length > 0 ? finding.vulnerabilityIds.join(", ") : NO_VALUE),
-};
+/** Each id as the link to the list of the level; the id of a finding that is not active, or that no search finds, as text. */
+function IdLinks({ finding, vulnerabilityLevel }: IdLinksProps) {
+  const clusterName = useClusterStore((state) => state.clusterName);
+  const title = finding.title.toLowerCase();
+  const isLinked = (id: string) => finding.active && title.includes(id.toLowerCase());
+
+  return (
+    <span className="flex flex-wrap gap-x-1 break-words">
+      {finding.vulnerabilityIds.map((id, index) => (
+        <span key={id}>
+          {isLinked(id) ? (
+            <VulnerabilityIdLink clusterName={clusterName} level={vulnerabilityLevel} id={id} />
+          ) : (
+            <span className={cn(!finding.active && "line-through")}>{id}</span>
+          )}
+          {index < finding.vulnerabilityIds.length - 1 && ","}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** What every cell of a finding that names it holds: the name, an optional note under it, and the triage states. */
+function FindingCell({ finding, note, children }: { finding: ScanFinding; note?: string | null; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      {children}
+      {note && <span className="text-muted-foreground">{note}</span>}
+      <TriageBadges finding={finding} />
+    </div>
+  );
+}
+
+interface VulnerabilityCellProps {
+  finding: ScanFinding;
+  vulnerabilityLevel?: VulnerabilityLevel;
+  /** The scan under the id. */
+  note?: string | null;
+}
+
+/** The ids, then the scan and the triage states; the ids are struck through when the finding is not active. */
+function VulnerabilityCell({ finding, vulnerabilityLevel, note }: VulnerabilityCellProps) {
+  const text = finding.vulnerabilityIds.length > 0 ? finding.vulnerabilityIds.join(", ") : finding.title;
+
+  return (
+    <FindingCell finding={finding} note={note}>
+      {vulnerabilityLevel && finding.vulnerabilityIds.length > 0 ? (
+        <IdLinks finding={finding} vulnerabilityLevel={vulnerabilityLevel} />
+      ) : (
+        <DefectDojoLink href={finding.url} label={text} wrap className={cn(!finding.active && "line-through")}>
+          {text}
+        </DefectDojoLink>
+      )}
+    </FindingCell>
+  );
+}
 
 const COMPONENT_COLUMN: FindingColumn = {
   id: "component",
   header: "Component",
-  headClassName: "w-[20%]",
+  share: 28,
   cellClassName: "text-xs break-words",
   cell: (finding) => (
     <>
@@ -92,45 +160,113 @@ const COMPONENT_COLUMN: FindingColumn = {
 const FIX_COLUMN: FindingColumn = {
   id: "fix",
   header: "Fix",
-  headClassName: "w-36",
+  share: 16,
   cellClassName: "text-xs break-words",
   cell: formatFix,
+};
+
+const LOCATION_COLUMN: FindingColumn = {
+  id: "location",
+  header: "File : line",
+  share: 22,
+  cellClassName: "text-muted-foreground text-xs break-words",
+  cell: formatLocation,
 };
 
 const LINK_COLUMN: FindingColumn = {
   id: "link",
   header: <span className="sr-only">DefectDojo</span>,
-  headClassName: "w-14",
+  headClassName: "w-12",
   cell: (finding) => <DefectDojoLink href={finding.url} label={`Finding ${finding.title}`} />,
 };
 
-const COLUMNS: Record<CodebaseScanLevel, FindingColumn[]> = {
-  code: [SEVERITY_COLUMN, FINDING_COLUMN, LOCATION_COLUMN, LINK_COLUMN],
-  image: [SEVERITY_COLUMN, FINDING_COLUMN, VULNERABILITY_COLUMN, COMPONENT_COLUMN, FIX_COLUMN, LINK_COLUMN],
+/** Rule: the title without its file, as the link to the finding in DefectDojo, named by the whole title. */
+const RULE_COLUMN: FindingColumn = {
+  id: "rule",
+  header: "Rule",
+  cellClassName: "text-xs",
+  cell: (finding) => (
+    <FindingCell finding={finding}>
+      <DefectDojoLink href={finding.url} label={finding.title} wrap className={cn(!finding.active && "line-through")}>
+        {ruleLabel(finding)}
+      </DefectDojoLink>
+    </FindingCell>
+  ),
 };
 
-/** A finding that is not active is dimmed, with its triage states. Each links to DefectDojo. */
+/**
+ * The columns of a level. Their widths are shares beside the fixed ones of the Severity and the icon; the table
+ * narrows each share in proportion to leave room for the fixed columns.
+ */
+function columnsOf<Finding extends ScanFinding>({
+  level,
+  vulnerabilityLevel,
+  note,
+}: {
+  level: CodebaseScanLevel;
+  vulnerabilityLevel?: VulnerabilityLevel;
+  note?: (finding: Finding) => string | null;
+}): FindingColumn<Finding>[] {
+  if (level === "code") {
+    return [SEVERITY_COLUMN, RULE_COLUMN, LOCATION_COLUMN];
+  }
+
+  const vulnerability: FindingColumn<Finding> = {
+    id: "vulnerability",
+    header: "Vulnerability",
+    share: 18,
+    cellClassName: "text-xs",
+    cell: (finding) => (
+      <VulnerabilityCell finding={finding} vulnerabilityLevel={vulnerabilityLevel} note={note?.(finding)} />
+    ),
+  };
+
+  return [SEVERITY_COLUMN, vulnerability, COMPONENT_COLUMN, FIX_COLUMN];
+}
+
+/** The width of a column of a share: the shares sum to 100, unless a column without a width is left to take the rest. */
+function widthOf(column: FindingColumn<never>, columns: FindingColumn<never>[]): CSSProperties | undefined {
+  if (column.share === undefined) return undefined;
+  const hasFreeColumn = columns.some(({ share, headClassName }) => share === undefined && headClassName === undefined);
+  const total = hasFreeColumn ? 100 : columns.reduce((sum, { share = 0 }) => sum + share, 0);
+  return { width: `${Number(((column.share * 100) / total).toFixed(2))}%` };
+}
+
+/**
+ * The findings of a scan or a list. A finding that is not active is muted and struck through, with its triage states.
+ * The id or the rule of each links to DefectDojo, or the id to its list where `vulnerabilityLevel` says so.
+ */
 export function FindingsTable<Finding extends ScanFinding>({
   findings,
   level,
+  vulnerabilityLevel,
   caption,
   extraColumn,
-  headers = {},
+  scanTypeOf,
 }: FindingsTableProps<Finding>) {
-  const levelColumns: FindingColumn<Finding>[] = COLUMNS[level].map((column) => ({
-    ...column,
-    header: headers[column.id] ?? column.header,
-  }));
-  const columns = extraColumn
-    ? levelColumns.flatMap((column) => (column.id === LINK_COLUMN.id ? [extraColumn, column] : [column]))
-    : levelColumns;
+  const scans = new Set(scanTypeOf ? findings.map(scanTypeOf).filter(Boolean) : []);
+  const levelColumns = columnsOf<Finding>({
+    level,
+    vulnerabilityLevel,
+    note: scans.size > 1 ? scanTypeOf : undefined,
+  });
+  const columns: FindingColumn<Finding>[] = [
+    ...levelColumns,
+    ...(extraColumn ? [extraColumn] : []),
+    ...(vulnerabilityLevel ? [LINK_COLUMN] : []),
+  ];
 
   return (
     <TableUI aria-label={caption}>
       <TableHeaderUI>
         <TableRowUI>
           {columns.map((column) => (
-            <TableHeadUI key={column.id} scope="col" className={cn(HEAD_CLASS, column.headClassName)}>
+            <TableHeadUI
+              key={column.id}
+              scope="col"
+              className={cn(HEAD_CLASS, column.headClassName)}
+              style={widthOf(column, columns)}
+            >
               {column.header}
             </TableHeadUI>
           ))}
@@ -138,7 +274,7 @@ export function FindingsTable<Finding extends ScanFinding>({
       </TableHeaderUI>
       <TableBodyUI>
         {findings.map((finding) => (
-          <TableRowUI key={finding.url} className={cn(!finding.active && "opacity-60")}>
+          <TableRowUI key={finding.url} className={cn(!finding.active && TRIAGED_ROW_CLASS)}>
             {columns.map((column) => (
               <TableCellUI key={column.id} className={cn(CELL_CLASS, column.cellClassName)}>
                 {column.cell(finding)}

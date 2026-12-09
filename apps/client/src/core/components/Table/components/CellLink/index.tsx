@@ -5,22 +5,28 @@ import { TextWithTooltip } from "@/core/components/TextWithTooltip";
 import { cn } from "@/core/utils/classname";
 import type { CellLinkBaseProps, CellExternalLinkProps } from "./types";
 
+/** The Button size sets a 36 px height; `wrap` takes it away, and takes the font of the cell. */
+const WRAP_LINK_CLASS = "h-auto items-start text-[length:inherit]";
+
+/** No clamp, and `min-w-0` lets a long word give way to the width of the cell. */
+const WRAP_TEXT_CLASS = "line-clamp-none min-w-0 text-[length:inherit] leading-[inherit]";
+
 /**
  * The "icon plus name that links somewhere" table cell markup. One look for every name
  * column: the primary-coloured button link. `text` is the only content rendered (none when `iconOnly`); any
  * `children` the router passes through `anchorProps` is overridden by the JSX below.
  */
 const CellLinkBase = React.forwardRef<HTMLAnchorElement, CellLinkBaseProps>(
-  ({ text, icon: Icon, iconOnly = false, className, ...anchorProps }, ref) => (
+  ({ text, icon: Icon, iconOnly = false, wrap = false, className, ...anchorProps }, ref) => (
     <Button
       data-slot="cell-link"
       variant="link"
       asChild
-      className={cn("w-full justify-start p-0 whitespace-normal", className)}
+      className={cn("w-full justify-start p-0 whitespace-normal", wrap && WRAP_LINK_CLASS, className)}
     >
       <a ref={ref} {...anchorProps}>
         {React.isValidElement(Icon) ? Icon : Icon && <Icon className="text-muted-foreground/70 shrink-0" />}
-        {!iconOnly && <TextWithTooltip text={text} />}
+        {!iconOnly && <TextWithTooltip text={text} className={wrap ? WRAP_TEXT_CLASS : undefined} />}
       </a>
     </Button>
   )

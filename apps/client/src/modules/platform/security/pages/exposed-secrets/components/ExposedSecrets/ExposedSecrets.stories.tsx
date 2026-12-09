@@ -145,7 +145,7 @@ function namespaceOption(cluster: string, namespace: string): string {
   return place?.environment ? `${name} (${place.environment.cdPipeline} / ${place.environment.stage})` : name;
 }
 
-const defectDojoLink = (finding: PlatformFinding) => `Finding ${finding.title} (opens DefectDojo in a new tab)`;
+const defectDojoLink = (finding: PlatformFinding) => `${finding.title} (opens DefectDojo in a new tab)`;
 
 const card = (canvas: Scope, title: string): Scope => {
   const root = canvas.getByRole("heading", { name: title }).parentElement;
@@ -158,11 +158,11 @@ const card = (canvas: Scope, title: string): Scope => {
 const findingsTable = async (list: Scope, caption: string): Promise<Scope> =>
   within(await list.findByRole("table", { name: caption }));
 
-/** The title must occur once in the table: `getByText` throws on a repeat. */
-function findingRow(table: Scope, title: string): Scope {
-  const row = table.getByText(title).closest("tr");
+/** The link to the finding names its whole title, so it is in one row of the table: `getByRole` throws on a repeat. */
+function findingRow(table: Scope, finding: PlatformFinding): Scope {
+  const row = table.getByRole("link", { name: defectDojoLink(finding) }).closest("tr");
   if (!row) {
-    throw new Error(`No row of ${title}`);
+    throw new Error(`No row of ${finding.title}`);
   }
   return within(row);
 }
@@ -223,7 +223,7 @@ export const FoundIn: Story = {
     const runtimeTable = await findingsTable(card(canvas, RUNTIME_TITLE), RUNTIME_TITLE);
 
     for (const finding of recordedData("codeDefault").findings) {
-      const row = findingRow(codeTable, finding.title);
+      const row = findingRow(codeTable, finding);
       const place = codePlace(finding);
 
       await expect(row.getByText(`${finding.filePath}:${finding.line}`)).toBeVisible();
@@ -249,7 +249,7 @@ export const FoundIn: Story = {
     if (!environment || !codebase) {
       throw new Error(`The recorded finding ${withCodebase.title} has no Environment or codebase`);
     }
-    const deployed = findingRow(runtimeTable, withCodebase.title);
+    const deployed = findingRow(runtimeTable, withCodebase);
     await expect(deployed.getByText(`${deployedPlace.cluster} / ${deployedPlace.namespace}`)).toBeVisible();
     await expect(
       deployed.getByText(`${deployedPlace.workload} / ${deployedPlace.container} : ${deployedPlace.version}`)
@@ -276,7 +276,7 @@ export const FoundIn: Story = {
     if (!unknownEnvironment) {
       throw new Error(`The recorded finding ${withoutCodebase.title} has no Environment`);
     }
-    const unknown = findingRow(runtimeTable, withoutCodebase.title);
+    const unknown = findingRow(runtimeTable, withoutCodebase);
     await expect(
       unknown.getByRole("link", { name: `Environment ${unknownEnvironment.cdPipeline} / ${unknownEnvironment.stage}` })
     ).toBeVisible();
@@ -450,7 +450,7 @@ export const TriagedState: Story = {
       await expect(bodyRows(table)).toHaveLength(findings.length);
       await expect(list.getByText(`1-${findings.length} of ${total}`)).toBeVisible();
       for (const finding of findings) {
-        const row = findingRow(table, finding.title);
+        const row = findingRow(table, finding);
         await expect(row.getByText(label)).toBeVisible();
         await expect(row.queryByText("Mitigated")).not.toBeInTheDocument();
       }

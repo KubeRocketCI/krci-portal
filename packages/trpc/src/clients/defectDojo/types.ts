@@ -132,6 +132,12 @@ export interface DefectDojoTestsFilter {
   scanType?: DefectDojoScanType;
 }
 
+/** The answer of `newestOpenTest`. */
+export interface DefectDojoNewestOpenTest {
+  /** The open test that was updated last; `null` when the scope has tests and all are closed. */
+  open: DefectDojoTest | null;
+}
+
 export interface DefectDojoFindingsQuery {
   scope: DefectDojoFindingsScope;
   /** Also return the test of each finding of the page, with its tags. */

@@ -3,8 +3,10 @@ import { k8sResourceNameSchema } from "../k8s/common/schema.js";
 import {
   CODEBASE_SCAN_LEVELS,
   DEFECTDOJO_FINDING_STATES,
+  DEFECTDOJO_LEVEL_SCAN_TYPES,
   DEFECTDOJO_SEVERITIES,
   DEFECTDOJO_MAX_PAGE_SIZE,
+  DEFECTDOJO_SCAN_TYPES,
   FINDING_SEARCH_MAX_LENGTH,
   PLATFORM_LIST_DEFAULT_PAGE_SIZE,
   RUNTIME_FINDING_STATES,
@@ -287,8 +289,11 @@ export const findingClustersSchema = z.array(clusterNameSchema).min(1).max(50);
 /** A part of a finding title, matched case-insensitively. At Runtime and Image the title holds the vulnerability id and the component name; at Code it is a rule id. */
 export const findingSearchSchema = z.string().trim().min(1).max(FINDING_SEARCH_MAX_LENGTH);
 
-const listFilters = {
+const scopeFilters = {
   namespace: k8sResourceNameSchema,
+};
+
+const listFilters = {
   severity: defectDojoSeveritySchema.optional(),
   ...pagingFields(PLATFORM_LIST_DEFAULT_PAGE_SIZE),
 };
@@ -310,16 +315,38 @@ const vulnerabilityFilters = {
   search: findingSearchSchema.optional(),
 };
 
+export const defectDojoScanTypeSchema = z.enum(DEFECTDOJO_SCAN_TYPES);
+
+/** The scan types an Image list can be narrowed to: one scan of the image. */
+export const imageScannerSchema = z.enum(DEFECTDOJO_LEVEL_SCAN_TYPES.image);
+
+const runtimeScopeArm = z.object({ level: z.literal("runtime"), ...scopeFilters, ...runtimeScope }).strict();
+const ciScopeArm = z.object({ level: z.enum(CODEBASE_SCAN_LEVELS), ...scopeFilters, ...ciScope }).strict();
+
+/**
+ * The scope of a vulnerabilities list, and nothing a person narrows it with. The tiles over the list count this scope,
+ * so a severity, a search text, a scanner or a page asks no new count: they are an error here. The list input extends
+ * these arms, so the scope of the two cannot differ.
+ */
+export const vulnerabilitiesSummaryInputSchema = z.discriminatedUnion("level", [runtimeScopeArm, ciScopeArm]);
+
 /** One page of the vulnerability findings of the platform. A tag or a DefectDojo id sent along is an error. */
 export const vulnerabilitiesInputSchema = z.discriminatedUnion("level", [
-  z.object({ level: z.literal("runtime"), ...runtimeScope, ...listFilters, ...vulnerabilityFilters }).strict(),
-  z.object({ level: z.enum(CODEBASE_SCAN_LEVELS), ...ciScope, ...listFilters, ...vulnerabilityFilters }).strict(),
+  runtimeScopeArm.extend({ ...listFilters, ...vulnerabilityFilters }),
+  ciScopeArm.extend({ level: z.literal("code"), ...listFilters, ...vulnerabilityFilters }),
+  ciScopeArm.extend({
+    level: z.literal("image"),
+    /** Left out: the findings of both scans. */
+    scanner: imageScannerSchema.optional(),
+    ...listFilters,
+    ...vulnerabilityFilters,
+  }),
 ]);
 
 /** One page of the secret findings of the platform, in the code or in running workloads. */
 export const exposedSecretsInputSchema = z.discriminatedUnion("level", [
-  z.object({ level: z.literal("runtime"), ...runtimeScope, ...listFilters }).strict(),
-  z.object({ level: z.literal("code"), ...ciScope, ...listFilters }).strict(),
+  z.object({ level: z.literal("runtime"), ...scopeFilters, ...runtimeScope, ...listFilters }).strict(),
+  z.object({ level: z.literal("code"), ...scopeFilters, ...ciScope, ...listFilters }).strict(),
 ]);
 
 export const findingPlaceSchema = z.discriminatedUnion("level", [
@@ -350,10 +377,13 @@ export const findingPlaceSchema = z.discriminatedUnion("level", [
 ]);
 
 /**
- * A finding of a platform list, with where it was found. `place` is `null` when its test is missing from the page or
- * lacks the tags that name the place.
+ * A finding of a platform list, with where it was found. `place` and `scanType` are `null` when its test is missing
+ * from the page; `place` also when the test lacks the tags that name the place.
  */
-export const platformFindingSchema = scanFindingSchema.extend({ place: findingPlaceSchema.nullable() });
+export const platformFindingSchema = scanFindingSchema.extend({
+  place: findingPlaceSchema.nullable(),
+  scanType: defectDojoScanTypeSchema.nullable(),
+});
 
 export const platformFindingsListSchema = z.discriminatedUnion("state", [
   z.object({ state: z.literal("notConfigured") }),
@@ -370,6 +400,29 @@ export const platformFindingsListSchema = z.discriminatedUnion("state", [
     /** A triaged Runtime list holds more findings than `TRIAGED_RUNTIME_SCAN_LIMIT`: these are its most severe. */
     truncated: z.boolean(),
   }),
+]);
+
+/** The findings of one scan type in the scope of a vulnerabilities list. */
+export const findingsSummaryPartSchema = z.object({
+  scanType: defectDojoScanTypeSchema,
+  state: z.enum(RUNTIME_STATES),
+  /** Zeros unless `state` is `data`. */
+  counts: findingSeverityCountsSchema,
+  total: count,
+  /** The upload date of the newest open test of a `clean` part; `null` for every other state. */
+  lastUpload: z.string().nullable(),
+  /**
+   * A triaged Runtime scope holds more findings than `TRIAGED_RUNTIME_SCAN_LIMIT`: `counts` and `total` are those of
+   * its most severe findings.
+   */
+  truncated: z.boolean(),
+});
+
+/** The counts a tile row shows: one part per scan type of the level, never added to each other. */
+export const findingsSummarySchema = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("notConfigured") }),
+  z.object({ state: z.literal("unreachable") }),
+  z.object({ state: z.literal("data"), parts: z.array(findingsSummaryPartSchema) }),
 ]);
 
 /** The Runtime part of the Security overview: the installation namespace, and the state the counts hold. */

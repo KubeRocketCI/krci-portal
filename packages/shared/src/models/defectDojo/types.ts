@@ -16,6 +16,8 @@ import type {
   findingsScopeInputSchema,
   findingsScopeNamespaceSchema,
   findingsScopeSchema,
+  findingsSummaryPartSchema,
+  findingsSummarySchema,
   namespacePlaceSchema,
   overviewCodebaseSchema,
   overviewNamespaceSchema,
@@ -41,6 +43,7 @@ import type {
   securityOverviewSchema,
   stageRefSchema,
   vulnerabilitiesInputSchema,
+  vulnerabilitiesSummaryInputSchema,
 } from "./schemas.js";
 
 export type CodebaseFindingsInput = z.input<typeof codebaseFindingsInputSchema>;
@@ -92,6 +95,15 @@ export type VulnerabilitiesInput = z.input<typeof vulnerabilitiesInputSchema>;
 
 /** The input of `getVulnerabilities` after its defaults are applied. */
 export type VulnerabilitiesRequest = z.infer<typeof vulnerabilitiesInputSchema>;
+
+export type VulnerabilitiesSummaryInput = z.input<typeof vulnerabilitiesSummaryInputSchema>;
+
+/** The input of `getVulnerabilitiesSummary` after its defaults are applied. */
+export type VulnerabilitiesSummaryRequest = z.infer<typeof vulnerabilitiesSummaryInputSchema>;
+
+export type FindingsSummaryPart = z.infer<typeof findingsSummaryPartSchema>;
+
+export type FindingsSummary = z.infer<typeof findingsSummarySchema>;
 
 export type FindingPlace = z.infer<typeof findingPlaceSchema>;
 

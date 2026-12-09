@@ -30,6 +30,16 @@ export const DEFECTDOJO_LEVEL_SCAN_TYPES = {
 
 export type DefectDojoScanType = (typeof DEFECTDOJO_LEVEL_SCAN_TYPES)[DefectDojoLevel][number];
 
+/** The scans of the Image level: a list can be narrowed to one of them. */
+export type DefectDojoImageScanner = (typeof DEFECTDOJO_LEVEL_SCAN_TYPES.image)[number];
+
+/** Every scan type of every level, as one tuple for a schema. */
+export const DEFECTDOJO_SCAN_TYPES = [
+  ...DEFECTDOJO_LEVEL_SCAN_TYPES.code,
+  ...DEFECTDOJO_LEVEL_SCAN_TYPES.image,
+  ...DEFECTDOJO_LEVEL_SCAN_TYPES.runtime,
+] as const;
+
 /** Scan types whose findings are exposed secrets: the Code level of the Exposed Secrets list. */
 export const SECRET_SCAN_TYPES: readonly DefectDojoScanType[] = ["Gitleaks Scan"];
 
