@@ -4,25 +4,36 @@ import { z } from "zod";
 import { extendZodWithOpenApi } from "zod-openapi";
 import { findHttpError, HttpStatusError } from "./clients/http/index.js";
 import type { TRPCContext } from "./context/types.js";
+import { httpStatusPhrase } from "./utils/httpStatusPhrase/index.js";
 
 // Registers `.openapi()` on zod schemas. Every procedure module imports this
 // module first, before building its input schema.
 extendZodWithOpenApi(z);
 
-export function formatError({ shape, error }: { shape: TRPCDefaultErrorShape; error: { cause?: unknown } }) {
-  const httpError = findHttpError(error.cause);
+/** A 5xx sends the status phrase and the request id; the error goes to the log (`logTRPCError`, apps/server). */
+export function formatError({
+  shape,
+  error,
+  ctx,
+}: {
+  shape: TRPCDefaultErrorShape;
+  error: { cause?: unknown };
+  ctx?: { req?: { id?: string } };
+}) {
+  const serverFault = shape.data.httpStatus >= 500;
+  const httpError = serverFault ? undefined : findHttpError(error.cause);
+  const upstream = httpError instanceof HttpStatusError ? httpError : undefined;
+  const { stack, ...data } = shape.data;
 
   return {
     ...shape,
+    message: serverFault ? httpStatusPhrase(shape.data.httpStatus) : shape.message,
     data: {
-      ...shape.data,
+      ...data,
+      ...(serverFault ? {} : { stack }),
       source: (error.cause as Record<string, unknown> | undefined)?.source as string | undefined,
-      requestId: httpError instanceof HttpStatusError ? httpError.requestId : undefined,
-      // Keyed on the tRPC status the browser sees, not the upstream one. 5xx: withheld.
-      problemDetail:
-        httpError instanceof HttpStatusError && shape.data.httpStatus >= 400 && shape.data.httpStatus < 500
-          ? httpError.problemDetail
-          : undefined,
+      requestId: serverFault ? ctx?.req?.id : upstream?.requestId,
+      problemDetail: upstream?.problemDetail,
     },
   };
 }

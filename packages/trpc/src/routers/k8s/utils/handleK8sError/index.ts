@@ -1,6 +1,7 @@
 import { ApiException } from "@kubernetes/client-node";
 import { TRPCError } from "@trpc/server";
 import { K8sApiError } from "@my-project/shared";
+import { httpStatusPhrase } from "../../../../utils/httpStatusPhrase/index.js";
 
 type TRPCCode =
   | "BAD_REQUEST"
@@ -36,8 +37,18 @@ const HTTP_STATUS_TO_TRPC_CODE: Record<number, TRPCCode> = {
   500: "INTERNAL_SERVER_ERROR",
 };
 
+/** Structural: a `K8sApiError` of another copy of the shared package fails `instanceof`. */
+function isK8sApiError(error: unknown): error is K8sApiError {
+  return (
+    error instanceof K8sApiError ||
+    (error instanceof Error &&
+      error.name === "K8sApiError" &&
+      typeof (error as Partial<K8sApiError>).statusCode === "number")
+  );
+}
+
 function getHttpStatusCode(error: unknown): number {
-  if (error instanceof K8sApiError) {
+  if (isK8sApiError(error)) {
     return error.statusCode;
   }
   if (error instanceof ApiException) {
@@ -52,7 +63,7 @@ function getTRPCErrorCode(httpStatusCode: number) {
 
 export function handleK8sError(error: unknown): TRPCError {
   // Handle custom K8sApiError
-  if (error instanceof K8sApiError) {
+  if (isK8sApiError(error)) {
     const httpStatusCode = error.statusCode;
     const trpcCode = getTRPCErrorCode(httpStatusCode);
 
@@ -93,7 +104,9 @@ export function handleK8sError(error: unknown): TRPCError {
     const trpcCode = getTRPCErrorCode(httpStatusCode);
 
     return new TRPCError({
-      message: errorBody.message || error.message || "Kubernetes API error",
+      // ApiException.message holds the K8s response headers.
+      message:
+        errorBody.message || `Kubernetes API request failed: ${httpStatusCode} ${httpStatusPhrase(httpStatusCode)}`,
       code: trpcCode,
       cause: {
         ...errorBody,

@@ -18,6 +18,11 @@ import {
 import Fastify, { FastifyInstance, FastifyRequest } from "fastify";
 import { IncomingMessage } from "http";
 import { fromMonorepoRoot } from "@/paths";
+import {
+  genRequestId,
+  logTRPCError,
+  registerServerErrors,
+} from "../serverErrors.js";
 import { maskEnvValue } from "../env-utils";
 import { registerOpenApi } from "../openapi";
 import { registerInternalEventsRoute } from "../internalEvents";
@@ -39,6 +44,7 @@ export class ProductionFastifyServer {
     ]);
 
     this.fastify = Fastify({
+      genReqId: genRequestId,
       logger: true,
       trustProxy: true,
       routerOptions: { maxParamLength: 5000 },
@@ -60,6 +66,7 @@ export class ProductionFastifyServer {
   }
 
   private registerPlugins() {
+    registerServerErrors(this.fastify);
     const sessionStore = new DBSessionStore();
     const notificationsStore = new DBNotificationsStore();
     notificationsStore.cleanup();
@@ -127,6 +134,7 @@ export class ProductionFastifyServer {
         useWSS: true,
         trpcOptions: {
           router: appRouter,
+          onError: logTRPCError(this.fastify.log),
           createContext: ({ req, res }) => {
             const realReq = REQS.get(req.raw ?? req);
             const session = realReq?.session as CustomSession;

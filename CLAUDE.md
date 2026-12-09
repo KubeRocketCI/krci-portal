@@ -35,3 +35,4 @@ KubeRocketCI Portal — monorepo for a Kubernetes CI/CD platform UI.
 - Use `publicProcedure` for any endpoint accessing K8s (except SA token login above)
 - Interpolate unsanitized user input into CEL filter strings
 - Skip Zod validation on tRPC inputs
+- Put an internal error text (`error.message`, an upstream body, a URL) into a response, also in a 200 payload. A 5xx sends the status phrase and the `x-request-id`; the error goes to `req.log` (`apps/server/src/config/serverErrors.ts`)

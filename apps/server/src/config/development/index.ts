@@ -18,6 +18,11 @@ import {
 } from "@trpc/server/adapters/fastify";
 import Fastify, { FastifyInstance, FastifyRequest } from "fastify";
 import { IncomingMessage } from "http";
+import {
+  genRequestId,
+  logTRPCError,
+  registerServerErrors,
+} from "../serverErrors.js";
 import { maskEnvValue } from "../env-utils";
 import { registerOpenApi } from "../openapi";
 import { registerInternalEventsRoute } from "../internalEvents";
@@ -38,7 +43,9 @@ export class LocalFastifyServer {
     ]);
 
     this.fastify = Fastify({
-      logger: false,
+      genReqId: genRequestId,
+      // A 5xx response carries the status phrase only; its error is on this log.
+      logger: { level: "error" },
       routerOptions: { maxParamLength: 5000 },
       // Same Node `server.requestTimeout` as production.
       requestTimeout: 30_000,
@@ -56,6 +63,7 @@ export class LocalFastifyServer {
   }
 
   private registerPlugins() {
+    registerServerErrors(this.fastify);
     const sessionStore = new DBSessionStore();
     const notificationsStore = new DBNotificationsStore();
     notificationsStore.cleanup();
@@ -123,6 +131,7 @@ export class LocalFastifyServer {
         useWSS: true,
         trpcOptions: {
           router: appRouter,
+          onError: logTRPCError(this.fastify.log),
           createContext: ({ req, res }) => {
             const realReq = REQS.get(req.raw ?? req);
             const session = realReq?.session as CustomSession;

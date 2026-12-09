@@ -108,7 +108,7 @@ function publicReason(error: TRPCError): {
       message: restErrorMessage("invalid_input", invalidInputParams(issues)),
     };
   }
-  const reason = extractCauseReason(error.cause);
+  const reason = toRestErrorReason(causeField(error.cause, "reason"));
   if (!reason) return {};
   return {
     reason,
@@ -153,7 +153,7 @@ export function sendRestError(
   return res.status(mapped.status).send(mapped.body);
 }
 
-function envelope(
+export function envelope(
   status: number,
   code: string,
   extra: {
@@ -202,10 +202,6 @@ function causeField(
 ): unknown {
   if (typeof cause !== "object" || cause === null) return undefined;
   return (cause as Record<string, unknown>)[key];
-}
-
-function extractCauseReason(cause: unknown): RestErrorReason | undefined {
-  return toRestErrorReason(causeField(cause, "reason"));
 }
 
 function unregisteredCauseReason(error: unknown): string | undefined {

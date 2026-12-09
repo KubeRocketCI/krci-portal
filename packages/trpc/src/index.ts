@@ -7,12 +7,12 @@ export { appRouter, createCaller } from "./routers/index.js";
 
 export {
   buildOpenApiDocument,
-  httpStatusPhrase,
   OPENAPI_DOCUMENT_OPTIONS,
   ROUTES_WITHOUT_PROCEDURE_FILE,
-  UNKNOWN_ERROR_PHRASE,
   type OpenApiFragment,
 } from "./utils/openapi/index.js";
+
+export { httpStatusPhrase, UNKNOWN_ERROR_PHRASE } from "./utils/httpStatusPhrase/index.js";
 
 export { createEventQueue, yieldEvents } from "./utils/createEventQueue/index.js";
 

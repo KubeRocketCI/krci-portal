@@ -24,11 +24,13 @@ const handlersOf = (call: number) => subscribe.mock.calls[call][1] as Handlers;
 function LogsProbe({
   onStreamStart,
   onStreamLines,
+  onResult,
 }: {
   onStreamStart: () => void;
   onStreamLines: (l: string[]) => void;
+  onResult: (result: ReturnType<typeof usePodLogs>) => void;
 }) {
-  usePodLogs({
+  const result = usePodLogs({
     clusterName: "c",
     namespace: "ns",
     podName: "pod",
@@ -37,21 +39,34 @@ function LogsProbe({
     onStreamStart,
     onStreamLines,
   });
+  onResult(result);
   return null;
 }
 
 const renderProbe = () => {
   const onStreamStart = vi.fn();
   const onStreamLines = vi.fn();
+  const onResult = vi.fn();
   const queryClient = createTestQueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
-  const view = renderInActivity(() => <LogsProbe onStreamStart={onStreamStart} onStreamLines={onStreamLines} />, {
-    wrapper,
-  });
-  return { onStreamStart, onStreamLines, setMode: view.setMode };
+  const view = renderInActivity(
+    () => <LogsProbe onStreamStart={onStreamStart} onStreamLines={onStreamLines} onResult={onResult} />,
+    {
+      wrapper,
+    }
+  );
+  const lastResult = () => onResult.mock.lastCall![0] as ReturnType<typeof usePodLogs>;
+  return { onStreamStart, onStreamLines, lastResult, setMode: view.setMode };
 };
+
+/** The log API answers 400 while the container starts. */
+function notReady() {
+  return Object.assign(new Error("Kubernetes API request failed: 400 Bad Request"), {
+    data: { httpStatus: 400, source: "k8s" },
+  });
+}
 
 describe("usePodLogs streaming", () => {
   beforeEach(() => {
@@ -81,18 +96,35 @@ describe("usePodLogs streaming", () => {
   it("signals a stream start before a retry", () => {
     const { onStreamStart } = renderProbe();
 
-    act(() => handlersOf(0).onError(new Error("container not created yet")));
+    act(() => handlersOf(0).onError(notReady()));
     act(() => vi.advanceTimersByTime(1000));
 
     expect(subscribe).toHaveBeenCalledTimes(2);
     expect(onStreamStart).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    [400, "k8s", true],
+    [404, "k8s", true],
+    [403, "k8s", false],
+    [500, "k8s", false],
+    [500, undefined, false],
+  ])("a %i from source %s retries: %s", (httpStatus, source, retries) => {
+    const { lastResult } = renderProbe();
+
+    const error = Object.assign(new Error("Error occurred in log request"), { data: { httpStatus, source } });
+    act(() => handlersOf(0).onError(error));
+    expect(lastResult().retrying).toBe(retries);
+    act(() => vi.advanceTimersByTime(1000));
+
+    expect(subscribe).toHaveBeenCalledTimes(retries ? 2 : 1);
+  });
+
   it("drops a partial line buffered by the previous subscription", () => {
     const { onStreamLines } = renderProbe();
 
     act(() => handlersOf(0).onData({ type: "data", logs: "partial" }));
-    act(() => handlersOf(0).onError(new Error("container not created yet")));
+    act(() => handlersOf(0).onError(notReady()));
     act(() => vi.advanceTimersByTime(1000));
     act(() => handlersOf(1).onData({ type: "data", logs: "fresh\n" }));
     act(() => vi.advanceTimersByTime(FLUSH_INTERVAL_MS));

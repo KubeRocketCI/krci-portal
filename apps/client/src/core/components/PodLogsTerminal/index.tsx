@@ -116,7 +116,7 @@ export const PodLogsTerminal: React.FC<PodLogsProps> = ({
   }, [logsTimestamps]);
 
   // Get logs using the hook
-  const { logs, isLoading, error } = usePodLogs({
+  const { logs, isLoading, error, retrying } = usePodLogs({
     clusterName,
     namespace,
     podName: activePod?.metadata?.name || "",
@@ -245,7 +245,7 @@ export const PodLogsTerminal: React.FC<PodLogsProps> = ({
       return undefined;
     }
     const errorText = error instanceof Error ? error.message : String(error);
-    return `${errorText}. Will retry automatically when the container is ready.`;
+    return retrying ? `${errorText}. Will retry automatically when the container is ready.` : `${errorText}.`;
   }
 
   const hasExportContent = follow ? hasStreamContent : !!formattedLogs;

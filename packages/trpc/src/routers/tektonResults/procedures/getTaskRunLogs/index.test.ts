@@ -76,10 +76,12 @@ describe("tektonResults.getTaskRunLogs", () => {
     expect(result.logs).toBe("");
   });
 
-  it("should handle errors gracefully", async () => {
-    mockListRecords.mockRejectedValueOnce(new Error("Network error"));
+  it("sends a fixed text for a failed read and logs the error on the request log", async () => {
+    const failure = new Error("connect ECONNREFUSED 10.96.0.1:8080");
+    mockListRecords.mockRejectedValueOnce(failure);
+    const log = { error: vi.fn() };
+    const caller = createCaller({ ...mockContext, req: { log } as unknown as typeof mockContext.req });
 
-    const caller = createCaller(mockContext);
     const result = await caller.tektonResults.getTaskRunLogs({
       namespace: "test-ns",
       resultUid: "a0a0a0a0-b1b1-c2c2-d3d3-e4e4e4e4e4e4",
@@ -87,7 +89,8 @@ describe("tektonResults.getTaskRunLogs", () => {
     });
 
     expect(result.hasLogs).toBe(false);
-    expect(result.error).toBe("Network error");
+    expect(result.error).toBe("The logs of this TaskRun are not available.");
+    expect(log.error).toHaveBeenCalledWith({ err: failure, taskRunName: "run-build-abc" }, "TaskRun log read failed");
   });
 
   it("composes the filter with a safe CEL string literal for the TaskRun name", async () => {

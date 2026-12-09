@@ -125,4 +125,64 @@ describe("formatError", () => {
       expect(result.data.requestId).toBeUndefined();
     });
   });
+
+  describe("server fault", () => {
+    const INTERNAL =
+      "Kubernetes API request failed: 500 Internal Server Error. Internal error occurred: failed calling webhook: dial tcp 10.96.0.1:443";
+    const ctx = { req: { id: "7f1c2a9e-0b4d-4c55-9a51-3f7a1e2b9c10" } };
+
+    function shapeWith(httpStatus: number, code: TRPCDefaultErrorShape["data"]["code"]): TRPCDefaultErrorShape {
+      return { code: -32603, message: INTERNAL, data: { code, httpStatus } };
+    }
+
+    it.each([
+      [500, "INTERNAL_SERVER_ERROR", "Internal Server Error"],
+      [502, "BAD_GATEWAY", "Bad Gateway"],
+      [503, "SERVICE_UNAVAILABLE", "Service Unavailable"],
+      [504, "GATEWAY_TIMEOUT", "Gateway Timeout"],
+    ] as const)("a %i sends the status phrase and the request id of the log line", (status, code, phrase) => {
+      const result = formatError({ shape: shapeWith(status, code), error: {}, ctx });
+
+      expect(result.message).toBe(phrase);
+      expect(result.data.requestId).toBe(ctx.req.id);
+      expect(JSON.stringify(result)).not.toContain("10.96.0.1");
+    });
+
+    it("a 5xx with an upstream request id sends the request id of the log line", () => {
+      const upstream = new HttpStatusError({
+        service: "GitFusion",
+        url: "https://gitfusion.example.com/api/v1/branches",
+        status: 502,
+        statusText: "Bad Gateway",
+        body: "",
+        requestId: "gf-pod/abc123-000042",
+      });
+
+      const result = formatError({ shape: shapeWith(502, "BAD_GATEWAY"), error: { cause: upstream }, ctx });
+
+      expect(result.data.requestId).toBe(ctx.req.id);
+    });
+
+    it("a 5xx with no context sends the status phrase", () => {
+      const result = formatError({ shape: shapeWith(500, "INTERNAL_SERVER_ERROR"), error: {} });
+
+      expect(result.message).toBe("Internal Server Error");
+      expect(result.data.requestId).toBeUndefined();
+    });
+
+    it("a 5xx drops the stack", () => {
+      const shape = shapeWith(500, "INTERNAL_SERVER_ERROR");
+      shape.data.stack = `Error: ${INTERNAL}\n    at handler (/app/server.js:1:1)`;
+
+      const result = formatError({ shape, error: {}, ctx });
+
+      expect(result.data).not.toHaveProperty("stack");
+    });
+
+    it("a 4xx keeps its message", () => {
+      const result = formatError({ shape: baseShape, error: {}, ctx });
+
+      expect(result.message).toBe("test error");
+    });
+  });
 });
