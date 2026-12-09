@@ -105,6 +105,12 @@ const MOCK_PROJECT = {
   },
 };
 
+/** What `dependencyTrack.getProjectByNameAndVersion` throws when no project matches. */
+const NO_DEPENDENCY_TRACK_PROJECT = new TRPCError({
+  code: "NOT_FOUND",
+  message: "project my-service (version: main) not found",
+});
+
 /** A minimal finding fixture. */
 function makeFinding(severity: string, name: string, vulnId: string) {
   return {
@@ -204,6 +210,21 @@ describe("GET /rest/v1/sca/get", () => {
     expect(body.project.uuid).toBe(MOCK_PROJECT.uuid);
     // latestMetricsSnapshot returns the last element of the series
     expect(body.metrics).toEqual({ critical: 1, high: 2 });
+  });
+
+  it("returns 200 NONE when Dependency-Track has no project", async () => {
+    stubCaller.dependencyTrack.getProjectByNameAndVersion.mockRejectedValue(
+      NO_DEPENDENCY_TRACK_PROJECT
+    );
+
+    const res = await app.inject({
+      method: "GET",
+      url: "/rest/v1/sca/get?codebase=my-service&branch=main",
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ status: "NONE" });
+    expect(stubCaller.dependencyTrack.getProjectMetrics).not.toHaveBeenCalled();
   });
 
   it("returns 400 when codebase query param is missing", async () => {
@@ -574,8 +595,8 @@ describe("GET /rest/v1/sca/components", () => {
 
   it("severity filter with NONE project → no upstream getComponents call", async () => {
     stubCaller.k8s.get.mockResolvedValue({ spec: { defaultBranch: "main" } });
-    stubCaller.dependencyTrack.getProjectByNameAndVersion.mockResolvedValue(
-      null
+    stubCaller.dependencyTrack.getProjectByNameAndVersion.mockRejectedValue(
+      NO_DEPENDENCY_TRACK_PROJECT
     );
 
     const res = await app.inject({
@@ -827,6 +848,23 @@ describe("GET /rest/v1/sca/findings", () => {
     expect(body.truncated).toBe(false);
     // CRITICAL should be sorted first
     expect(body.items[0]?.vulnerability.severity).toBe("CRITICAL");
+  });
+
+  it("returns 200 NONE when Dependency-Track has no project", async () => {
+    stubCaller.dependencyTrack.getProjectByNameAndVersion.mockRejectedValue(
+      NO_DEPENDENCY_TRACK_PROJECT
+    );
+
+    const res = await app.inject({
+      method: "GET",
+      url: "/rest/v1/sca/findings?codebase=my-service&branch=main",
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ status: "NONE", items: [], truncated: false });
+    expect(
+      stubCaller.dependencyTrack.getFindingsByProject
+    ).not.toHaveBeenCalled();
   });
 
   it("returns 400 when codebase is missing", async () => {
