@@ -5,6 +5,7 @@ import { resetBearerCache } from "./index.js";
 import { OIDCClient } from "../../clients/oidc/index.js";
 import { TRPCError } from "@trpc/server";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import { makeJwt } from "../../__mocks__/token.js";
 
 vi.mock("../../clients/oidc/index.js", () => ({
   OIDCClient: vi.fn(),
@@ -16,9 +17,6 @@ vi.mock("../../utils/authenticateServiceAccountToken/index.js", () => ({
 }));
 
 const MockedOIDCClient = OIDCClient as unknown as Mock;
-
-const b64url = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
-const makeJwt = (payload: object) => `${b64url({ alg: "none", typ: "JWT" })}.${b64url(payload)}.sig`;
 
 describe("protected procedure", () => {
   let mockContext: ReturnType<typeof createMockedContext>;
@@ -87,7 +85,11 @@ describe("protected procedure", () => {
 
     const caller = createTestRouterCaller(mockContext);
 
-    await expect(caller.testProtected()).rejects.toThrow(new TRPCError(ERROR_NO_SESSION_FOUND));
+    await expect(caller.testProtected()).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+      message: ERROR_NO_SESSION_FOUND.message,
+      cause: { reason: "unauthenticated", params: { token: "missing" } },
+    });
   });
 
   // Bearer token tests
@@ -149,7 +151,11 @@ describe("protected procedure", () => {
 
       const caller = createTestRouterCaller(mockContext);
 
-      await expect(caller.testProtected()).rejects.toThrow(new TRPCError(ERROR_NO_SESSION_FOUND));
+      await expect(caller.testProtected()).rejects.toMatchObject({
+        code: "UNAUTHORIZED",
+        message: ERROR_NO_SESSION_FOUND.message,
+        cause: { reason: "unauthenticated", params: { token: "missing" } },
+      });
     });
 
     it("should prefer cookie session over Bearer token when both are present", async () => {
@@ -204,7 +210,11 @@ describe("protected procedure", () => {
 
       const caller = createTestRouterCaller(mockContext);
 
-      await expect(caller.testProtected()).rejects.toThrow(new TRPCError(ERROR_NO_SESSION_FOUND));
+      await expect(caller.testProtected()).rejects.toMatchObject({
+        code: "UNAUTHORIZED",
+        message: ERROR_NO_SESSION_FOUND.message,
+        cause: { reason: "unauthenticated", params: { token: "missing" } },
+      });
     });
 
     it("should not set session.user when Bearer token is rejected (security regression)", async () => {

@@ -24,10 +24,11 @@ describe("toRestErrorReason", () => {
 });
 
 describe("validationCause", () => {
-  it("tags the reason with the validation source", () => {
-    expect(validationCause("build_in_progress")).toEqual({
+  it("tags the reason and its message parameters with the validation source", () => {
+    expect(validationCause("build_in_progress", { pipelineRun: "build-main-x1", namespace: "edp" })).toEqual({
       source: "validation",
       reason: "build_in_progress",
+      params: { pipelineRun: "build-main-x1", namespace: "edp" },
     });
   });
 });

@@ -1,20 +1,19 @@
 import { K8sApiError, type K8sResourceConfig } from "@my-project/shared";
 import { TRPCError } from "@trpc/server";
 import { K8sClient } from "../../clients/k8s/index.js";
-import { type RestErrorReason, validationCause } from "../../utils/restErrorReason/index.js";
+import { type PublicReason, validationCause } from "../../utils/restErrorReason/index.js";
 import { handleK8sError } from "../k8s/utils/handleK8sError/index.js";
 
 /**
  * Build the standard `cause` shape used by `handleK8sError` so downstream
- * consumers treat not-found errors the same as any other K8s error. `reason`
- * is a stable machine-readable tag the REST adapter surfaces in the response
- * body so clients can branch on it without parsing the verbatim message
- * (which is replaced with a static status phrase at the REST boundary).
+ * consumers treat not-found errors the same as any other K8s error.
+ * REST sends the tag message built from `params`, never this message.
  */
-export function k8sNotFoundCause(error: K8sApiError, reason: RestErrorReason) {
+export function k8sNotFoundCause(error: K8sApiError, { reason, params }: PublicReason) {
   return {
     source: "k8s" as const,
     reason,
+    params,
     statusCode: error.statusCode,
     statusText: error.statusText,
     responseBody: error.responseBody,
@@ -28,7 +27,7 @@ export function k8sNotFoundCause(error: K8sApiError, reason: RestErrorReason) {
 export async function getResourceOrThrowNotFound<T>(
   fetch: () => Promise<T>,
   message: string,
-  reason: RestErrorReason
+  notFound: PublicReason
 ): Promise<T> {
   try {
     return await fetch();
@@ -37,7 +36,7 @@ export async function getResourceOrThrowNotFound<T>(
       throw new TRPCError({
         code: "NOT_FOUND",
         message,
-        cause: k8sNotFoundCause(error, reason),
+        cause: k8sNotFoundCause(error, notFound),
       });
     }
 
@@ -85,7 +84,7 @@ export async function listCompleteOrThrow<T>(
     throw new TRPCError({
       code: "INTERNAL_SERVER_ERROR",
       message: `${resourceConfig.kind} list in namespace '${namespace}' was truncated`,
-      cause: validationCause("list_truncated"),
+      cause: validationCause("list_truncated", { kind: resourceConfig.kind, namespace }),
     });
   }
 

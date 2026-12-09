@@ -1,8 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { buildTokenInfoFromToken } from "./index.js";
-
-const b64url = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
-const makeJwt = (payload: object) => `${b64url({ alg: "none", typ: "JWT" })}.${b64url(payload)}.sig`;
+import { makeJwt } from "../../__mocks__/token.js";
 
 const ONE_HOUR_S = 3600;
 const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;

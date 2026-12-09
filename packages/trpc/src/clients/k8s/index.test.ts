@@ -313,6 +313,30 @@ describe("K8sClient", () => {
     expect(client.KubeConfig).toBeNull();
   });
 
+  describe("checkSelfSubjectAccess", () => {
+    const ATTRIBUTES = {
+      verb: "create",
+      group: "tekton.dev",
+      version: "v1",
+      resource: "pipelineruns",
+      namespace: "edp",
+    };
+
+    it.each([
+      ["allowed", { status: { allowed: true } }, true],
+      ["no allow rule", { status: { allowed: false } }, false],
+      ["denied", { status: { allowed: false, denied: true } }, false],
+      ["an evaluation error", { status: { allowed: false, evaluationError: "role not found" } }, undefined],
+      ["no status", {}, undefined],
+    ])("a review with %s answers %s", async (_, review, answer) => {
+      const client = new K8sClient(validSession);
+      const request = (vi.spyOn(client, "makeRequest" as never) as unknown as Mock).mockResolvedValue(review);
+
+      await expect(client.checkSelfSubjectAccess(ATTRIBUTES)).resolves.toBe(answer);
+      expect(request.mock.calls[0]![2]).toMatchObject({ spec: { resourceAttributes: ATTRIBUTES } });
+    });
+  });
+
   describe("patchResource — patchType + subresource", () => {
     const deployConfig = {
       group: "apps",

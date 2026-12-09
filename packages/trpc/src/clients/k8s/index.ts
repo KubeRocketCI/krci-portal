@@ -43,6 +43,14 @@ export interface K8sSelfSubjectReviewResponse {
   };
 }
 
+export interface K8sResourceAttributes {
+  verb: string;
+  group: string;
+  version: string;
+  resource: string;
+  namespace: string;
+}
+
 export class K8sClient {
   KubeConfig: KubeConfig | null;
   // Captures the specific reason the KubeConfig could not be initialized so
@@ -141,16 +149,7 @@ export class K8sClient {
    * 1.28+ (GA; 1.26-1.27 expose it as beta). Throws K8sApiError on non-2xx.
    */
   async getSelfSubjectReview(): Promise<K8sSelfSubjectReviewResponse> {
-    if (!this.KubeConfig) {
-      throw new Error("KubeConfig is not initialized");
-    }
-
-    const cluster = this.KubeConfig.getCurrentCluster();
-    if (!cluster) {
-      throw new Error("No current cluster found");
-    }
-
-    const url = `${cluster.server}/apis/authentication.k8s.io/v1/selfsubjectreviews`;
+    const url = `${this.currentClusterServer()}/apis/authentication.k8s.io/v1/selfsubjectreviews`;
     const body = {
       apiVersion: "authentication.k8s.io/v1",
       kind: "SelfSubjectReview",
@@ -159,6 +158,34 @@ export class K8sClient {
     };
 
     return this.makeRequest("POST", url, body) as unknown as K8sSelfSubjectReviewResponse;
+  }
+
+  /** `kubectl auth can-i` for the token of this client. `undefined`: no answer (evaluation error, no status). */
+  async checkSelfSubjectAccess(attributes: K8sResourceAttributes): Promise<boolean | undefined> {
+    const url = `${this.currentClusterServer()}/apis/authorization.k8s.io/v1/selfsubjectaccessreviews`;
+    const body = {
+      apiVersion: "authorization.k8s.io/v1",
+      kind: "SelfSubjectAccessReview",
+      spec: { resourceAttributes: attributes },
+    };
+
+    const { status } = (await this.makeRequest("POST", url, body)) as unknown as {
+      status?: { allowed?: boolean; evaluationError?: string };
+    };
+    if (status?.allowed === true) return true;
+    if (!status || status.evaluationError) return undefined;
+    return false;
+  }
+
+  private currentClusterServer(): string {
+    if (!this.KubeConfig) {
+      throw new Error("KubeConfig is not initialized");
+    }
+    const cluster = this.KubeConfig.getCurrentCluster();
+    if (!cluster) {
+      throw new Error("No current cluster found");
+    }
+    return cluster.server;
   }
 
   /**

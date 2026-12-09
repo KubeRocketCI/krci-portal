@@ -48,7 +48,7 @@ export async function resolveBuildDraft(
   const codebase = await getResourceOrThrowNotFound<Codebase>(
     () => k8sClient.getResource(k8sCodebaseConfig, codebaseName, namespace) as Promise<Codebase>,
     `codebase '${codebaseName}' not found`,
-    "codebase_not_found"
+    { reason: "codebase_not_found", params: { project: codebaseName, namespace } }
   );
 
   // GitLab CI codebases build through GitFusion, which has no REST route yet.
@@ -56,7 +56,7 @@ export async function resolveBuildDraft(
     throw new TRPCError({
       code: "BAD_REQUEST",
       message: `codebase '${codebaseName}' builds via GitLab CI, which this endpoint does not trigger`,
-      cause: validationCause("gitlab_ci_not_supported"),
+      cause: validationCause("gitlab_ci_not_supported", { project: codebaseName }),
     });
   }
 
@@ -66,7 +66,7 @@ export async function resolveBuildDraft(
     throw new TRPCError({
       code: "BAD_REQUEST",
       message: `codebase '${codebaseName}' has no default branch`,
-      cause: validationCause("branch_not_specified"),
+      cause: validationCause("branch_not_specified", { project: codebaseName }),
     });
   }
 
@@ -86,7 +86,7 @@ export async function resolveBuildDraft(
     throw new TRPCError({
       code: "NOT_FOUND",
       message: `branch '${branchName}' of codebase '${codebaseName}' not found`,
-      cause: validationCause("codebase_branch_not_found"),
+      cause: validationCause("codebase_branch_not_found", { project: codebaseName, branch: branchName }),
     });
   }
 
@@ -96,7 +96,7 @@ export async function resolveBuildDraft(
     throw new TRPCError({
       code: "CONFLICT",
       message: `branch '${branchName}' of codebase '${codebaseName}' matches more than one CodebaseBranch`,
-      cause: validationCause("codebase_branch_ambiguous"),
+      cause: validationCause("codebase_branch_ambiguous", { project: codebaseName, branch: branchName }),
     });
   }
 
@@ -107,14 +107,14 @@ export async function resolveBuildDraft(
     throw new TRPCError({
       code: "BAD_REQUEST",
       message: `branch '${branchName}' of codebase '${codebaseName}' has no build pipeline configured`,
-      cause: validationCause("build_pipeline_not_configured"),
+      cause: validationCause("build_pipeline_not_configured", { project: codebaseName, branch: branchName }),
     });
   }
 
   const gitServer = await getResourceOrThrowNotFound<GitServer>(
     () => k8sClient.getResource(k8sGitServerConfig, codebase.spec.gitServer, namespace) as Promise<GitServer>,
     `codebase '${codebaseName}' references a git server that does not exist`,
-    "git_server_not_found"
+    { reason: "git_server_not_found", params: { project: codebaseName, gitServer: codebase.spec.gitServer } }
   );
 
   const buildTriggerTemplateName = triggerTemplateName(gitServer.spec.gitProvider, "build");
@@ -123,7 +123,7 @@ export async function resolveBuildDraft(
     () =>
       k8sClient.getResource(k8sTriggerTemplateConfig, buildTriggerTemplateName, namespace) as Promise<TriggerTemplate>,
     `build TriggerTemplate for codebase '${codebaseName}' does not exist`,
-    "trigger_template_not_found"
+    { reason: "trigger_template_not_found", params: { triggerTemplate: buildTriggerTemplateName, namespace } }
   );
 
   const resourceTemplate = triggerTemplate.spec?.resourcetemplates?.[0];
@@ -132,7 +132,7 @@ export async function resolveBuildDraft(
     throw new TRPCError({
       code: "BAD_REQUEST",
       message: `build TriggerTemplate for codebase '${codebaseName}' carries no resourcetemplates`,
-      cause: validationCause("build_template_misconfigured"),
+      cause: validationCause("build_template_misconfigured", { triggerTemplate: buildTriggerTemplateName }),
     });
   }
 

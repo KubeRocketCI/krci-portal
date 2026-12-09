@@ -4,9 +4,10 @@ import type { FastifyRequest } from "fastify";
 import { type AuthSource, type OIDCUser, stripTrailingSlash } from "@my-project/shared";
 import { ERROR_NO_SESSION_FOUND, ERROR_TOKEN_EXPIRED } from "../../routers/auth/errors/index.js";
 import { OIDCClient, type OIDCConfig } from "../../clients/oidc/index.js";
-import { getJwtPayloadClaim } from "../../utils/jwt/index.js";
+import { getJwtPayloadClaim, isJwtExpiredUnsafe } from "../../utils/jwt/index.js";
 import { authenticateServiceAccountToken } from "../../utils/authenticateServiceAccountToken/index.js";
 import { type TokenInfo } from "../../utils/buildTokenInfoFromToken/index.js";
+import { publicCause, type TokenFault } from "../../utils/restErrorReason/index.js";
 import { t } from "../../trpc.js";
 
 const DISCOVERY_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
@@ -150,6 +151,10 @@ export async function authenticateBearerToken(
   return { ...(await authenticateServiceAccountToken(token)), authSource: "serviceaccount" };
 }
 
+function unauthenticated(token: TokenFault, message: string): TRPCError {
+  return new TRPCError({ code: "UNAUTHORIZED", message, cause: publicCause("auth", "unauthenticated", { token }) });
+}
+
 export const protectedProcedure = t.procedure.use(async ({ ctx, next }) => {
   const { session } = ctx;
 
@@ -165,7 +170,7 @@ export const protectedProcedure = t.procedure.use(async ({ ctx, next }) => {
 
     if (isIdTokenExpired || isAccessTokenExpired) {
       if (!refreshToken) {
-        throw new TRPCError(ERROR_TOKEN_EXPIRED);
+        throw unauthenticated("expired", ERROR_TOKEN_EXPIRED.message);
       }
 
       try {
@@ -179,8 +184,8 @@ export const protectedProcedure = t.procedure.use(async ({ ctx, next }) => {
           secret: newTokens,
         };
       } catch (err) {
-        if (err instanceof TRPCError) throw err;
-        throw new TRPCError(ERROR_TOKEN_EXPIRED);
+        if (err instanceof TRPCError && err.code !== "UNAUTHORIZED") throw err;
+        throw unauthenticated("expired", err instanceof TRPCError ? err.message : ERROR_TOKEN_EXPIRED.message);
       }
     }
 
@@ -190,7 +195,7 @@ export const protectedProcedure = t.procedure.use(async ({ ctx, next }) => {
   const bearerToken = extractBearerToken(ctx.req);
 
   if (!bearerToken) {
-    throw new TRPCError(ERROR_NO_SESSION_FOUND);
+    throw unauthenticated("missing", ERROR_NO_SESSION_FOUND.message);
   }
 
   try {
@@ -198,11 +203,11 @@ export const protectedProcedure = t.procedure.use(async ({ ctx, next }) => {
 
     session.user = authenticatedUser;
   } catch (err) {
-    if (err instanceof TRPCError) throw err;
-    throw new TRPCError({
-      code: "UNAUTHORIZED",
-      message: "Bearer token authentication failed.",
-    });
+    if (!(err instanceof TRPCError)) {
+      throw new TRPCError({ code: "UNAUTHORIZED", message: "Bearer token authentication failed." });
+    }
+    if (err.code !== "UNAUTHORIZED") throw err;
+    throw unauthenticated(isJwtExpiredUnsafe(bearerToken) ? "expired" : "invalid", err.message);
   }
 
   return next();

@@ -8,7 +8,9 @@ import {
   HttpStatusError,
   HttpTimeoutError,
   httpStatusPhrase,
+  invalidInputParams,
   notConfiguredMessage,
+  restErrorMessage,
   toIntegration,
   toRestErrorReason,
   type RestErrorReason,
@@ -49,9 +51,8 @@ const TRPC_CODES = Object.keys(
  * 3. An untranslated upstream error response → 502.
  * 4. Any other error → 500, keeping a `reason` tag from a `TRPCError` cause.
  *
- * Every body field is a constant: `code` from tRPC's code list, `reason` from
- * `REST_ERROR_REASONS`, `message` from the status phrase or `INTEGRATIONS`.
- * Values outside those lists are dropped. No error data is copied.
+ * `message`: the tag message built from `cause.params`, else the status
+ * phrase or `INTEGRATIONS`. Never the procedure message.
  * Every 5xx is logged, except a known integration that is not configured.
  */
 export function restErrorResponse(error: unknown): RestErrorResponse {
@@ -81,9 +82,7 @@ export function restErrorResponse(error: unknown): RestErrorResponse {
     return envelope(
       getHTTPStatusCodeFromError(error),
       toPublicCode(error.code),
-      {
-        reason: extractCauseReason(error.cause),
-      }
+      publicReason(error)
     );
   }
 
@@ -91,10 +90,30 @@ export function restErrorResponse(error: unknown): RestErrorResponse {
     return envelope(502, "BAD_GATEWAY");
   }
 
-  return envelope(500, "INTERNAL_SERVER_ERROR", {
-    reason:
-      error instanceof TRPCError ? extractCauseReason(error.cause) : undefined,
-  });
+  return envelope(
+    500,
+    "INTERNAL_SERVER_ERROR",
+    error instanceof TRPCError ? publicReason(error) : {}
+  );
+}
+
+function publicReason(error: TRPCError): {
+  reason?: RestErrorReason;
+  message?: string;
+} {
+  const issues = zodIssues(error.cause);
+  if (error.code === "BAD_REQUEST" && issues) {
+    return {
+      reason: "invalid_input",
+      message: restErrorMessage("invalid_input", invalidInputParams(issues)),
+    };
+  }
+  const reason = extractCauseReason(error.cause);
+  if (!reason) return {};
+  return {
+    reason,
+    message: restErrorMessage(reason, causeField(error.cause, "params")),
+  };
 }
 
 /**
@@ -120,6 +139,14 @@ export function sendRestError(
     req.log.warn(
       { reason: dropped },
       "error reason not in REST_ERROR_REASONS; dropped from the response"
+    );
+  }
+
+  const { reason, message } = mapped.body.error;
+  if (reason !== undefined && message === httpStatusPhrase(mapped.status)) {
+    req.log.warn(
+      { reason },
+      "error params do not match the reason; message is the status phrase"
     );
   }
 
@@ -161,18 +188,29 @@ function isAbortError(error: unknown): boolean {
   );
 }
 
-function rawCauseReason(cause: unknown): unknown {
+/** Structural: the schema can come from another zod copy. */
+function zodIssues(cause: unknown): unknown[] | undefined {
+  const issues = causeField(cause, "issues");
+  return causeField(cause, "name") === "ZodError" && Array.isArray(issues)
+    ? issues
+    : undefined;
+}
+
+function causeField(
+  cause: unknown,
+  key: "name" | "issues" | "reason" | "params"
+): unknown {
   if (typeof cause !== "object" || cause === null) return undefined;
-  return (cause as { reason?: unknown }).reason;
+  return (cause as Record<string, unknown>)[key];
 }
 
 function extractCauseReason(cause: unknown): RestErrorReason | undefined {
-  return toRestErrorReason(rawCauseReason(cause));
+  return toRestErrorReason(causeField(cause, "reason"));
 }
 
 function unregisteredCauseReason(error: unknown): string | undefined {
   if (!(error instanceof TRPCError)) return undefined;
-  const raw = rawCauseReason(error.cause);
+  const raw = causeField(error.cause, "reason");
   return typeof raw === "string" && toRestErrorReason(raw) === undefined
     ? raw
     : undefined;

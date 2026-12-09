@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 /**
  * Public `error.reason` tags of the `sendRestError` envelope.
  *
@@ -8,6 +10,8 @@
  * The SCA 404 body (`sendResolveBranchFailure`) has its own tags.
  */
 export const REST_ERROR_REASONS = [
+  "archive_not_configured",
+  "archive_unreachable",
   "branch_not_specified",
   "build_in_progress",
   "build_pipeline_not_configured",
@@ -18,18 +22,160 @@ export const REST_ERROR_REASONS = [
   "codebase_not_found",
   "git_server_not_found",
   "gitlab_ci_not_supported",
+  "invalid_input",
   "list_truncated",
   "malformed_trigger_template_label",
   "managed_param_override",
+  "permission_denied",
   "pipeline_not_found",
+  "pipelinerun_not_found",
+  "task_not_found",
   "trigger_template_not_found",
+  "unauthenticated",
 ] as const;
 
 export type RestErrorReason = (typeof REST_ERROR_REASONS)[number];
 
+/** An error text, a URL or a host:port fails this schema; the message falls back to the status phrase. */
+const publicName = z
+  .string()
+  .max(253)
+  .regex(/^[^\s\p{Cc}"'`:<>{}\\]+$/u);
+
+const publicField = z
+  .string()
+  .max(1000)
+  .regex(/^[A-Za-z0-9_./?-]+$/);
+
+const publicRule = z
+  .string()
+  .max(200)
+  .regex(/^[A-Za-z0-9 ,:.+_-]+$/);
+
+const invalidField = z.object({ field: publicField, rule: publicRule }).strict();
+
+export const ACCESS_VERBS = ["list", "get", "create"] as const;
+
+export type AccessVerb = (typeof ACCESS_VERBS)[number];
+
+const TOKEN_FAULTS = ["missing", "expired", "invalid"] as const;
+
+export type TokenFault = (typeof TOKEN_FAULTS)[number];
+
+const none = z.object({}).strict();
+
+const REST_ERROR_PARAMS = {
+  archive_not_configured: none,
+  archive_unreachable: none,
+  branch_not_specified: z.object({ project: publicName }).strict(),
+  build_in_progress: z.object({ pipelineRun: publicName, namespace: publicName }).strict(),
+  build_pipeline_not_configured: z.object({ project: publicName, branch: publicName }).strict(),
+  build_template_misconfigured: z.object({ triggerTemplate: publicName }).strict(),
+  codebase_branch_ambiguous: z.object({ project: publicName, branch: publicName }).strict(),
+  codebase_branch_not_found: z.object({ project: publicName, branch: publicName }).strict(),
+  codebase_branch_not_ready: z.object({ project: publicName, branch: publicName }).strict(),
+  codebase_not_found: z.object({ project: publicName, namespace: publicName }).strict(),
+  git_server_not_found: z.object({ project: publicName, gitServer: publicName }).strict(),
+  gitlab_ci_not_supported: z.object({ project: publicName }).strict(),
+  invalid_input: z.object({ fields: z.array(invalidField).min(1), more: z.number().int().min(0) }).strict(),
+  list_truncated: z.object({ kind: publicName, namespace: publicName }).strict(),
+  malformed_trigger_template_label: z.object({ pipeline: publicName }).strict(),
+  managed_param_override: z.object({ param: publicName }).strict(),
+  permission_denied: z.object({ verb: z.enum(ACCESS_VERBS), namespace: publicName }).strict(),
+  pipeline_not_found: z.object({ pipeline: publicName, namespace: publicName }).strict(),
+  pipelinerun_not_found: z.object({ pipelineRun: publicName, namespace: publicName }).strict(),
+  task_not_found: z.object({ task: publicName, pipelineRun: publicName }).strict(),
+  trigger_template_not_found: z.object({ triggerTemplate: publicName, namespace: publicName }).strict(),
+  unauthenticated: z.object({ token: z.enum(TOKEN_FAULTS) }).strict(),
+} satisfies Record<RestErrorReason, z.ZodTypeAny>;
+
+export type RestErrorParams<R extends RestErrorReason> = z.infer<(typeof REST_ERROR_PARAMS)[R]>;
+
+const TOKEN_FAULT_SENTENCES: Record<TokenFault, string> = {
+  missing: "The request has no token.",
+  expired: "The token is expired.",
+  invalid: "The token is not valid.",
+};
+
+const REST_ERROR_MESSAGES: { [R in RestErrorReason]: (params: RestErrorParams<R>) => string } = {
+  archive_not_configured: () =>
+    "The PipelineRun is not live, and the run history is not configured. A later call does not help.",
+  archive_unreachable: () => "The run history does not answer. A later call can succeed.",
+  branch_not_specified: ({ project }) =>
+    `The Project ${project} has no default Branch. Give the Branch in the request.`,
+  build_in_progress: ({ pipelineRun, namespace }) =>
+    `A build of this Branch is in progress: the PipelineRun ${pipelineRun} in the namespace ${namespace}. ` +
+    "Start a new build after this PipelineRun ends.",
+  build_pipeline_not_configured: ({ project, branch }) =>
+    `The Branch ${branch} of the Project ${project} has no build pipeline. ` +
+    "Set the build pipeline of the Branch, then call again.",
+  build_template_misconfigured: ({ triggerTemplate }) =>
+    `The build TriggerTemplate ${triggerTemplate} has no resource template. ` +
+    "A platform administrator corrects the TriggerTemplate.",
+  codebase_branch_ambiguous: ({ project, branch }) =>
+    `More than one Branch resource of the Project ${project} has the Git branch ${branch}. ` +
+    "A platform administrator removes the duplicate.",
+  codebase_branch_not_found: ({ project, branch }) => `The Project ${project} has no Branch ${branch}.`,
+  codebase_branch_not_ready: ({ project, branch }) =>
+    `The Branch ${branch} of the Project ${project} is not ready. ` +
+    "A build can start when the status of the Branch is created.",
+  codebase_not_found: ({ project, namespace }) => `The namespace ${namespace} has no Project ${project}.`,
+  git_server_not_found: ({ project, gitServer }) =>
+    `The Git server ${gitServer} of the Project ${project} does not exist. ` +
+    "A platform administrator adds the Git server.",
+  gitlab_ci_not_supported: ({ project }) =>
+    `The Project ${project} uses GitLab CI. This call starts Tekton builds only.`,
+  invalid_input: ({ fields, more }) =>
+    ["The input is not valid.", ...fields.map(({ field, rule }) => `\`${field}\` ${rule}.`)]
+      .concat(more > 0 ? [`${more} more ${more === 1 ? "field is" : "fields are"} not valid.`] : [])
+      .join(" "),
+  list_truncated: ({ kind, namespace }) =>
+    `The Kubernetes API returned a part of the ${kind} list in the namespace ${namespace}. Call again.`,
+  malformed_trigger_template_label: ({ pipeline }) =>
+    `The Pipeline ${pipeline} has a TriggerTemplate label that is not a valid name. ` +
+    "A platform administrator corrects the label.",
+  managed_param_override: ({ param }) =>
+    `The parameter ${param} comes from the Project and the Branch. Remove it from the request.`,
+  permission_denied: ({ verb, namespace }) =>
+    `The Caller has no permission to ${verb} PipelineRuns in the namespace ${namespace}. ` +
+    "A platform administrator gives this permission. A call with the same token fails.",
+  pipeline_not_found: ({ pipeline, namespace }) => `The namespace ${namespace} has no Pipeline ${pipeline}.`,
+  pipelinerun_not_found: ({ pipelineRun, namespace }) =>
+    `The namespace ${namespace} has no PipelineRun ${pipelineRun}. The list call gives the PipelineRun names.`,
+  task_not_found: ({ task, pipelineRun }) =>
+    `The PipelineRun ${pipelineRun} has no Task ${task}. The read call of the PipelineRun gives the Task names.`,
+  trigger_template_not_found: ({ triggerTemplate, namespace }) =>
+    `The namespace ${namespace} has no TriggerTemplate ${triggerTemplate}. ` +
+    "A platform administrator adds the TriggerTemplate.",
+  unauthenticated: ({ token }) =>
+    `${TOKEN_FAULT_SENTENCES[token]} Give the client a new token and call again. ` +
+    "The Portal gives a user token with Copy Token. A call with the same token fails.",
+};
+
+/** `params` is untrusted. */
+export function restErrorMessage(reason: RestErrorReason, params: unknown): string | undefined {
+  const parsed = (REST_ERROR_PARAMS[reason] as z.ZodTypeAny).safeParse(params ?? {});
+  const render = REST_ERROR_MESSAGES[reason] as (params: unknown) => string;
+  return parsed.success ? render(parsed.data) : undefined;
+}
+
+export type ParamsArgs<R extends RestErrorReason> = keyof RestErrorParams<R> extends never
+  ? []
+  : [params: RestErrorParams<R>];
+
+export type PublicReason = { [R in RestErrorReason]: { reason: R; params: RestErrorParams<R> } }[RestErrorReason];
+
+export function publicCause<S extends string, R extends RestErrorReason>(
+  source: S,
+  reason: R,
+  ...[params]: ParamsArgs<R>
+) {
+  return { source, reason, params: params ?? {} };
+}
+
 /** `TRPCError` cause for a request rejected by a procedure's own checks. */
-export function validationCause(reason: RestErrorReason) {
-  return { source: "validation" as const, reason };
+export function validationCause<R extends RestErrorReason>(reason: R, ...params: ParamsArgs<R>) {
+  return publicCause("validation" as const, reason, ...params);
 }
 
 /**
@@ -40,6 +186,10 @@ export function validationCause(reason: RestErrorReason) {
  */
 export function toRestErrorReason(value: unknown): RestErrorReason | undefined {
   switch (value) {
+    case "archive_not_configured":
+      return "archive_not_configured";
+    case "archive_unreachable":
+      return "archive_unreachable";
     case "branch_not_specified":
       return "branch_not_specified";
     case "build_in_progress":
@@ -60,16 +210,26 @@ export function toRestErrorReason(value: unknown): RestErrorReason | undefined {
       return "git_server_not_found";
     case "gitlab_ci_not_supported":
       return "gitlab_ci_not_supported";
+    case "invalid_input":
+      return "invalid_input";
     case "list_truncated":
       return "list_truncated";
     case "malformed_trigger_template_label":
       return "malformed_trigger_template_label";
     case "managed_param_override":
       return "managed_param_override";
+    case "permission_denied":
+      return "permission_denied";
     case "pipeline_not_found":
       return "pipeline_not_found";
+    case "pipelinerun_not_found":
+      return "pipelinerun_not_found";
+    case "task_not_found":
+      return "task_not_found";
     case "trigger_template_not_found":
       return "trigger_template_not_found";
+    case "unauthenticated":
+      return "unauthenticated";
     default:
       return undefined;
   }

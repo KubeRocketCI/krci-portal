@@ -107,10 +107,18 @@ describe("registerProcedureRoute", () => {
   });
 
   it.each([
-    ["a number value that is not a number", "limit=5x"],
-    ["a boolean value that is not true or false", "archived=yes"],
-    ["a repeated single value", "limit=1&limit=2"],
-  ])("answers 400 with the REST envelope for %s", async (_, query) => {
+    [
+      "a number value that is not a number",
+      "limit=5x",
+      "`limit` must be a number",
+    ],
+    [
+      "a boolean value that is not true or false",
+      "archived=yes",
+      "`archived` must be a boolean",
+    ],
+    ["a repeated single value", "limit=1&limit=2", "`limit` must be a number"],
+  ])("answers 400 invalid_input for %s", async (_, query, rule) => {
     const res = await app.inject({
       method: "GET",
       url: `/rest/v1/widgets/w1?${query}`,
@@ -118,7 +126,11 @@ describe("registerProcedureRoute", () => {
 
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual({
-      error: { code: "BAD_REQUEST", message: "Bad Request" },
+      error: {
+        code: "BAD_REQUEST",
+        reason: "invalid_input",
+        message: `The input is not valid. ${rule}.`,
+      },
     });
   });
 

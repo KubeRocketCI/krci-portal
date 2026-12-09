@@ -30,3 +30,14 @@ export function getJwtPayloadClaim(token: string, claim: string): unknown {
   const payload = decodeJwtPayloadUnsafe<Record<string, unknown>>(token);
   return payload[claim];
 }
+
+/** Unverified: use only to describe a token that failed verification. */
+export function isJwtExpiredUnsafe(token: string): boolean {
+  let exp: unknown;
+  try {
+    exp = getJwtPayloadClaim(token, "exp");
+  } catch {
+    return false;
+  }
+  return typeof exp === "number" && exp * 1000 <= Date.now();
+}

@@ -98,6 +98,7 @@ export function handleK8sError(error: unknown): TRPCError {
       cause: {
         ...errorBody,
         source: "k8s", // Mark as K8s error to prevent login redirect
+        statusCode: httpStatusCode,
       },
     });
   }
