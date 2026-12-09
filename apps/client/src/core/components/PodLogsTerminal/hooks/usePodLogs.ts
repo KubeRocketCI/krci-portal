@@ -26,19 +26,17 @@ interface UsePodLogsResult {
   logs: string;
   isLoading: boolean;
   error: Error | null;
+  /** A new subscription starts after `error`. */
+  retrying: boolean;
 }
 
 /** How often (ms) buffered subscription chunks are flushed. */
 export const FLUSH_INTERVAL_MS = 500;
 
-function isContainerNotReadyError(message: string): boolean {
-  return (
-    message.includes("container not created yet") ||
-    message.includes("Error occurred in log request") ||
-    message.includes("400") ||
-    message.includes("404") ||
-    message.includes("204")
-  );
+/** The K8s log API answers 400 while a container starts and 404 before the pod exists. */
+function isContainerNotReadyError(error: unknown): boolean {
+  const data = (error as { data?: { httpStatus?: unknown; source?: unknown } } | null)?.data;
+  return data?.source === "k8s" && (data.httpStatus === 400 || data.httpStatus === 404);
 }
 
 export const usePodLogs = ({
@@ -57,6 +55,7 @@ export const usePodLogs = ({
   const trpc = useTRPCClient();
   const [subscriptionError, setSubscriptionError] = useState<Error | null>(null);
   const [isSubscriptionLoading, setIsSubscriptionLoading] = useState(false);
+  const [subscriptionRetrying, setSubscriptionRetrying] = useState(false);
   const subscriptionRef = useRef<{ unsubscribe: () => void } | null>(null);
 
   // Stable ref for the streaming callback to avoid re-subscribing when it changes.
@@ -119,7 +118,7 @@ export const usePodLogs = ({
     staleTime: 0,
     refetchOnWindowFocus: false,
     retry: (failureCount, error) => {
-      if (isContainerNotReadyError(error?.message || "") && failureCount < 10) {
+      if (isContainerNotReadyError(error) && failureCount < 10) {
         return true;
       }
       return failureCount < 3;
@@ -157,6 +156,7 @@ export const usePodLogs = ({
       onStreamStartRef.current?.();
       setIsSubscriptionLoading(true);
       setSubscriptionError(null);
+      setSubscriptionRetrying(false);
 
       try {
         subscriptionRef.current = trpc.k8s.watchPodLogs.subscribe(
@@ -187,7 +187,9 @@ export const usePodLogs = ({
               setIsSubscriptionLoading(false);
               setSubscriptionError(error as Error);
 
-              if (isContainerNotReadyError((error as Error)?.message || "") && retryCount < maxRetries) {
+              const willRetry = isContainerNotReadyError(error) && retryCount < maxRetries;
+              setSubscriptionRetrying(willRetry);
+              if (willRetry) {
                 retryCount++;
                 const delay = Math.min(1000 * Math.pow(2, retryCount - 1), 5000);
                 retryTimer = setTimeout(() => {
@@ -203,6 +205,7 @@ export const usePodLogs = ({
       } catch (error) {
         setIsSubscriptionLoading(false);
         setSubscriptionError(error as Error);
+        setSubscriptionRetrying(retryCount < maxRetries);
 
         if (retryCount < maxRetries) {
           retryCount++;
@@ -249,5 +252,8 @@ export const usePodLogs = ({
   const isLoading = follow ? isSubscriptionLoading : queryLoading;
   const error = follow ? subscriptionError : queryError;
 
-  return { logs, isLoading, error };
+  // A query error shows only after its retries end.
+  const retrying = follow && subscriptionRetrying;
+
+  return { logs, isLoading, error, retrying };
 };

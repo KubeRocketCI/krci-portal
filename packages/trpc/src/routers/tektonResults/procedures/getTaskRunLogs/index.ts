@@ -38,7 +38,7 @@ export const getTaskRunLogsProcedure = protectedProcedure
       stepFiltered: z.boolean().optional(),
     })
   )
-  .query(async ({ input }) => {
+  .query(async ({ input, ctx }) => {
     const { namespace, resultUid, taskRunName, stepName } = input;
     const client = createTektonResultsClient(namespace);
 
@@ -110,11 +110,12 @@ export const getTaskRunLogsProcedure = protectedProcedure
         stepFiltered,
       } satisfies TektonResultTaskLogs;
     } catch (error) {
+      ctx.req?.log?.error({ err: error, taskRunName }, "TaskRun log read failed");
       return {
         taskRunName,
         logs: "",
         hasLogs: false,
-        error: error instanceof Error ? error.message : "Unknown error",
+        error: "The logs of this TaskRun are not available.",
         stepFiltered: undefined,
       } satisfies TektonResultTaskLogs;
     }

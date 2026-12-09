@@ -1,9 +1,9 @@
-import { STATUS_CODES } from "node:http";
 import { TRPCError } from "@trpc/server";
 import { getHTTPStatusCodeFromError } from "@trpc/server/http";
 import { TRPC_ERROR_CODES_BY_KEY } from "@trpc/server/rpc";
 import { generateOpenApiDocument, type OpenAPIObject } from "trpc-to-openapi";
 import { appRouter } from "../../routers/index.js";
+import { httpStatusPhrase } from "../httpStatusPhrase/index.js";
 import { REST_ERROR_REASONS } from "../restErrorReason/index.js";
 
 type PathsObject = NonNullable<OpenAPIObject["paths"]>;
@@ -28,18 +28,6 @@ export const OPENAPI_DOCUMENT_OPTIONS = {
 } satisfies Parameters<typeof generateOpenApiDocument>[1];
 
 const ERROR_SCHEMA_PREFIX = "error.";
-
-/**
- * Fallback `error.message` when an HTTP status has no canonical phrase.
- * Shared with `restErrorResponse` (apps/server/src/config/rest-errors.ts).
- */
-export const UNKNOWN_ERROR_PHRASE = "Unknown error";
-
-/** Envelope `message` for a status. Node has no phrase for 499. */
-export function httpStatusPhrase(status: number): string {
-  if (status === 499) return "Client Closed Request";
-  return STATUS_CODES[status] ?? UNKNOWN_ERROR_PHRASE;
-}
 
 const ENVELOPE_DESCRIPTION =
   "REST error envelope emitted by sendRestError. `reason` (when present) is a public machine-readable tag " +

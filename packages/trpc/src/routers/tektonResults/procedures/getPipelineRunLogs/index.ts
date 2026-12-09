@@ -9,6 +9,7 @@ import {
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
 import { createTektonResultsClient } from "../../../../clients/tektonResults/index.js";
 import { tektonInputSchemas } from "../../../../schemas/tektonInput.js";
+import type { FastifyRequest } from "fastify";
 
 // ANSI escape codes for terminal styling (supported by xterm.js)
 // Using 256-color palette with darker colors for better contrast on white backgrounds
@@ -75,7 +76,8 @@ async function processTaskRunLogs(
   client: ReturnType<typeof createTektonResultsClient>,
   taskName: string,
   taskRunName: string,
-  resultUid: string
+  resultUid: string,
+  log: FastifyRequest["log"] | undefined
 ): Promise<string[]> {
   const parts: string[] = [];
 
@@ -96,8 +98,11 @@ async function processTaskRunLogs(
     const status = decoded.status || {};
 
     if (!status.isStored || status.size === 0) {
+      if (status.errorOnStoreMsg) {
+        log?.error({ errorOnStoreMsg: status.errorOnStoreMsg, taskRunName }, "TaskRun log was not stored");
+      }
       parts.push(formatTaskHeader(taskName, taskRunName, false));
-      parts.push(formatInfoMessage(status.errorOnStoreMsg || "Log content not stored"));
+      parts.push(formatInfoMessage("Log content not stored"));
       continue;
     }
 
@@ -130,7 +135,7 @@ export const getPipelineRunLogsProcedure = protectedProcedure
     })
   )
   .output(z.object({ logs: z.string() }))
-  .query(async ({ input }) => {
+  .query(async ({ input, ctx }) => {
     const { namespace, resultUid, recordUid } = input;
     const client = createTektonResultsClient(namespace);
 
@@ -143,7 +148,9 @@ export const getPipelineRunLogsProcedure = protectedProcedure
 
     // Fetch logs for all TaskRuns in parallel; allSettled preserves order and isolates failures
     const results = await Promise.allSettled(
-      childRefs.map((childRef) => processTaskRunLogs(client, childRef.pipelineTaskName, childRef.name, resultUid))
+      childRefs.map((childRef) =>
+        processTaskRunLogs(client, childRef.pipelineTaskName, childRef.name, resultUid, ctx.req?.log)
+      )
     );
 
     for (let i = 0; i < results.length; i++) {
@@ -152,8 +159,9 @@ export const getPipelineRunLogsProcedure = protectedProcedure
       if (result.status === "fulfilled") {
         logParts.push(...result.value);
       } else {
+        ctx.req?.log?.error({ err: result.reason, taskRunName: childRef.name }, "TaskRun log read failed");
         logParts.push(formatTaskHeader(childRef.pipelineTaskName, childRef.name, false));
-        logParts.push(formatErrorMessage(result.reason instanceof Error ? result.reason.message : "Unknown error"));
+        logParts.push(formatErrorMessage("The logs of this TaskRun are not available."));
       }
     }
 

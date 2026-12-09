@@ -98,6 +98,16 @@ describe("handleK8sError", () => {
       expect(result.code).toBe("NOT_FOUND");
     });
 
+    test("an ApiException with no body message gets a fixed message, not the response headers", () => {
+      const error = new ApiException(403, "Error occurred in log request", undefined as never, {
+        "audit-id": "a1b2c3",
+      });
+      const result = handleK8sError(error);
+
+      expect(result.code).toBe("FORBIDDEN");
+      expect(result.message).toBe("Kubernetes API request failed: 403 Forbidden");
+    });
+
     test("parses JSON error body from ApiException", () => {
       const errorBody = JSON.stringify({ message: "Resource not found", code: "NOT_FOUND" });
       const error = new ApiException(
