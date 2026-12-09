@@ -361,7 +361,7 @@ export const RuntimeData: Story = {
 
     const runtime = within(await canvas.findByTestId("section-runtime"));
     await expect(runtime.getByText("Runtime")).toBeVisible();
-    await expect(runtime.getByText("Containers of the codebase that run in its Environments")).toBeVisible();
+    await expect(runtime.getByText("Containers running in an Environment")).toBeVisible();
 
     // The container that runs the own image in demo / dev.
     const row = within(runtimeRow(canvasElement, "test-go-app", DEV));

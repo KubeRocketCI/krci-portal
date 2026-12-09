@@ -5,6 +5,7 @@ import { ENTITY_ICON } from "@/k8s/constants/entity-icons";
 import { PATH_CDPIPELINE_STAGE_DETAILS_FULL } from "@/modules/platform/cdpipelines/pages/stage-details/route";
 import { PATH_PROJECT_DETAILS_FULL } from "@/modules/platform/codebases/pages/details/route";
 import { NO_VALUE } from "../constants";
+import { projectFindingsSearch } from "../searchParams";
 import { environmentLabel, labelledLinkProps, placeLabel } from "../utils";
 
 export interface FoundInProps {
@@ -40,7 +41,7 @@ export function CodebaseLink({ clusterName, namespace, codebase, environment, ic
     <CellLink
       to={PATH_PROJECT_DETAILS_FULL}
       params={{ clusterName, namespace, name: codebase }}
-      search={{ tab: "findings", ...(environment ?? {}) }}
+      search={projectFindingsSearch(environment)}
       icon={ENTITY_ICON.project}
       {...(iconOnly ? labelledLinkProps(label) : { text: codebase, "aria-label": label })}
     />

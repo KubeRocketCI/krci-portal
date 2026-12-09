@@ -1,14 +1,27 @@
-import { CircleCheck, CircleDashed, RefreshCw, Unplug } from "lucide-react";
+import {
+  CircleCheck,
+  CircleDashed,
+  CirclePause,
+  RefreshCw,
+  TriangleAlert,
+  Unplug,
+  type LucideIcon,
+} from "lucide-react";
+import type React from "react";
 import { EmptyList } from "@/core/components/EmptyList";
 import { LearnMoreLink } from "@/core/components/LearnMoreLink";
 import { TextWithTooltip } from "@/core/components/TextWithTooltip";
 import { Alert } from "@/core/components/ui/alert";
 import { Badge } from "@/core/components/ui/badge";
 import { Button } from "@/core/components/ui/button";
+import { OptionalTooltip } from "@/core/components/ui/tooltip";
 import { cn } from "@/core/utils/classname";
 import { EDP_OPERATOR_GUIDE } from "@/k8s/constants/docs-urls";
 import { CLEAN_BADGE_CLASSES } from "../../../constants/severity";
-import { DEFECTDOJO_STATE_TEXT, NO_VALUE } from "../constants";
+import { CHIP_SIZE, CHIP_TOOLTIP_DELAY_MS, type ChipSize } from "../../shared/chip";
+import { CHIP_LINK_TEXT_CLASS } from "../../shared/chipLink";
+import { DEFECTDOJO_STATE_TEXT, NO_VALUE, STATUS_WORDS } from "../constants";
+import { formatNoScanSentence } from "../copy";
 import { formatScanTime } from "../utils";
 
 /** The portal server has no DefectDojo URL or token. One block for the whole view. */
@@ -48,20 +61,25 @@ function RetryAlert({ title, message, onRetry, isRetrying }: RetryAlertProps) {
   );
 }
 
-export interface RetryIconButtonProps {
+export interface RetryIconButtonProps extends Omit<
+  React.ComponentProps<typeof Button>,
+  "children" | "disabled" | "aria-label"
+> {
   onRetry: () => void;
   isRetrying: boolean;
-  className?: string;
 }
 
-/** Retry in a one-line view; the blocks have a Retry button with its label. */
-export function RetryIconButton({ onRetry, isRetrying, className }: RetryIconButtonProps) {
+/** Retry in a one-line view; the blocks have a Retry button with its label. Other props reach the button: a tooltip. */
+export function RetryIconButton({ onRetry, isRetrying, onClick, ...rest }: RetryIconButtonProps) {
   return (
     <Button
       variant="ghost"
       size="icon-xs"
-      className={className}
-      onClick={onRetry}
+      {...rest}
+      onClick={(event) => {
+        onClick?.(event);
+        onRetry();
+      }}
       disabled={isRetrying}
       aria-label="Retry"
     >
@@ -82,7 +100,7 @@ export function DashLine({ reason }: { reason: string }) {
   );
 }
 
-export interface FailedLineProps extends Omit<RetryIconButtonProps, "className"> {
+export interface FailedLineProps extends Pick<RetryIconButtonProps, "onRetry" | "isRetrying"> {
   reason: string;
   retryClassName?: string;
 }
@@ -149,18 +167,84 @@ export interface NoScanDataStateProps {
 }
 
 /** No scan reached DefectDojo. Names the producer so that the reader knows what to run. */
-export function NoScanDataState({ producer, what, subject = "this codebase", hint, className }: NoScanDataStateProps) {
+export function NoScanDataState({ producer, what, subject = "this project", hint, className }: NoScanDataStateProps) {
   return (
     <div className={cn("text-muted-foreground flex items-start gap-2", className)}>
       <CircleDashed className="mt-0.5 size-4 shrink-0" aria-hidden />
       <div className="min-w-0 text-sm">
         <p className="text-foreground font-medium">{DEFECTDOJO_STATE_TEXT.noScanData}</p>
-        <p className="text-xs">
-          The {producer} has not reported {what} for {subject}.
-        </p>
+        <p className="text-xs">{formatNoScanSentence({ producer, findings: what, subject })}</p>
         {hint && <p className="text-xs">{hint}</p>}
       </div>
     </div>
+  );
+}
+
+export type StatusChipState = keyof typeof STATUS_WORDS;
+
+const QUIET_CHIP = "border-border bg-transparent text-muted-foreground";
+const ALERT_CHIP = "border-foreground/50 bg-transparent text-foreground";
+
+/** Each state an icon and a word, never color alone; a source error never wears a severity hue. */
+const STATUS_CHIP: Record<StatusChipState, { icon: LucideIcon; className: string }> = {
+  clean: { icon: CircleCheck, className: cn(CLEAN_BADGE_CLASSES.combined, CLEAN_BADGE_CLASSES.border) },
+  noScanData: {
+    icon: CircleDashed,
+    className: "border-dashed border-muted-foreground/60 bg-transparent text-muted-foreground",
+  },
+  notRunning: { icon: CirclePause, className: QUIET_CHIP },
+  notConfigured: { icon: Unplug, className: QUIET_CHIP },
+  unreachable: { icon: TriangleAlert, className: ALERT_CHIP },
+  loadFailed: { icon: TriangleAlert, className: ALERT_CHIP },
+};
+
+export interface StatusChipProps {
+  state: StatusChipState;
+  label?: string;
+  /** In place of the icon of the state: `KeyRound` for a missing exposed-secrets scan. */
+  icon?: LucideIcon;
+  /** Without it: the size of a chip in a table. */
+  size?: ChipSize;
+  /** The accessible name, where the word alone does not say what it is about: "{caption}: No scan data". */
+  name?: string;
+  tooltip?: React.ReactNode;
+  delayDuration?: number;
+  className?: string;
+}
+
+/** A state with no figure. It never links: only Clean has something to open, through the status element's link. */
+export function StatusChip({
+  state,
+  label = STATUS_WORDS[state],
+  icon,
+  size,
+  name,
+  tooltip,
+  delayDuration = CHIP_TOOLTIP_DELAY_MS.card,
+  className,
+}: StatusChipProps) {
+  const Icon = icon ?? STATUS_CHIP[state].icon;
+  const chip = (
+    <Badge
+      variant="outline"
+      className={cn(
+        size && cn("rounded-full", CHIP_SIZE[size]),
+        STATUS_CHIP[state].className,
+        CHIP_LINK_TEXT_CLASS,
+        className
+      )}
+      tabIndex={tooltip ? 0 : undefined}
+      {...(name || tooltip ? { role: "img", "aria-label": name ?? label } : {})}
+    >
+      <Icon aria-hidden />
+      {label}
+    </Badge>
+  );
+
+  return (
+    <OptionalTooltip title={tooltip} delayDuration={delayDuration}>
+      {chip}
+    </OptionalTooltip>
   );
 }
 
@@ -172,12 +256,7 @@ export function NoFindingsBadge({
   label?: string;
   className?: string;
 }) {
-  return (
-    <Badge variant="outline" className={cn(CLEAN_BADGE_CLASSES.combined, CLEAN_BADGE_CLASSES.border, className)}>
-      <CircleCheck aria-hidden />
-      {label}
-    </Badge>
-  );
+  return <StatusChip state="clean" label={label} className={className} />;
 }
 
 export function CleanLevelState({ lastUpload }: { lastUpload: string | null }) {

@@ -1,0 +1,46 @@
+import type { DefectDojoLevel } from "@my-project/shared";
+import { pluralNoun } from "@/core/utils/format/plural";
+import { LEVEL_META } from "./constants";
+
+export function formatNoScanSentence({
+  producer,
+  findings,
+  subject,
+}: {
+  producer: string;
+  findings: string;
+  subject: string;
+}): string {
+  return `The ${producer} has not reported ${findings} for ${subject}.`;
+}
+
+/** The "No scan data" sentence of a level. `subject` is the noun phrase after "for": "this project", "this Environment". */
+export function noScanSentence(level: DefectDojoLevel, subject: string): string {
+  const { producer, findings } = LEVEL_META[level];
+  return formatNoScanSentence({ producer, findings, subject });
+}
+
+/**
+ * The caption of a verdict, the start of its accessible name: "Runtime · all containers of this Environment". `parts`
+ * follow the level word, joined with middle dots.
+ */
+export function levelCaption(level: DefectDojoLevel, ...parts: readonly string[]): string {
+  return [LEVEL_META[level].label, ...parts].join(" · ");
+}
+
+/** The tooltip of the "Not running" chip, which already says that no container runs. */
+export const NOT_RUNNING_TOOLTIP = "Findings of stopped containers are not counted.";
+
+/** The Not running state in words, for a surface that prints a sentence in place of the chip. */
+export const NOT_RUNNING_SENTENCE = `No container is running. ${NOT_RUNNING_TOOLTIP}`;
+
+/** The words of exposed secrets after their figure: `plus` where the list was cut at the read limit ("500+"). */
+export function secretsWords(count: number, truncated = false): { plus: string; noun: string } {
+  return { plus: truncated ? "+" : "", noun: pluralNoun(count, "secret") };
+}
+
+/** "1 secret", "2 secrets", "500+ secrets" where the list was cut at the read limit. */
+export function secretsLabel(count: number, truncated = false): string {
+  const { plus, noun } = secretsWords(count, truncated);
+  return `${count}${plus} ${noun}`;
+}

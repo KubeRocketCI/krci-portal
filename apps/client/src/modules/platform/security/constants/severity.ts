@@ -90,6 +90,21 @@ export const SEVERITY_BADGE_CLASSES = {
   INFO: INFO_CHIP,
 } as const;
 
+interface FillClasses {
+  fill: string;
+  onFill: string;
+}
+
+type ColorLevel = "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" | "INFO";
+
+export const SEVERITY_FILL_CLASSES = {
+  CRITICAL: { fill: "bg-severity-critical", onFill: "text-severity-critical-foreground" },
+  HIGH: { fill: "bg-severity-high", onFill: "text-severity-high-foreground" },
+  MEDIUM: { fill: "bg-severity-medium", onFill: "text-severity-medium-foreground" },
+  LOW: { fill: "bg-severity-low", onFill: "text-severity-low-foreground" },
+  INFO: { fill: "bg-severity-info", onFill: "text-severity-info-foreground" },
+} as const satisfies Record<ColorLevel, FillClasses>;
+
 export const CLEAN_BADGE_CLASSES = chip(
   "bg-severity-clean-soft",
   "text-severity-clean-soft-foreground",
@@ -100,6 +115,11 @@ export const CLEAN_BADGE_CLASSES = chip(
  * Type definitions
  */
 export type SeverityLevel = "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" | "UNKNOWN" | "UNASSIGNED" | "INFO";
+
+function colorLevel(severity: string | undefined): ColorLevel {
+  const upper = severity?.toUpperCase();
+  return upper === "CRITICAL" || upper === "HIGH" || upper === "MEDIUM" || upper === "LOW" ? upper : "INFO";
+}
 
 /**
  * Severity order for sorting (higher value = more severe)
@@ -200,22 +220,12 @@ export function getSeverityBgColor(severity: string | undefined): string {
  * @returns Object with Tailwind class strings for bg, text, border, and combined
  */
 export function getSeverityBadgeClasses(severity: string | undefined): (typeof SEVERITY_BADGE_CLASSES)[SeverityLevel] {
-  const upper = severity?.toUpperCase() as SeverityLevel | undefined;
-  switch (upper) {
-    case "CRITICAL":
-      return SEVERITY_BADGE_CLASSES.CRITICAL;
-    case "HIGH":
-      return SEVERITY_BADGE_CLASSES.HIGH;
-    case "MEDIUM":
-      return SEVERITY_BADGE_CLASSES.MEDIUM;
-    case "LOW":
-      return SEVERITY_BADGE_CLASSES.LOW;
-    case "INFO":
-    case "UNKNOWN":
-    case "UNASSIGNED":
-    default:
-      return SEVERITY_BADGE_CLASSES.UNKNOWN;
-  }
+  return SEVERITY_BADGE_CLASSES[colorLevel(severity)];
+}
+
+/** The fill of a bar block or a filled chip, and the color of a label printed on it: never white with a shadow. */
+export function getSeverityFillClasses(severity: string | undefined): FillClasses {
+  return SEVERITY_FILL_CLASSES[colorLevel(severity)];
 }
 
 /**

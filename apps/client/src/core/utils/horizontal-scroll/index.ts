@@ -1,5 +1,5 @@
-// Sub-pixel layout can leave scrollWidth one pixel above clientWidth on content that fits.
-const OVERFLOW_TOLERANCE_PX = 1;
+/** Sub-pixel layout can leave a scroll size one pixel above its client size on content that fits. */
+export const OVERFLOW_TOLERANCE_PX = 1;
 
 export interface HorizontalScrollState {
   hasOverflow: boolean;

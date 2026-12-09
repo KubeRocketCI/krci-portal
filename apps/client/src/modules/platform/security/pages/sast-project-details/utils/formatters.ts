@@ -1,3 +1,5 @@
+import { formatCount } from "@/core/utils/format/count";
+
 export function formatDebtTime(debt: string | undefined): string {
   if (!debt) return "—";
 
@@ -34,7 +36,7 @@ export function formatNumber(value: number | string | undefined): string {
   const num = typeof value === "string" ? parseFloat(value) : value;
   if (isNaN(num)) return "—";
 
-  return new Intl.NumberFormat("en-US").format(num);
+  return formatCount(num);
 }
 
 export function formatPercentage(value: number | string | undefined): string {

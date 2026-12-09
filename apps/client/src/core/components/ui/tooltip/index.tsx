@@ -75,3 +75,13 @@ export function Tooltip({
     </TooltipProvider>
   );
 }
+
+export function OptionalTooltip({ title, children, ...props }: TooltipProps) {
+  return title ? (
+    <Tooltip title={title} {...props}>
+      {children}
+    </Tooltip>
+  ) : (
+    children
+  );
+}

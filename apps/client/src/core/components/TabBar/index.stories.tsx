@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useState, type ReactNode } from "react";
 import { expect, fn, waitFor } from "storybook/test";
+import { REDUCED_MOTION_QUERY } from "@/core/hooks/use-reduced-motion";
 import type { Tab } from "@/core/providers/Tabs/components/Tabs/types";
 import { TabBar } from "./index";
 
@@ -20,8 +21,6 @@ const tabs: Tab[] = TAB_LABELS.map((label) => ({
   label,
   component: null,
 }));
-
-const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
 function ReducedMotion({ children }: { children: ReactNode }) {
   const [isPatched, setIsPatched] = useState(false);
@@ -140,9 +139,8 @@ export const ReducedMotionPreference: Story = {
       </ReducedMotion>
     ),
   ],
+  // `ReducedMotion` mounts the bar only after it has patched `matchMedia`: the fades are looked up inside the wait.
   play: async ({ canvasElement }) => {
-    const { right } = getFades(canvasElement);
-
-    await waitFor(() => expect(right).toHaveClass("opacity-100"));
+    await waitFor(() => expect(getFades(canvasElement).right).toHaveClass("opacity-100"));
   },
 };

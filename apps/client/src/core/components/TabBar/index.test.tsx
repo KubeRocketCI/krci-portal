@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Tab } from "@/core/providers/Tabs/components/Tabs/types";
+import { setReducedMotion } from "@/test/utils/reduced-motion";
 import { TabBar } from "./index";
 import { EDGE_SCROLL_DELAY_MS } from "./constants";
 
@@ -19,18 +20,6 @@ describe("TabBar", () => {
   let contentWidth: number;
   let frames: FrameRequestCallback[];
   let scrollTo: ReturnType<typeof vi.fn>;
-
-  const setReducedMotion = (matches: boolean) => {
-    vi.mocked(window.matchMedia).mockImplementation(
-      (query: string) =>
-        ({
-          matches,
-          media: query,
-          addEventListener: vi.fn(),
-          removeEventListener: vi.fn(),
-        }) as unknown as MediaQueryList
-    );
-  };
 
   const getRow = () => screen.getByRole("button", { name: "Tab A" }).parentElement as HTMLElement;
 

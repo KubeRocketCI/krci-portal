@@ -1,7 +1,16 @@
 import type { ScanFinding, ScanFindings } from "@my-project/shared";
 import { describe, expect, it } from "vitest";
 import { NO_VALUE } from "./constants";
-import { environmentLabel, findingsFailed, formatFix, formatLocation, formatScanTime, getFindingStates } from "./utils";
+import {
+  environmentLabel,
+  findingsFailed,
+  formatFix,
+  formatLocation,
+  formatScanTime,
+  formatUploadDate,
+  getFindingStates,
+  uploadDate,
+} from "./utils";
 
 function finding(overrides: Partial<ScanFinding> = {}): ScanFinding {
   return {
@@ -95,6 +104,25 @@ describe("formatScanTime", () => {
 
   it.each([null, "", "not a date"])("is a dash for %j", (value) => {
     expect(formatScanTime(value)).toBe(NO_VALUE);
+  });
+});
+
+describe("formatUploadDate", () => {
+  it("prints the date of an upload without its time, in the browser's locale: 'Dec 1, 2026' in en-US", () => {
+    const upload = "2026-12-01T10:52:00Z";
+
+    // The test locale is en-US; the day depends on the zone, so the shape is pinned: month, day, year.
+    expect(formatUploadDate(upload)).toMatch(/^[A-Z][a-z]{2} \d{1,2}, 2026$/);
+    expect(formatScanTime(upload)).toMatch(/\d:\d\d/);
+  });
+
+  it.each([null, undefined, "", "not a date"])("is a dash for %j, where uploadDate has none", (value) => {
+    expect(formatUploadDate(value)).toBe(NO_VALUE);
+    expect(uploadDate(value)).toBeNull();
+  });
+
+  it("is the date uploadDate gives where there is one", () => {
+    expect(formatUploadDate("2026-12-01T10:52:00Z")).toBe(uploadDate("2026-12-01T10:52:00Z"));
   });
 });
 

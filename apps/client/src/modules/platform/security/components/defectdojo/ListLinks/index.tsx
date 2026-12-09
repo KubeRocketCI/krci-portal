@@ -1,4 +1,4 @@
-import type { DefectDojoFindingState, DefectDojoSeverity, NamespacePlace } from "@my-project/shared";
+import type { NamespacePlace } from "@my-project/shared";
 import { KeyRound, ShieldAlert } from "lucide-react";
 import { CellLink } from "@/core/components/Table/components/CellLink";
 import {
@@ -9,7 +9,7 @@ import {
   PATH_VULNERABILITIES_FULL,
   type Search as VulnerabilitiesSearch,
 } from "@/modules/platform/security/pages/vulnerabilities/route";
-import { namespaceListSearch } from "../searchParams";
+import { namespaceListSearch, namespaceVulnerabilitiesSearch, type NamespaceListFilters } from "../searchParams";
 import { labelledLinkProps, placeLabel } from "../utils";
 
 export interface ListLinkProps<Search> {
@@ -48,7 +48,7 @@ export function ExposedSecretsLink({ clusterName, search, label, text }: ListLin
 export interface NamespaceListLinkProps {
   place: NamespacePlace;
   clusterName: string;
-  filters?: { severity?: DefectDojoSeverity; state?: DefectDojoFindingState };
+  filters?: NamespaceListFilters;
   /** Without it the link is an icon. */
   text?: string;
 }
@@ -57,7 +57,7 @@ export function NamespaceVulnerabilitiesLink({ place, clusterName, filters, text
   return (
     <VulnerabilitiesLink
       clusterName={clusterName}
-      search={{ level: "runtime", ...namespaceListSearch(place, filters) }}
+      search={namespaceVulnerabilitiesSearch(place, filters)}
       label={`Vulnerabilities of ${placeLabel(place)}`}
       text={text}
     />

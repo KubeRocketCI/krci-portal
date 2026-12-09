@@ -137,3 +137,17 @@ _Avoid_: agent (for the image)
 **Agent model**:
 The Claude model an agent runs with: the dispatcher's `AGENT_MODEL`, copied into the actor template at actor create; an actor keeps the model it was created with.
 _Avoid_: profile model, LLM, model (alone)
+
+### Security findings
+
+**Level**:
+Where a finding was found: Code (the source of a branch), Image (an image built from a branch) or Runtime (a container running in an Environment). The findings of two levels are never added.
+_Avoid_: layer, tier
+
+**Verdict**:
+The state of one target, such as a project's level, an Environment or an Application: its worst active severity and its count, or Clean, No scan data or Not running. It comes from the scan or container that represents each report kind, never from a sum.
+_Avoid_: score, grade, rating
+
+**Needs attention (findings)**:
+A target whose verdict is Critical or High. Not the fleet condition of Agent Substrate.
+_Avoid_: at risk, vulnerable, insecure

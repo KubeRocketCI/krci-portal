@@ -98,17 +98,3 @@ export const isDuplicationGood = (percentage: number): boolean => {
 export const formatPercentage = (value: number): string => {
   return `${value}%`;
 };
-
-/**
- * Format count for display with commas
- *
- * @param value - Count value
- * @returns Formatted string with thousand separators
- *
- * @example
- * formatCount(1234) // "1,234"
- * formatCount(42) // "42"
- */
-export const formatCount = (value: number): string => {
-  return value.toLocaleString("en-US");
-};

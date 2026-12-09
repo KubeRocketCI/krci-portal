@@ -514,7 +514,7 @@ export const CodeNoScanData: Story = {
 
     await expect(await code.findByText("No scan data")).toBeVisible();
     await expect(
-      code.getByText("The CI security scan has not reported secret findings for this codebase.")
+      code.getByText("The CI security scan has not reported secret findings for this project.")
     ).toBeVisible();
     await expect(code.queryByRole("table")).not.toBeInTheDocument();
 

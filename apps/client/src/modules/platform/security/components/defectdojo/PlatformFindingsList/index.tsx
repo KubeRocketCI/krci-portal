@@ -38,7 +38,7 @@ export interface PlatformFindingsListProps {
   caption: string;
   /** The list in "{name} cannot be loaded.". */
   name: string;
-  /** The noun of "The {producer} has not reported {what} for this installation" (or this codebase). */
+  /** The noun of "The {producer} has not reported {what} for this installation" (or this project). */
   what: string;
   headers?: FindingsTableProps["headers"];
   onPageChange: (page: number) => void;
@@ -81,7 +81,7 @@ export function PlatformFindingsList({
     );
   }
   if (result.state === "noScanData") {
-    const subject = input.level !== "runtime" && input.codebase ? "this codebase" : "this installation";
+    const subject = input.level !== "runtime" && input.codebase ? "this project" : "this installation";
     return <NoScanDataState producer={LEVEL_META[input.level].producer} what={what} subject={subject} />;
   }
   if (result.state !== "data") {
