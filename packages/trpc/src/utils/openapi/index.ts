@@ -42,9 +42,10 @@ export function httpStatusPhrase(status: number): string {
 }
 
 const ENVELOPE_DESCRIPTION =
-  "REST error envelope emitted by sendRestError. `message` is static per status " +
-  "(per status and integration for 503 not configured); `reason` (when present) is a public machine-readable tag " +
-  "from a fixed set that consumers should key off rather than parsing the human message.";
+  "REST error envelope emitted by sendRestError. `reason` (when present) is a public machine-readable tag " +
+  "from a fixed set that consumers should key off rather than parsing the human message. " +
+  "`message` is the fixed public text of the tag with names as parameters; with no tag, the HTTP status phrase " +
+  "(per status and integration for 503 not configured).";
 
 const REASON_PROPERTY_SCHEMA = {
   type: "string",
@@ -105,7 +106,9 @@ function errorEnvelopeSchema(trpcCode: string): SchemaObject {
           reason: REASON_PROPERTY_SCHEMA,
           message: {
             type: "string",
-            description: "Static per status; per status and integration for 503 not configured",
+            description:
+              "Fixed text of `reason` with names as parameters; with no `reason`, the HTTP status phrase " +
+              "(per status and integration for 503 not configured)",
             example: phrase,
           },
         },

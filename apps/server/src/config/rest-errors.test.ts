@@ -9,6 +9,8 @@ import {
   HttpStatusError,
   HttpTimeoutError,
   REST_ERROR_REASONS,
+  type RestErrorParams,
+  type RestErrorReason,
 } from "@my-project/trpc";
 import { restErrorResponse, sendRestError } from "./rest-errors.js";
 
@@ -22,6 +24,47 @@ function statusError(status: number): HttpStatusError {
     status,
     statusText: SENTINEL,
     body: `{"detail":"${SENTINEL}"}`,
+  });
+}
+
+/** Message parameters of each public tag. */
+const SAMPLE_PARAMS: { [R in RestErrorReason]: RestErrorParams<R> } = {
+  archive_not_configured: {},
+  archive_unreachable: {},
+  branch_not_specified: { project: "my-app" },
+  build_in_progress: { pipelineRun: "build-main-x1", namespace: "edp" },
+  build_pipeline_not_configured: { project: "my-app", branch: "main" },
+  build_template_misconfigured: { triggerTemplate: "github-build-template" },
+  codebase_branch_ambiguous: { project: "my-app", branch: "main" },
+  codebase_branch_not_found: { project: "my-app", branch: "main" },
+  codebase_branch_not_ready: { project: "my-app", branch: "main" },
+  codebase_not_found: { project: "my-app", namespace: "edp" },
+  git_server_not_found: { project: "my-app", gitServer: "github" },
+  gitlab_ci_not_supported: { project: "my-app" },
+  invalid_input: {
+    fields: [{ field: "lines", rule: "must be 1000 or less" }],
+    more: 0,
+  },
+  list_truncated: { kind: "CodebaseBranch", namespace: "edp" },
+  malformed_trigger_template_label: { pipeline: "build" },
+  managed_param_override: { param: "git-source-url" },
+  permission_denied: { verb: "get", namespace: "edp" },
+  pipeline_not_found: { pipeline: "build", namespace: "edp" },
+  pipelinerun_not_found: { pipelineRun: "build-main-x1", namespace: "edp" },
+  task_not_found: { task: "compile", pipelineRun: "build-main-x1" },
+  trigger_template_not_found: {
+    triggerTemplate: "github-build-template",
+    namespace: "edp",
+  },
+  unauthenticated: { token: "expired" },
+};
+
+/** A tRPC input failure: BAD_REQUEST with the `ZodError` as cause. */
+function inputError(issues: unknown[]): TRPCError {
+  return new TRPCError({
+    code: "BAD_REQUEST",
+    message: SENTINEL,
+    cause: Object.assign(new Error(SENTINEL), { name: "ZodError", issues }),
   });
 }
 
@@ -212,19 +255,114 @@ describe("restErrorResponse — tRPC errors", () => {
     });
   });
 
-  it("passes a public reason tag through", () => {
+  it("passes a public reason tag through with its public message", () => {
     const error = new TRPCError({
       code: "NOT_FOUND",
       message: SENTINEL,
-      cause: { reason: "codebase_not_found" },
+      cause: {
+        reason: "codebase_not_found",
+        params: { project: "my-app", namespace: "edp" },
+      },
     });
 
     expect(restErrorResponse(error)?.body).toEqual({
       error: {
         code: "NOT_FOUND",
         reason: "codebase_not_found",
-        message: "Not Found",
+        message: "The namespace edp has no Project my-app.",
       },
+    });
+  });
+
+  it.each(["fix#12", "user@fix", "_draft", "feature/ticket-1_fix.v2"])(
+    "sends the Branch name %s",
+    (branch) => {
+      const error = new TRPCError({
+        code: "NOT_FOUND",
+        cause: {
+          reason: "codebase_branch_not_found",
+          params: { project: "my-app", branch },
+        },
+      });
+
+      expect(restErrorResponse(error).body.error.message).toBe(
+        `The Project my-app has no Branch ${branch}.`
+      );
+    }
+  );
+
+  it("sends a Branch name with a slash", () => {
+    const error = new TRPCError({
+      code: "NOT_FOUND",
+      cause: {
+        reason: "codebase_branch_not_found",
+        params: { project: "my-app", branch: "feature/TICKET-1_fix.v2" },
+      },
+    });
+
+    expect(restErrorResponse(error).body.error.message).toBe(
+      "The Project my-app has no Branch feature/TICKET-1_fix.v2."
+    );
+  });
+
+  it.each([
+    ["a control character", "a\nb"],
+    ["a URL", "https://10.96.0.1:443/apis"],
+    ["an error text", "connect ECONNREFUSED 10.96.0.1:443"],
+    ["a JSON body", '{"kind":"Status","message":"x"}'],
+  ])("sends the status phrase, not a name with %s", (_name, branch) => {
+    const error = new TRPCError({
+      code: "NOT_FOUND",
+      cause: {
+        reason: "codebase_branch_not_found",
+        params: { project: "my-app", branch },
+      },
+    });
+
+    expect(restErrorResponse(error).body.error).toEqual({
+      code: "NOT_FOUND",
+      reason: "codebase_branch_not_found",
+      message: "Not Found",
+    });
+  });
+
+  it.each([
+    ["a field", { field: "https://10.96.0.1", rule: "is required" }],
+    ["a rule", { field: "branch", rule: 'failed: {"host":"10.96.0.1"}' }],
+  ])(
+    "sends the status phrase for invalid_input with an unsafe %s",
+    (_name, invalid) => {
+      const error = new TRPCError({
+        code: "BAD_REQUEST",
+        cause: {
+          reason: "invalid_input",
+          params: { fields: [invalid], more: 0 },
+        },
+      });
+
+      expect(restErrorResponse(error).body.error.message).toBe("Bad Request");
+    }
+  );
+
+  it.each([
+    ["no parameters", undefined],
+    ["a missing parameter", { project: "my-app" }],
+    [
+      "an unknown parameter",
+      { project: "my-app", namespace: "edp", x: SENTINEL },
+    ],
+    ["a parameter that is not a string", { project: 42, namespace: "edp" }],
+  ])("keeps the tag and sends the status phrase for %s", (_name, params) => {
+    const error = new TRPCError({
+      code: "NOT_FOUND",
+      message: SENTINEL,
+      cause: { reason: "codebase_not_found", params },
+    });
+
+    expect(restErrorResponse(error).body.error).toEqual({
+      code: "NOT_FOUND",
+      reason: "codebase_not_found",
+      message: "Not Found",
     });
   });
 
@@ -241,13 +379,14 @@ describe("restErrorResponse — tRPC errors", () => {
   it("keeps a reason tag on INTERNAL_SERVER_ERROR", () => {
     const error = new TRPCError({
       code: "INTERNAL_SERVER_ERROR",
-      cause: { reason: "list_truncated" },
+      cause: { reason: "list_truncated", params: SAMPLE_PARAMS.list_truncated },
     });
 
     expect(restErrorResponse(error).body.error).toEqual({
       code: "INTERNAL_SERVER_ERROR",
       reason: "list_truncated",
-      message: "Internal Server Error",
+      message:
+        "The Kubernetes API returned a part of the CodebaseBranch list in the namespace edp. Call again.",
     });
   });
 
@@ -264,16 +403,35 @@ describe("restErrorResponse — tRPC errors", () => {
     });
   });
 
-  it.each(REST_ERROR_REASONS)("keeps the public reason %s", (reason) => {
-    const error = new TRPCError({
-      code: "BAD_REQUEST",
-      message: SENTINEL,
-      cause: { source: "validation", reason },
-    });
+  it.each(REST_ERROR_REASONS)(
+    "keeps the public reason %s with a message that is not the status phrase",
+    (reason) => {
+      const error = new TRPCError({
+        code: "BAD_REQUEST",
+        message: SENTINEL,
+        cause: { source: "validation", reason, params: SAMPLE_PARAMS[reason] },
+      });
 
-    expect(restErrorResponse(error).body).toEqual({
-      error: { code: "BAD_REQUEST", reason, message: "Bad Request" },
-    });
+      const { body } = restErrorResponse(error);
+
+      expect(body.error.reason).toBe(reason);
+      expect(body.error.message).not.toBe("Bad Request");
+      expect(body.error.message).not.toContain(SENTINEL);
+      expect(body.error.message).toMatch(/\.$/);
+    }
+  );
+
+  it.each([
+    "UNAUTHORIZED",
+    "FORBIDDEN",
+    "NOT_FOUND",
+    "TOO_MANY_REQUESTS",
+  ] as const)("sends the status phrase for %s with no tag", (code) => {
+    const { status, body } = restErrorResponse(
+      new TRPCError({ code, message: SENTINEL })
+    );
+
+    expect(body.error).toEqual({ code, message: STATUS_CODES[status] });
   });
 
   it.each([
@@ -325,6 +483,169 @@ describe("restErrorResponse — tRPC errors", () => {
       },
       shouldLog: true,
     });
+  });
+});
+
+describe("restErrorResponse — input schema failures", () => {
+  it("tags a ZodError cause invalid_input and names the field and its rule", () => {
+    const { status, body } = restErrorResponse(
+      inputError([
+        {
+          code: "too_big",
+          path: ["lines"],
+          maximum: 1000,
+          inclusive: true,
+          type: "number",
+          message: SENTINEL,
+        },
+      ])
+    );
+
+    expect(status).toBe(400);
+    expect(body.error).toEqual({
+      code: "BAD_REQUEST",
+      reason: "invalid_input",
+      message: "The input is not valid. `lines` must be 1000 or less.",
+    });
+  });
+
+  it.each([
+    [
+      { code: "too_small", minimum: 1, inclusive: true, type: "number" },
+      "must be 1 or more",
+    ],
+    [
+      { code: "too_small", minimum: 0, inclusive: false, type: "number" },
+      "must be more than 0",
+    ],
+    [
+      { code: "too_big", maximum: 200, inclusive: true, type: "string" },
+      "must have 200 or fewer characters",
+    ],
+    [
+      { code: "too_big", maximum: 50, inclusive: true, type: "array" },
+      "must have 50 or fewer items",
+    ],
+    [
+      {
+        code: "too_small",
+        minimum: 5,
+        inclusive: true,
+        exact: true,
+        type: "string",
+      },
+      "must have exactly 5 characters",
+    ],
+    [
+      { code: "too_big", maximum: 1e21, inclusive: true, type: "number" },
+      "must be 1e+21 or less",
+    ],
+    [
+      { code: "invalid_type", expected: "string", received: "undefined" },
+      "is required",
+    ],
+    [
+      { code: "invalid_type", expected: "integer", received: "float" },
+      "must be an integer",
+    ],
+    [
+      {
+        code: "invalid_enum_value",
+        options: ["Build", "Review"],
+        received: "x",
+      },
+      "must be one of: Build, Review",
+    ],
+    [
+      { code: "invalid_string", validation: "regex" },
+      "has a format that is not valid",
+    ],
+    [{ code: "custom", message: SENTINEL }, "has a value that is not valid"],
+  ])("states the rule of %j", (issue, rule) => {
+    const { body } = restErrorResponse(
+      inputError([{ path: ["f"], message: SENTINEL, ...issue }])
+    );
+
+    expect(body.error.message).toBe(`The input is not valid. \`f\` ${rule}.`);
+  });
+
+  it("names 5 fields maximum, one rule for each field, and counts the others", () => {
+    const { body } = restErrorResponse(
+      inputError([
+        {
+          code: "invalid_type",
+          path: ["a"],
+          expected: "string",
+          received: "undefined",
+        },
+        {
+          code: "too_small",
+          path: ["a"],
+          minimum: 1,
+          inclusive: true,
+          type: "string",
+        },
+        {
+          code: "invalid_type",
+          path: ["b"],
+          expected: "string",
+          received: "undefined",
+        },
+        { code: "unrecognized_keys", path: [], keys: ["c", "d"] },
+        {
+          code: "invalid_type",
+          path: ["e", 0],
+          expected: "string",
+          received: "number",
+        },
+        {
+          code: "invalid_type",
+          path: ["f"],
+          expected: "string",
+          received: "undefined",
+        },
+        {
+          code: "invalid_type",
+          path: ["g"],
+          expected: "string",
+          received: "undefined",
+        },
+      ])
+    );
+
+    expect(body.error.message).toBe(
+      "The input is not valid. `a` is required. `b` is required. `c` is not a known field. " +
+        "`d` is not a known field. `e.0` must be a string. 2 more fields are not valid."
+    );
+  });
+
+  it("does not copy a request key with unsafe text into the message", () => {
+    const { body } = restErrorResponse(
+      inputError([
+        { code: "unrecognized_keys", path: [], keys: [`x\n${SENTINEL}`] },
+      ])
+    );
+
+    expect(body.error.message).toBe(
+      "The input is not valid. `?` is not a known field."
+    );
+  });
+
+  it("names the whole input for an issue with no path", () => {
+    const { body } = restErrorResponse(
+      inputError([
+        {
+          code: "invalid_type",
+          path: [],
+          expected: "object",
+          received: "string",
+        },
+      ])
+    );
+
+    expect(body.error.message).toBe(
+      "The input is not valid. `input` must be an object."
+    );
   });
 });
 
@@ -436,8 +757,34 @@ describe("sendRestError", () => {
     );
   });
 
+  it("warns when the parameters do not match the tag and sends the status phrase", () => {
+    const { res, req, call } = stubs();
+
+    call(
+      new TRPCError({
+        code: "CONFLICT",
+        cause: { reason: "build_in_progress", params: { namespace: "edp" } },
+      })
+    );
+
+    expect(res.send).toHaveBeenCalledWith({
+      error: {
+        code: "CONFLICT",
+        reason: "build_in_progress",
+        message: "Conflict",
+      },
+    });
+    expect(req.log.warn).toHaveBeenCalledWith(
+      { reason: "build_in_progress" },
+      expect.any(String)
+    );
+  });
+
   it.each([
-    ["a public reason", { reason: "build_in_progress" }],
+    [
+      "a public reason",
+      { reason: "build_in_progress", params: SAMPLE_PARAMS.build_in_progress },
+    ],
     ["a non-string reason", { reason: 42 }],
     ["no reason", { source: "k8s" }],
   ])("does not warn for %s", (_name, cause) => {

@@ -3,7 +3,6 @@ import { mockSession } from "../../../../__mocks__/session.js";
 import { createCaller } from "../../../../routers/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ERROR_NO_SESSION_FOUND } from "../../errors/index.js";
-import { TRPCError } from "@trpc/server";
 
 // `createMockedContext` wires `session` directly to the shared `mockSession` singleton
 // (no clone), so a test that mutates `mockContext.session.user` (e.g. the "no session"
@@ -36,7 +35,11 @@ describe("authMeProcedure", () => {
 
   it("should throw error if session is not found", async () => {
     mockContext.session.user = undefined;
-    await expect(caller.auth.me()).rejects.toThrow(new TRPCError(ERROR_NO_SESSION_FOUND));
+    await expect(caller.auth.me()).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+      message: ERROR_NO_SESSION_FOUND.message,
+      cause: { reason: "unauthenticated", params: { token: "missing" } },
+    });
   });
 
   it("should resolve the administrator role for a user in the default admin group", async () => {

@@ -109,6 +109,7 @@ describe("handleK8sError", () => {
       const result = handleK8sError(error);
 
       expect(result.message).toBe("Resource not found");
+      expect(result.cause).toHaveProperty("statusCode", 404);
     });
 
     test("handles non-JSON error body from ApiException", () => {

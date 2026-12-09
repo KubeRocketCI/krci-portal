@@ -39,4 +39,12 @@ export {
   toIntegration,
 } from "./clients/http/index.js";
 
-export { REST_ERROR_REASONS, toRestErrorReason, type RestErrorReason } from "./utils/restErrorReason/index.js";
+export { invalidInputParams } from "./utils/invalidInputParams/index.js";
+
+export {
+  REST_ERROR_REASONS,
+  restErrorMessage,
+  toRestErrorReason,
+  type RestErrorParams,
+  type RestErrorReason,
+} from "./utils/restErrorReason/index.js";

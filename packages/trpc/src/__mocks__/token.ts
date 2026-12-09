@@ -3,3 +3,8 @@ export const mockToken =
 
 export const mockTokenWithoutExp =
   "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJpYXQiOjE3NDY3ODU4NjQsImF1dGhfdGltZSI6MTc0Njc4NTY1MywianRpIjoiMDY1OGZiZmYtZjkzOS00NmVkLTgzNmMtMmE4MDM4NzEyZjdiIiwiaXNzIjoiaXNzdWVyX3VybCIsImF1ZCI6InRlc3Qtc2FuZGJveCIsInN1YiI6IjM3MDVkZDA2LTc5OTItNDRhYS04NWFjLWQzNWU2NjRlODdkNSIsInR5cCI6IklEIiwiYXpwIjoidGVzdC1zYW5kYm94Iiwic2Vzc2lvbl9zdGF0ZSI6IjY1MDA0YzFjLTVjZDgtNDZkMC1iZDgzLWQzZWMwNDZlNzIwMiIsImF0X2hhc2giOiJoQXhSN01pQ1BOY3hqSTBieFpjTnZnIiwiYWNyIjoiMCIsInNpZCI6IjY1MDA0YzFjLTVjZDgtNDZkMC1iZDgzLWQzZWMwNDZlNzIwMiIsImVtYWlsX3ZlcmlmaWVkIjpmYWxzZSwibmFtZSI6IkpvaG4gRG9lIiwiZ3JvdXBzIjpbImFkbWlucyJdLCJwcmVmZXJyZWRfdXNlcm5hbWUiOiJqb2huX2RvZUB0ZXN0LmNvbSIsImRlZmF1bHRfbmFtZXNwYWNlIjoidGVzdF9uYW1lc3BhY2UiLCJnaXZlbl9uYW1lIjoiSm9obiIsImZhbWlseV9uYW1lIjoiRG9lIiwiZW1haWwiOiJqb2huX2RvZUB0ZXN0LmNvbSIsInBpY3R1cmUiOiJzb21lX3BpY3R1cmUifQ.fakesignature";
+
+const b64url = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
+
+/** Unsigned JWT with the given payload. */
+export const makeJwt = (payload: object) => `${b64url({ alg: "none", typ: "JWT" })}.${b64url(payload)}.sig`;

@@ -110,12 +110,16 @@ describe("POST /rest/v1/pipelineruns/start", () => {
     expect(body.manifest.apiVersion).toBe("tekton.dev/v1");
   });
 
-  it("Pipeline NOT_FOUND surfaces reason but never the verbatim message", async () => {
+  it("Pipeline NOT_FOUND surfaces the reason and its public message, never the verbatim message", async () => {
     stubCaller.pipelineRun.start.mockRejectedValue(
       new TRPCError({
         code: "NOT_FOUND",
-        message: "pipeline 'ghost' not found",
-        cause: { source: "k8s", reason: "pipeline_not_found" },
+        message: "SENTINEL pipeline 'ghost' not found",
+        cause: {
+          source: "k8s",
+          reason: "pipeline_not_found",
+          params: { pipeline: "ghost", namespace: "edp" },
+        },
       })
     );
 
@@ -131,10 +135,8 @@ describe("POST /rest/v1/pipelineruns/start", () => {
     }>();
     expect(body.error.code).toBe("NOT_FOUND");
     expect(body.error.reason).toBe("pipeline_not_found");
-    expect(body.error.message).toBe("Not Found");
-    // Regression: the verbatim message — including the pipeline name — must
-    // never reach the wire.
-    expect(res.body).not.toContain("ghost");
+    expect(body.error.message).toBe("The namespace edp has no Pipeline ghost.");
+    expect(res.body).not.toContain("SENTINEL");
   });
 
   it("TriggerTemplate NOT_FOUND surfaces trigger_template_not_found reason", async () => {
@@ -142,8 +144,12 @@ describe("POST /rest/v1/pipelineruns/start", () => {
       new TRPCError({
         code: "NOT_FOUND",
         message:
-          "pipeline 'foo-build' references TriggerTemplate 'foo-tt' which does not exist",
-        cause: { source: "k8s", reason: "trigger_template_not_found" },
+          "SENTINEL pipeline 'foo-build' references TriggerTemplate 'foo-tt' which does not exist",
+        cause: {
+          source: "k8s",
+          reason: "trigger_template_not_found",
+          params: { triggerTemplate: "foo-tt", namespace: "edp" },
+        },
       })
     );
 
@@ -158,8 +164,10 @@ describe("POST /rest/v1/pipelineruns/start", () => {
       error: { code: string; reason?: string; message: string };
     }>();
     expect(body.error.reason).toBe("trigger_template_not_found");
-    expect(body.error.message).toBe("Not Found");
-    expect(res.body).not.toContain("foo-tt");
+    expect(body.error.message).toBe(
+      "The namespace edp has no TriggerTemplate foo-tt. A platform administrator adds the TriggerTemplate."
+    );
+    expect(res.body).not.toContain("SENTINEL");
   });
 
   it("malformed TT label — BAD_REQUEST surfaces malformed_trigger_template_label reason", async () => {
@@ -317,10 +325,15 @@ describe("POST /rest/v1/pipelineruns/build", () => {
 
   const REJECTIONS: Array<{
     name: string;
-    error: { code: TRPCError["code"]; message: string; reason?: string };
+    error: {
+      code: TRPCError["code"];
+      message: string;
+      reason?: string;
+      params?: Record<string, string>;
+    };
     payload: Record<string, unknown>;
     status: number;
-    phrase: string;
+    publicMessage: string;
     mustNotLeak: string[];
   }> = [
     {
@@ -330,13 +343,15 @@ describe("POST /rest/v1/pipelineruns/build", () => {
         message:
           "param 'git-source-url' is derived from the codebase and branch and cannot be overridden",
         reason: "managed_param_override",
+        params: { param: "git-source-url" },
       },
       payload: {
         ...BUILD_PAYLOAD,
         params: { "git-source-url": "ssh://evil/repo" },
       },
       status: 400,
-      phrase: "Bad Request",
+      publicMessage:
+        "The parameter git-source-url comes from the Project and the Branch. Remove it from the request.",
       mustNotLeak: ["evil"],
     },
     {
@@ -345,10 +360,11 @@ describe("POST /rest/v1/pipelineruns/build", () => {
         code: "NOT_FOUND",
         message: "branch 'ghost' of codebase 'my-app' not found",
         reason: "codebase_branch_not_found",
+        params: { project: "my-app", branch: "ghost" },
       },
       payload: { ...BUILD_PAYLOAD, branch: "ghost" },
       status: 404,
-      phrase: "Not Found",
+      publicMessage: "The Project my-app has no Branch ghost.",
       mustNotLeak: ["codebase 'my-app' not found"],
     },
     {
@@ -358,10 +374,13 @@ describe("POST /rest/v1/pipelineruns/build", () => {
         message:
           "a build is already running for branch 'main' of codebase 'my-app'",
         reason: "build_in_progress",
+        params: { pipelineRun: "build-my-app-main-x9k2p", namespace: "edp" },
       },
       payload: BUILD_PAYLOAD,
       status: 409,
-      phrase: "Conflict",
+      publicMessage:
+        "A build of this Branch is in progress: the PipelineRun build-my-app-main-x9k2p in the namespace edp. " +
+        "Start a new build after this PipelineRun ends.",
       mustNotLeak: [],
     },
     {
@@ -370,10 +389,12 @@ describe("POST /rest/v1/pipelineruns/build", () => {
         code: "INTERNAL_SERVER_ERROR",
         message: "CodebaseBranch list in namespace 'edp' was truncated",
         reason: "list_truncated",
+        params: { kind: "CodebaseBranch", namespace: "edp" },
       },
       payload: BUILD_PAYLOAD,
       status: 500,
-      phrase: "Internal Server Error",
+      publicMessage:
+        "The Kubernetes API returned a part of the CodebaseBranch list in the namespace edp. Call again.",
       mustNotLeak: [],
     },
     {
@@ -381,20 +402,24 @@ describe("POST /rest/v1/pipelineruns/build", () => {
       error: { code: "FORBIDDEN", message: "internal detail" },
       payload: BUILD_PAYLOAD,
       status: 403,
-      phrase: "Forbidden",
+      publicMessage: "Forbidden",
       mustNotLeak: ["internal detail"],
     },
   ];
 
   it.each(REJECTIONS)(
-    "$name — HTTP $status carries the reason and the static phrase only",
-    async ({ error, payload, status, phrase, mustNotLeak }) => {
+    "$name — HTTP $status carries the reason and its public message only",
+    async ({ error, payload, status, publicMessage, mustNotLeak }) => {
       stubCaller.pipelineRun.build.mockRejectedValue(
         new TRPCError({
           code: error.code,
           message: error.message,
           cause: error.reason
-            ? { source: "validation", reason: error.reason }
+            ? {
+                source: "validation",
+                reason: error.reason,
+                params: error.params,
+              }
             : undefined,
         })
       );
@@ -411,7 +436,7 @@ describe("POST /rest/v1/pipelineruns/build", () => {
       }>();
       expect(body.error.code).toBe(error.code);
       expect(body.error.reason).toBe(error.reason);
-      expect(body.error.message).toBe(phrase);
+      expect(body.error.message).toBe(publicMessage);
       for (const secret of mustNotLeak) {
         expect(res.body).not.toContain(secret);
       }

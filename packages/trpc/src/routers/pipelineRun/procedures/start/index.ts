@@ -54,7 +54,7 @@ export const pipelineRunStartProcedure = protectedProcedure
     const pipeline = await getResourceOrThrowNotFound<Pipeline>(
       () => k8sClient.getResource(k8sPipelineConfig, input.pipeline, input.namespace) as Promise<Pipeline>,
       `pipeline '${input.pipeline}' not found`,
-      "pipeline_not_found"
+      { reason: "pipeline_not_found", params: { pipeline: input.pipeline, namespace: input.namespace } }
     );
 
     let triggerTemplate: TriggerTemplate | undefined;
@@ -68,14 +68,14 @@ export const pipelineRunStartProcedure = protectedProcedure
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: `pipeline '${input.pipeline}' has malformed TriggerTemplate label`,
-          cause: validationCause("malformed_trigger_template_label"),
+          cause: validationCause("malformed_trigger_template_label", { pipeline: input.pipeline }),
         });
       }
 
       triggerTemplate = await getResourceOrThrowNotFound<TriggerTemplate>(
         () => k8sClient.getResource(k8sTriggerTemplateConfig, ttLabel, input.namespace) as Promise<TriggerTemplate>,
         `pipeline '${input.pipeline}' references a TriggerTemplate that does not exist`,
-        "trigger_template_not_found"
+        { reason: "trigger_template_not_found", params: { triggerTemplate: ttLabel, namespace: input.namespace } }
       );
     }
 

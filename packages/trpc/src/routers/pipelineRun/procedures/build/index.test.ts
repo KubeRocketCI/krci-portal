@@ -137,6 +137,7 @@ type MockK8sClient = {
   getResource: Mock;
   listResource: Mock;
   createResource: Mock;
+  checkSelfSubjectAccess: Mock;
 };
 
 let mockContext: ReturnType<typeof createMockedContext>;
@@ -209,6 +210,7 @@ describe("pipelineRun.build", () => {
       getResource: vi.fn(),
       listResource: vi.fn(),
       createResource: vi.fn(),
+      checkSelfSubjectAccess: vi.fn().mockResolvedValue(true),
     };
     (K8sClient as unknown as Mock).mockImplementation(function () {
       return k8s;

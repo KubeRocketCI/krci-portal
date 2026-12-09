@@ -4197,7 +4197,7 @@
       "error.BAD_GATEWAY": {
         "type": "object",
         "title": "BAD_GATEWAY error envelope (502)",
-        "description": "REST error envelope emitted by sendRestError. `message` is static per status (per status and integration for 503 not configured); `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message.",
+        "description": "REST error envelope emitted by sendRestError. `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message. `message` is the fixed public text of the tag with names as parameters; with no tag, the HTTP status phrase (per status and integration for 503 not configured).",
         "required": [
           "error"
         ],
@@ -4218,6 +4218,8 @@
                 "type": "string",
                 "description": "Public machine-readable tag from the fixed set in `x-krci-reasons` (omitted when none applies). Unlisted values are never sent.",
                 "x-krci-reasons": [
+                  "archive_not_configured",
+                  "archive_unreachable",
                   "branch_not_specified",
                   "build_in_progress",
                   "build_pipeline_not_configured",
@@ -4228,16 +4230,21 @@
                   "codebase_not_found",
                   "git_server_not_found",
                   "gitlab_ci_not_supported",
+                  "invalid_input",
                   "list_truncated",
                   "malformed_trigger_template_label",
                   "managed_param_override",
+                  "permission_denied",
                   "pipeline_not_found",
-                  "trigger_template_not_found"
+                  "pipelinerun_not_found",
+                  "task_not_found",
+                  "trigger_template_not_found",
+                  "unauthenticated"
                 ]
               },
               "message": {
                 "type": "string",
-                "description": "Static per status; per status and integration for 503 not configured",
+                "description": "Fixed text of `reason` with names as parameters; with no `reason`, the HTTP status phrase (per status and integration for 503 not configured)",
                 "example": "Bad Gateway"
               }
             }
@@ -4253,7 +4260,7 @@
       "error.BAD_REQUEST": {
         "type": "object",
         "title": "BAD_REQUEST error envelope (400)",
-        "description": "REST error envelope emitted by sendRestError. `message` is static per status (per status and integration for 503 not configured); `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message.",
+        "description": "REST error envelope emitted by sendRestError. `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message. `message` is the fixed public text of the tag with names as parameters; with no tag, the HTTP status phrase (per status and integration for 503 not configured).",
         "required": [
           "error"
         ],
@@ -4274,6 +4281,8 @@
                 "type": "string",
                 "description": "Public machine-readable tag from the fixed set in `x-krci-reasons` (omitted when none applies). Unlisted values are never sent.",
                 "x-krci-reasons": [
+                  "archive_not_configured",
+                  "archive_unreachable",
                   "branch_not_specified",
                   "build_in_progress",
                   "build_pipeline_not_configured",
@@ -4284,16 +4293,21 @@
                   "codebase_not_found",
                   "git_server_not_found",
                   "gitlab_ci_not_supported",
+                  "invalid_input",
                   "list_truncated",
                   "malformed_trigger_template_label",
                   "managed_param_override",
+                  "permission_denied",
                   "pipeline_not_found",
-                  "trigger_template_not_found"
+                  "pipelinerun_not_found",
+                  "task_not_found",
+                  "trigger_template_not_found",
+                  "unauthenticated"
                 ]
               },
               "message": {
                 "type": "string",
-                "description": "Static per status; per status and integration for 503 not configured",
+                "description": "Fixed text of `reason` with names as parameters; with no `reason`, the HTTP status phrase (per status and integration for 503 not configured)",
                 "example": "Bad Request"
               }
             }
@@ -4309,7 +4323,7 @@
       "error.CLIENT_CLOSED_REQUEST": {
         "type": "object",
         "title": "CLIENT_CLOSED_REQUEST error envelope (499)",
-        "description": "REST error envelope emitted by sendRestError. `message` is static per status (per status and integration for 503 not configured); `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message.",
+        "description": "REST error envelope emitted by sendRestError. `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message. `message` is the fixed public text of the tag with names as parameters; with no tag, the HTTP status phrase (per status and integration for 503 not configured).",
         "required": [
           "error"
         ],
@@ -4330,6 +4344,8 @@
                 "type": "string",
                 "description": "Public machine-readable tag from the fixed set in `x-krci-reasons` (omitted when none applies). Unlisted values are never sent.",
                 "x-krci-reasons": [
+                  "archive_not_configured",
+                  "archive_unreachable",
                   "branch_not_specified",
                   "build_in_progress",
                   "build_pipeline_not_configured",
@@ -4340,16 +4356,21 @@
                   "codebase_not_found",
                   "git_server_not_found",
                   "gitlab_ci_not_supported",
+                  "invalid_input",
                   "list_truncated",
                   "malformed_trigger_template_label",
                   "managed_param_override",
+                  "permission_denied",
                   "pipeline_not_found",
-                  "trigger_template_not_found"
+                  "pipelinerun_not_found",
+                  "task_not_found",
+                  "trigger_template_not_found",
+                  "unauthenticated"
                 ]
               },
               "message": {
                 "type": "string",
-                "description": "Static per status; per status and integration for 503 not configured",
+                "description": "Fixed text of `reason` with names as parameters; with no `reason`, the HTTP status phrase (per status and integration for 503 not configured)",
                 "example": "Client Closed Request"
               }
             }
@@ -4365,7 +4386,7 @@
       "error.CONFLICT": {
         "type": "object",
         "title": "CONFLICT error envelope (409)",
-        "description": "REST error envelope emitted by sendRestError. `message` is static per status (per status and integration for 503 not configured); `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message.",
+        "description": "REST error envelope emitted by sendRestError. `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message. `message` is the fixed public text of the tag with names as parameters; with no tag, the HTTP status phrase (per status and integration for 503 not configured).",
         "required": [
           "error"
         ],
@@ -4386,6 +4407,8 @@
                 "type": "string",
                 "description": "Public machine-readable tag from the fixed set in `x-krci-reasons` (omitted when none applies). Unlisted values are never sent.",
                 "x-krci-reasons": [
+                  "archive_not_configured",
+                  "archive_unreachable",
                   "branch_not_specified",
                   "build_in_progress",
                   "build_pipeline_not_configured",
@@ -4396,16 +4419,21 @@
                   "codebase_not_found",
                   "git_server_not_found",
                   "gitlab_ci_not_supported",
+                  "invalid_input",
                   "list_truncated",
                   "malformed_trigger_template_label",
                   "managed_param_override",
+                  "permission_denied",
                   "pipeline_not_found",
-                  "trigger_template_not_found"
+                  "pipelinerun_not_found",
+                  "task_not_found",
+                  "trigger_template_not_found",
+                  "unauthenticated"
                 ]
               },
               "message": {
                 "type": "string",
-                "description": "Static per status; per status and integration for 503 not configured",
+                "description": "Fixed text of `reason` with names as parameters; with no `reason`, the HTTP status phrase (per status and integration for 503 not configured)",
                 "example": "Conflict"
               }
             }
@@ -4421,7 +4449,7 @@
       "error.FORBIDDEN": {
         "type": "object",
         "title": "FORBIDDEN error envelope (403)",
-        "description": "REST error envelope emitted by sendRestError. `message` is static per status (per status and integration for 503 not configured); `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message.",
+        "description": "REST error envelope emitted by sendRestError. `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message. `message` is the fixed public text of the tag with names as parameters; with no tag, the HTTP status phrase (per status and integration for 503 not configured).",
         "required": [
           "error"
         ],
@@ -4442,6 +4470,8 @@
                 "type": "string",
                 "description": "Public machine-readable tag from the fixed set in `x-krci-reasons` (omitted when none applies). Unlisted values are never sent.",
                 "x-krci-reasons": [
+                  "archive_not_configured",
+                  "archive_unreachable",
                   "branch_not_specified",
                   "build_in_progress",
                   "build_pipeline_not_configured",
@@ -4452,16 +4482,21 @@
                   "codebase_not_found",
                   "git_server_not_found",
                   "gitlab_ci_not_supported",
+                  "invalid_input",
                   "list_truncated",
                   "malformed_trigger_template_label",
                   "managed_param_override",
+                  "permission_denied",
                   "pipeline_not_found",
-                  "trigger_template_not_found"
+                  "pipelinerun_not_found",
+                  "task_not_found",
+                  "trigger_template_not_found",
+                  "unauthenticated"
                 ]
               },
               "message": {
                 "type": "string",
-                "description": "Static per status; per status and integration for 503 not configured",
+                "description": "Fixed text of `reason` with names as parameters; with no `reason`, the HTTP status phrase (per status and integration for 503 not configured)",
                 "example": "Forbidden"
               }
             }
@@ -4477,7 +4512,7 @@
       "error.GATEWAY_TIMEOUT": {
         "type": "object",
         "title": "GATEWAY_TIMEOUT error envelope (504)",
-        "description": "REST error envelope emitted by sendRestError. `message` is static per status (per status and integration for 503 not configured); `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message.",
+        "description": "REST error envelope emitted by sendRestError. `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message. `message` is the fixed public text of the tag with names as parameters; with no tag, the HTTP status phrase (per status and integration for 503 not configured).",
         "required": [
           "error"
         ],
@@ -4498,6 +4533,8 @@
                 "type": "string",
                 "description": "Public machine-readable tag from the fixed set in `x-krci-reasons` (omitted when none applies). Unlisted values are never sent.",
                 "x-krci-reasons": [
+                  "archive_not_configured",
+                  "archive_unreachable",
                   "branch_not_specified",
                   "build_in_progress",
                   "build_pipeline_not_configured",
@@ -4508,16 +4545,21 @@
                   "codebase_not_found",
                   "git_server_not_found",
                   "gitlab_ci_not_supported",
+                  "invalid_input",
                   "list_truncated",
                   "malformed_trigger_template_label",
                   "managed_param_override",
+                  "permission_denied",
                   "pipeline_not_found",
-                  "trigger_template_not_found"
+                  "pipelinerun_not_found",
+                  "task_not_found",
+                  "trigger_template_not_found",
+                  "unauthenticated"
                 ]
               },
               "message": {
                 "type": "string",
-                "description": "Static per status; per status and integration for 503 not configured",
+                "description": "Fixed text of `reason` with names as parameters; with no `reason`, the HTTP status phrase (per status and integration for 503 not configured)",
                 "example": "Gateway Timeout"
               }
             }
@@ -4533,7 +4575,7 @@
       "error.INTERNAL_SERVER_ERROR": {
         "type": "object",
         "title": "INTERNAL_SERVER_ERROR error envelope (500)",
-        "description": "REST error envelope emitted by sendRestError. `message` is static per status (per status and integration for 503 not configured); `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message.",
+        "description": "REST error envelope emitted by sendRestError. `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message. `message` is the fixed public text of the tag with names as parameters; with no tag, the HTTP status phrase (per status and integration for 503 not configured).",
         "required": [
           "error"
         ],
@@ -4554,6 +4596,8 @@
                 "type": "string",
                 "description": "Public machine-readable tag from the fixed set in `x-krci-reasons` (omitted when none applies). Unlisted values are never sent.",
                 "x-krci-reasons": [
+                  "archive_not_configured",
+                  "archive_unreachable",
                   "branch_not_specified",
                   "build_in_progress",
                   "build_pipeline_not_configured",
@@ -4564,16 +4608,21 @@
                   "codebase_not_found",
                   "git_server_not_found",
                   "gitlab_ci_not_supported",
+                  "invalid_input",
                   "list_truncated",
                   "malformed_trigger_template_label",
                   "managed_param_override",
+                  "permission_denied",
                   "pipeline_not_found",
-                  "trigger_template_not_found"
+                  "pipelinerun_not_found",
+                  "task_not_found",
+                  "trigger_template_not_found",
+                  "unauthenticated"
                 ]
               },
               "message": {
                 "type": "string",
-                "description": "Static per status; per status and integration for 503 not configured",
+                "description": "Fixed text of `reason` with names as parameters; with no `reason`, the HTTP status phrase (per status and integration for 503 not configured)",
                 "example": "Internal Server Error"
               }
             }
@@ -4589,7 +4638,7 @@
       "error.METHOD_NOT_SUPPORTED": {
         "type": "object",
         "title": "METHOD_NOT_SUPPORTED error envelope (405)",
-        "description": "REST error envelope emitted by sendRestError. `message` is static per status (per status and integration for 503 not configured); `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message.",
+        "description": "REST error envelope emitted by sendRestError. `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message. `message` is the fixed public text of the tag with names as parameters; with no tag, the HTTP status phrase (per status and integration for 503 not configured).",
         "required": [
           "error"
         ],
@@ -4610,6 +4659,8 @@
                 "type": "string",
                 "description": "Public machine-readable tag from the fixed set in `x-krci-reasons` (omitted when none applies). Unlisted values are never sent.",
                 "x-krci-reasons": [
+                  "archive_not_configured",
+                  "archive_unreachable",
                   "branch_not_specified",
                   "build_in_progress",
                   "build_pipeline_not_configured",
@@ -4620,16 +4671,21 @@
                   "codebase_not_found",
                   "git_server_not_found",
                   "gitlab_ci_not_supported",
+                  "invalid_input",
                   "list_truncated",
                   "malformed_trigger_template_label",
                   "managed_param_override",
+                  "permission_denied",
                   "pipeline_not_found",
-                  "trigger_template_not_found"
+                  "pipelinerun_not_found",
+                  "task_not_found",
+                  "trigger_template_not_found",
+                  "unauthenticated"
                 ]
               },
               "message": {
                 "type": "string",
-                "description": "Static per status; per status and integration for 503 not configured",
+                "description": "Fixed text of `reason` with names as parameters; with no `reason`, the HTTP status phrase (per status and integration for 503 not configured)",
                 "example": "Method Not Allowed"
               }
             }
@@ -4645,7 +4701,7 @@
       "error.NOT_FOUND": {
         "type": "object",
         "title": "NOT_FOUND error envelope (404)",
-        "description": "REST error envelope emitted by sendRestError. `message` is static per status (per status and integration for 503 not configured); `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message.",
+        "description": "REST error envelope emitted by sendRestError. `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message. `message` is the fixed public text of the tag with names as parameters; with no tag, the HTTP status phrase (per status and integration for 503 not configured).",
         "required": [
           "error"
         ],
@@ -4666,6 +4722,8 @@
                 "type": "string",
                 "description": "Public machine-readable tag from the fixed set in `x-krci-reasons` (omitted when none applies). Unlisted values are never sent.",
                 "x-krci-reasons": [
+                  "archive_not_configured",
+                  "archive_unreachable",
                   "branch_not_specified",
                   "build_in_progress",
                   "build_pipeline_not_configured",
@@ -4676,16 +4734,21 @@
                   "codebase_not_found",
                   "git_server_not_found",
                   "gitlab_ci_not_supported",
+                  "invalid_input",
                   "list_truncated",
                   "malformed_trigger_template_label",
                   "managed_param_override",
+                  "permission_denied",
                   "pipeline_not_found",
-                  "trigger_template_not_found"
+                  "pipelinerun_not_found",
+                  "task_not_found",
+                  "trigger_template_not_found",
+                  "unauthenticated"
                 ]
               },
               "message": {
                 "type": "string",
-                "description": "Static per status; per status and integration for 503 not configured",
+                "description": "Fixed text of `reason` with names as parameters; with no `reason`, the HTTP status phrase (per status and integration for 503 not configured)",
                 "example": "Not Found"
               }
             }
@@ -4701,7 +4764,7 @@
       "error.NOT_IMPLEMENTED": {
         "type": "object",
         "title": "NOT_IMPLEMENTED error envelope (501)",
-        "description": "REST error envelope emitted by sendRestError. `message` is static per status (per status and integration for 503 not configured); `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message.",
+        "description": "REST error envelope emitted by sendRestError. `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message. `message` is the fixed public text of the tag with names as parameters; with no tag, the HTTP status phrase (per status and integration for 503 not configured).",
         "required": [
           "error"
         ],
@@ -4722,6 +4785,8 @@
                 "type": "string",
                 "description": "Public machine-readable tag from the fixed set in `x-krci-reasons` (omitted when none applies). Unlisted values are never sent.",
                 "x-krci-reasons": [
+                  "archive_not_configured",
+                  "archive_unreachable",
                   "branch_not_specified",
                   "build_in_progress",
                   "build_pipeline_not_configured",
@@ -4732,16 +4797,21 @@
                   "codebase_not_found",
                   "git_server_not_found",
                   "gitlab_ci_not_supported",
+                  "invalid_input",
                   "list_truncated",
                   "malformed_trigger_template_label",
                   "managed_param_override",
+                  "permission_denied",
                   "pipeline_not_found",
-                  "trigger_template_not_found"
+                  "pipelinerun_not_found",
+                  "task_not_found",
+                  "trigger_template_not_found",
+                  "unauthenticated"
                 ]
               },
               "message": {
                 "type": "string",
-                "description": "Static per status; per status and integration for 503 not configured",
+                "description": "Fixed text of `reason` with names as parameters; with no `reason`, the HTTP status phrase (per status and integration for 503 not configured)",
                 "example": "Not Implemented"
               }
             }
@@ -4757,7 +4827,7 @@
       "error.PARSE_ERROR": {
         "type": "object",
         "title": "PARSE_ERROR error envelope (400)",
-        "description": "REST error envelope emitted by sendRestError. `message` is static per status (per status and integration for 503 not configured); `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message.",
+        "description": "REST error envelope emitted by sendRestError. `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message. `message` is the fixed public text of the tag with names as parameters; with no tag, the HTTP status phrase (per status and integration for 503 not configured).",
         "required": [
           "error"
         ],
@@ -4778,6 +4848,8 @@
                 "type": "string",
                 "description": "Public machine-readable tag from the fixed set in `x-krci-reasons` (omitted when none applies). Unlisted values are never sent.",
                 "x-krci-reasons": [
+                  "archive_not_configured",
+                  "archive_unreachable",
                   "branch_not_specified",
                   "build_in_progress",
                   "build_pipeline_not_configured",
@@ -4788,16 +4860,21 @@
                   "codebase_not_found",
                   "git_server_not_found",
                   "gitlab_ci_not_supported",
+                  "invalid_input",
                   "list_truncated",
                   "malformed_trigger_template_label",
                   "managed_param_override",
+                  "permission_denied",
                   "pipeline_not_found",
-                  "trigger_template_not_found"
+                  "pipelinerun_not_found",
+                  "task_not_found",
+                  "trigger_template_not_found",
+                  "unauthenticated"
                 ]
               },
               "message": {
                 "type": "string",
-                "description": "Static per status; per status and integration for 503 not configured",
+                "description": "Fixed text of `reason` with names as parameters; with no `reason`, the HTTP status phrase (per status and integration for 503 not configured)",
                 "example": "Bad Request"
               }
             }
@@ -4813,7 +4890,7 @@
       "error.PAYLOAD_TOO_LARGE": {
         "type": "object",
         "title": "PAYLOAD_TOO_LARGE error envelope (413)",
-        "description": "REST error envelope emitted by sendRestError. `message` is static per status (per status and integration for 503 not configured); `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message.",
+        "description": "REST error envelope emitted by sendRestError. `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message. `message` is the fixed public text of the tag with names as parameters; with no tag, the HTTP status phrase (per status and integration for 503 not configured).",
         "required": [
           "error"
         ],
@@ -4834,6 +4911,8 @@
                 "type": "string",
                 "description": "Public machine-readable tag from the fixed set in `x-krci-reasons` (omitted when none applies). Unlisted values are never sent.",
                 "x-krci-reasons": [
+                  "archive_not_configured",
+                  "archive_unreachable",
                   "branch_not_specified",
                   "build_in_progress",
                   "build_pipeline_not_configured",
@@ -4844,16 +4923,21 @@
                   "codebase_not_found",
                   "git_server_not_found",
                   "gitlab_ci_not_supported",
+                  "invalid_input",
                   "list_truncated",
                   "malformed_trigger_template_label",
                   "managed_param_override",
+                  "permission_denied",
                   "pipeline_not_found",
-                  "trigger_template_not_found"
+                  "pipelinerun_not_found",
+                  "task_not_found",
+                  "trigger_template_not_found",
+                  "unauthenticated"
                 ]
               },
               "message": {
                 "type": "string",
-                "description": "Static per status; per status and integration for 503 not configured",
+                "description": "Fixed text of `reason` with names as parameters; with no `reason`, the HTTP status phrase (per status and integration for 503 not configured)",
                 "example": "Payload Too Large"
               }
             }
@@ -4869,7 +4953,7 @@
       "error.PAYMENT_REQUIRED": {
         "type": "object",
         "title": "PAYMENT_REQUIRED error envelope (402)",
-        "description": "REST error envelope emitted by sendRestError. `message` is static per status (per status and integration for 503 not configured); `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message.",
+        "description": "REST error envelope emitted by sendRestError. `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message. `message` is the fixed public text of the tag with names as parameters; with no tag, the HTTP status phrase (per status and integration for 503 not configured).",
         "required": [
           "error"
         ],
@@ -4890,6 +4974,8 @@
                 "type": "string",
                 "description": "Public machine-readable tag from the fixed set in `x-krci-reasons` (omitted when none applies). Unlisted values are never sent.",
                 "x-krci-reasons": [
+                  "archive_not_configured",
+                  "archive_unreachable",
                   "branch_not_specified",
                   "build_in_progress",
                   "build_pipeline_not_configured",
@@ -4900,16 +4986,21 @@
                   "codebase_not_found",
                   "git_server_not_found",
                   "gitlab_ci_not_supported",
+                  "invalid_input",
                   "list_truncated",
                   "malformed_trigger_template_label",
                   "managed_param_override",
+                  "permission_denied",
                   "pipeline_not_found",
-                  "trigger_template_not_found"
+                  "pipelinerun_not_found",
+                  "task_not_found",
+                  "trigger_template_not_found",
+                  "unauthenticated"
                 ]
               },
               "message": {
                 "type": "string",
-                "description": "Static per status; per status and integration for 503 not configured",
+                "description": "Fixed text of `reason` with names as parameters; with no `reason`, the HTTP status phrase (per status and integration for 503 not configured)",
                 "example": "Payment Required"
               }
             }
@@ -4925,7 +5016,7 @@
       "error.PRECONDITION_FAILED": {
         "type": "object",
         "title": "PRECONDITION_FAILED error envelope (412)",
-        "description": "REST error envelope emitted by sendRestError. `message` is static per status (per status and integration for 503 not configured); `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message.",
+        "description": "REST error envelope emitted by sendRestError. `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message. `message` is the fixed public text of the tag with names as parameters; with no tag, the HTTP status phrase (per status and integration for 503 not configured).",
         "required": [
           "error"
         ],
@@ -4946,6 +5037,8 @@
                 "type": "string",
                 "description": "Public machine-readable tag from the fixed set in `x-krci-reasons` (omitted when none applies). Unlisted values are never sent.",
                 "x-krci-reasons": [
+                  "archive_not_configured",
+                  "archive_unreachable",
                   "branch_not_specified",
                   "build_in_progress",
                   "build_pipeline_not_configured",
@@ -4956,16 +5049,21 @@
                   "codebase_not_found",
                   "git_server_not_found",
                   "gitlab_ci_not_supported",
+                  "invalid_input",
                   "list_truncated",
                   "malformed_trigger_template_label",
                   "managed_param_override",
+                  "permission_denied",
                   "pipeline_not_found",
-                  "trigger_template_not_found"
+                  "pipelinerun_not_found",
+                  "task_not_found",
+                  "trigger_template_not_found",
+                  "unauthenticated"
                 ]
               },
               "message": {
                 "type": "string",
-                "description": "Static per status; per status and integration for 503 not configured",
+                "description": "Fixed text of `reason` with names as parameters; with no `reason`, the HTTP status phrase (per status and integration for 503 not configured)",
                 "example": "Precondition Failed"
               }
             }
@@ -4981,7 +5079,7 @@
       "error.PRECONDITION_REQUIRED": {
         "type": "object",
         "title": "PRECONDITION_REQUIRED error envelope (428)",
-        "description": "REST error envelope emitted by sendRestError. `message` is static per status (per status and integration for 503 not configured); `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message.",
+        "description": "REST error envelope emitted by sendRestError. `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message. `message` is the fixed public text of the tag with names as parameters; with no tag, the HTTP status phrase (per status and integration for 503 not configured).",
         "required": [
           "error"
         ],
@@ -5002,6 +5100,8 @@
                 "type": "string",
                 "description": "Public machine-readable tag from the fixed set in `x-krci-reasons` (omitted when none applies). Unlisted values are never sent.",
                 "x-krci-reasons": [
+                  "archive_not_configured",
+                  "archive_unreachable",
                   "branch_not_specified",
                   "build_in_progress",
                   "build_pipeline_not_configured",
@@ -5012,16 +5112,21 @@
                   "codebase_not_found",
                   "git_server_not_found",
                   "gitlab_ci_not_supported",
+                  "invalid_input",
                   "list_truncated",
                   "malformed_trigger_template_label",
                   "managed_param_override",
+                  "permission_denied",
                   "pipeline_not_found",
-                  "trigger_template_not_found"
+                  "pipelinerun_not_found",
+                  "task_not_found",
+                  "trigger_template_not_found",
+                  "unauthenticated"
                 ]
               },
               "message": {
                 "type": "string",
-                "description": "Static per status; per status and integration for 503 not configured",
+                "description": "Fixed text of `reason` with names as parameters; with no `reason`, the HTTP status phrase (per status and integration for 503 not configured)",
                 "example": "Precondition Required"
               }
             }
@@ -5037,7 +5142,7 @@
       "error.SERVICE_UNAVAILABLE": {
         "type": "object",
         "title": "SERVICE_UNAVAILABLE error envelope (503)",
-        "description": "REST error envelope emitted by sendRestError. `message` is static per status (per status and integration for 503 not configured); `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message.",
+        "description": "REST error envelope emitted by sendRestError. `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message. `message` is the fixed public text of the tag with names as parameters; with no tag, the HTTP status phrase (per status and integration for 503 not configured).",
         "required": [
           "error"
         ],
@@ -5058,6 +5163,8 @@
                 "type": "string",
                 "description": "Public machine-readable tag from the fixed set in `x-krci-reasons` (omitted when none applies). Unlisted values are never sent.",
                 "x-krci-reasons": [
+                  "archive_not_configured",
+                  "archive_unreachable",
                   "branch_not_specified",
                   "build_in_progress",
                   "build_pipeline_not_configured",
@@ -5068,16 +5175,21 @@
                   "codebase_not_found",
                   "git_server_not_found",
                   "gitlab_ci_not_supported",
+                  "invalid_input",
                   "list_truncated",
                   "malformed_trigger_template_label",
                   "managed_param_override",
+                  "permission_denied",
                   "pipeline_not_found",
-                  "trigger_template_not_found"
+                  "pipelinerun_not_found",
+                  "task_not_found",
+                  "trigger_template_not_found",
+                  "unauthenticated"
                 ]
               },
               "message": {
                 "type": "string",
-                "description": "Static per status; per status and integration for 503 not configured",
+                "description": "Fixed text of `reason` with names as parameters; with no `reason`, the HTTP status phrase (per status and integration for 503 not configured)",
                 "example": "Service Unavailable"
               }
             }
@@ -5093,7 +5205,7 @@
       "error.TIMEOUT": {
         "type": "object",
         "title": "TIMEOUT error envelope (408)",
-        "description": "REST error envelope emitted by sendRestError. `message` is static per status (per status and integration for 503 not configured); `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message.",
+        "description": "REST error envelope emitted by sendRestError. `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message. `message` is the fixed public text of the tag with names as parameters; with no tag, the HTTP status phrase (per status and integration for 503 not configured).",
         "required": [
           "error"
         ],
@@ -5114,6 +5226,8 @@
                 "type": "string",
                 "description": "Public machine-readable tag from the fixed set in `x-krci-reasons` (omitted when none applies). Unlisted values are never sent.",
                 "x-krci-reasons": [
+                  "archive_not_configured",
+                  "archive_unreachable",
                   "branch_not_specified",
                   "build_in_progress",
                   "build_pipeline_not_configured",
@@ -5124,16 +5238,21 @@
                   "codebase_not_found",
                   "git_server_not_found",
                   "gitlab_ci_not_supported",
+                  "invalid_input",
                   "list_truncated",
                   "malformed_trigger_template_label",
                   "managed_param_override",
+                  "permission_denied",
                   "pipeline_not_found",
-                  "trigger_template_not_found"
+                  "pipelinerun_not_found",
+                  "task_not_found",
+                  "trigger_template_not_found",
+                  "unauthenticated"
                 ]
               },
               "message": {
                 "type": "string",
-                "description": "Static per status; per status and integration for 503 not configured",
+                "description": "Fixed text of `reason` with names as parameters; with no `reason`, the HTTP status phrase (per status and integration for 503 not configured)",
                 "example": "Request Timeout"
               }
             }
@@ -5149,7 +5268,7 @@
       "error.TOO_MANY_REQUESTS": {
         "type": "object",
         "title": "TOO_MANY_REQUESTS error envelope (429)",
-        "description": "REST error envelope emitted by sendRestError. `message` is static per status (per status and integration for 503 not configured); `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message.",
+        "description": "REST error envelope emitted by sendRestError. `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message. `message` is the fixed public text of the tag with names as parameters; with no tag, the HTTP status phrase (per status and integration for 503 not configured).",
         "required": [
           "error"
         ],
@@ -5170,6 +5289,8 @@
                 "type": "string",
                 "description": "Public machine-readable tag from the fixed set in `x-krci-reasons` (omitted when none applies). Unlisted values are never sent.",
                 "x-krci-reasons": [
+                  "archive_not_configured",
+                  "archive_unreachable",
                   "branch_not_specified",
                   "build_in_progress",
                   "build_pipeline_not_configured",
@@ -5180,16 +5301,21 @@
                   "codebase_not_found",
                   "git_server_not_found",
                   "gitlab_ci_not_supported",
+                  "invalid_input",
                   "list_truncated",
                   "malformed_trigger_template_label",
                   "managed_param_override",
+                  "permission_denied",
                   "pipeline_not_found",
-                  "trigger_template_not_found"
+                  "pipelinerun_not_found",
+                  "task_not_found",
+                  "trigger_template_not_found",
+                  "unauthenticated"
                 ]
               },
               "message": {
                 "type": "string",
-                "description": "Static per status; per status and integration for 503 not configured",
+                "description": "Fixed text of `reason` with names as parameters; with no `reason`, the HTTP status phrase (per status and integration for 503 not configured)",
                 "example": "Too Many Requests"
               }
             }
@@ -5205,7 +5331,7 @@
       "error.UNAUTHORIZED": {
         "type": "object",
         "title": "UNAUTHORIZED error envelope (401)",
-        "description": "REST error envelope emitted by sendRestError. `message` is static per status (per status and integration for 503 not configured); `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message.",
+        "description": "REST error envelope emitted by sendRestError. `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message. `message` is the fixed public text of the tag with names as parameters; with no tag, the HTTP status phrase (per status and integration for 503 not configured).",
         "required": [
           "error"
         ],
@@ -5226,6 +5352,8 @@
                 "type": "string",
                 "description": "Public machine-readable tag from the fixed set in `x-krci-reasons` (omitted when none applies). Unlisted values are never sent.",
                 "x-krci-reasons": [
+                  "archive_not_configured",
+                  "archive_unreachable",
                   "branch_not_specified",
                   "build_in_progress",
                   "build_pipeline_not_configured",
@@ -5236,16 +5364,21 @@
                   "codebase_not_found",
                   "git_server_not_found",
                   "gitlab_ci_not_supported",
+                  "invalid_input",
                   "list_truncated",
                   "malformed_trigger_template_label",
                   "managed_param_override",
+                  "permission_denied",
                   "pipeline_not_found",
-                  "trigger_template_not_found"
+                  "pipelinerun_not_found",
+                  "task_not_found",
+                  "trigger_template_not_found",
+                  "unauthenticated"
                 ]
               },
               "message": {
                 "type": "string",
-                "description": "Static per status; per status and integration for 503 not configured",
+                "description": "Fixed text of `reason` with names as parameters; with no `reason`, the HTTP status phrase (per status and integration for 503 not configured)",
                 "example": "Unauthorized"
               }
             }
@@ -5261,7 +5394,7 @@
       "error.UNPROCESSABLE_CONTENT": {
         "type": "object",
         "title": "UNPROCESSABLE_CONTENT error envelope (422)",
-        "description": "REST error envelope emitted by sendRestError. `message` is static per status (per status and integration for 503 not configured); `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message.",
+        "description": "REST error envelope emitted by sendRestError. `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message. `message` is the fixed public text of the tag with names as parameters; with no tag, the HTTP status phrase (per status and integration for 503 not configured).",
         "required": [
           "error"
         ],
@@ -5282,6 +5415,8 @@
                 "type": "string",
                 "description": "Public machine-readable tag from the fixed set in `x-krci-reasons` (omitted when none applies). Unlisted values are never sent.",
                 "x-krci-reasons": [
+                  "archive_not_configured",
+                  "archive_unreachable",
                   "branch_not_specified",
                   "build_in_progress",
                   "build_pipeline_not_configured",
@@ -5292,16 +5427,21 @@
                   "codebase_not_found",
                   "git_server_not_found",
                   "gitlab_ci_not_supported",
+                  "invalid_input",
                   "list_truncated",
                   "malformed_trigger_template_label",
                   "managed_param_override",
+                  "permission_denied",
                   "pipeline_not_found",
-                  "trigger_template_not_found"
+                  "pipelinerun_not_found",
+                  "task_not_found",
+                  "trigger_template_not_found",
+                  "unauthenticated"
                 ]
               },
               "message": {
                 "type": "string",
-                "description": "Static per status; per status and integration for 503 not configured",
+                "description": "Fixed text of `reason` with names as parameters; with no `reason`, the HTTP status phrase (per status and integration for 503 not configured)",
                 "example": "Unprocessable Entity"
               }
             }
@@ -5317,7 +5457,7 @@
       "error.UNSUPPORTED_MEDIA_TYPE": {
         "type": "object",
         "title": "UNSUPPORTED_MEDIA_TYPE error envelope (415)",
-        "description": "REST error envelope emitted by sendRestError. `message` is static per status (per status and integration for 503 not configured); `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message.",
+        "description": "REST error envelope emitted by sendRestError. `reason` (when present) is a public machine-readable tag from a fixed set that consumers should key off rather than parsing the human message. `message` is the fixed public text of the tag with names as parameters; with no tag, the HTTP status phrase (per status and integration for 503 not configured).",
         "required": [
           "error"
         ],
@@ -5338,6 +5478,8 @@
                 "type": "string",
                 "description": "Public machine-readable tag from the fixed set in `x-krci-reasons` (omitted when none applies). Unlisted values are never sent.",
                 "x-krci-reasons": [
+                  "archive_not_configured",
+                  "archive_unreachable",
                   "branch_not_specified",
                   "build_in_progress",
                   "build_pipeline_not_configured",
@@ -5348,16 +5490,21 @@
                   "codebase_not_found",
                   "git_server_not_found",
                   "gitlab_ci_not_supported",
+                  "invalid_input",
                   "list_truncated",
                   "malformed_trigger_template_label",
                   "managed_param_override",
+                  "permission_denied",
                   "pipeline_not_found",
-                  "trigger_template_not_found"
+                  "pipelinerun_not_found",
+                  "task_not_found",
+                  "trigger_template_not_found",
+                  "unauthenticated"
                 ]
               },
               "message": {
                 "type": "string",
-                "description": "Static per status; per status and integration for 503 not configured",
+                "description": "Fixed text of `reason` with names as parameters; with no `reason`, the HTTP status phrase (per status and integration for 503 not configured)",
                 "example": "Unsupported Media Type"
               }
             }
