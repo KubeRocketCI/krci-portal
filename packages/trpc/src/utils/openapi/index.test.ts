@@ -3,7 +3,12 @@ import { generateOpenApiDocument, type OpenAPIObject } from "trpc-to-openapi";
 import { BUILD_MANAGED_PARAM_NAMES } from "@my-project/shared";
 import { appRouter } from "../../routers/index.js";
 import { REST_ERROR_REASONS } from "../restErrorReason/index.js";
-import { OPENAPI_DOCUMENT_OPTIONS, rewriteErrorEnvelopeSchemas } from "./index.js";
+import {
+  buildOpenApiDocument,
+  OPENAPI_DOCUMENT_OPTIONS,
+  rewriteErrorEnvelopeSchemas,
+  type OpenApiFragment,
+} from "./index.js";
 
 interface RewrittenSchema {
   type: string;
@@ -127,6 +132,99 @@ describe("rewriteErrorEnvelopeSchemas", () => {
     const schema = doc.components.schemas["error.UNKNOWN_CUSTOM_CODE"] as unknown as RewrittenSchema;
     expect(schema.example.error.code).toBe("UNKNOWN_CUSTOM_CODE");
     expect(schema.example.error.message).toBe("Internal Server Error");
+  });
+});
+
+const EMPTY_FRAGMENT: OpenApiFragment = { paths: {}, components: { schemas: {} } };
+
+describe("buildOpenApiDocument", () => {
+  const schemaTitles = (doc: OpenAPIObject) =>
+    Object.fromEntries(
+      Object.entries(doc.components?.schemas ?? {}).map(([name, schema]) => [
+        name,
+        (schema as { title?: string }).title,
+      ])
+    );
+
+  it("states the contract rule for clients", () => {
+    expect(buildOpenApiDocument(EMPTY_FRAGMENT).info.description).toBe(
+      "Contract rule: a client ignores unknown response fields and accepts an unknown enum value in a response."
+    );
+  });
+
+  it("has an error envelope schema with its HTTP status for each code the REST layer sends", () => {
+    const titles = schemaTitles(buildOpenApiDocument(EMPTY_FRAGMENT));
+
+    expect(titles).toMatchObject({
+      "error.BAD_REQUEST": "BAD_REQUEST error envelope (400)",
+      "error.UNAUTHORIZED": "UNAUTHORIZED error envelope (401)",
+      "error.FORBIDDEN": "FORBIDDEN error envelope (403)",
+      "error.NOT_FOUND": "NOT_FOUND error envelope (404)",
+      "error.TIMEOUT": "TIMEOUT error envelope (408)",
+      "error.CONFLICT": "CONFLICT error envelope (409)",
+      "error.UNPROCESSABLE_CONTENT": "UNPROCESSABLE_CONTENT error envelope (422)",
+      "error.TOO_MANY_REQUESTS": "TOO_MANY_REQUESTS error envelope (429)",
+      "error.CLIENT_CLOSED_REQUEST": "CLIENT_CLOSED_REQUEST error envelope (499)",
+      "error.INTERNAL_SERVER_ERROR": "INTERNAL_SERVER_ERROR error envelope (500)",
+      "error.BAD_GATEWAY": "BAD_GATEWAY error envelope (502)",
+      "error.SERVICE_UNAVAILABLE": "SERVICE_UNAVAILABLE error envelope (503)",
+      "error.GATEWAY_TIMEOUT": "GATEWAY_TIMEOUT error envelope (504)",
+    });
+  });
+
+  const fragmentWith = (path: string, ref: string): OpenApiFragment => ({
+    paths: {
+      [path]: {
+        get: {
+          operationId: "widgets-list",
+          responses: {
+            "200": { description: "ok", content: { "application/json": { schema: { $ref: ref } } } },
+            "502": {
+              description: "Bad gateway",
+              content: { "application/json": { schema: { $ref: "#/components/schemas/error.BAD_GATEWAY" } } },
+            },
+          },
+        },
+      },
+    },
+    components: { schemas: { WidgetList: { type: "object", properties: { items: { type: "array" } } } } },
+  });
+
+  it("merges the paths and schemas of the fragment", () => {
+    const doc = buildOpenApiDocument(fragmentWith("/v1/widgets/list", "#/components/schemas/WidgetList"));
+
+    expect(doc.paths?.["/v1/widgets/list"]?.get?.operationId).toBe("widgets-list");
+    expect(doc.components?.schemas?.WidgetList).toEqual({ type: "object", properties: { items: { type: "array" } } });
+    expect(doc.paths?.["/v1/pipelineruns/build"]?.post).toBeDefined();
+  });
+
+  it("rejects a fragment path that a procedure also has", () => {
+    expect(() => buildOpenApiDocument(fragmentWith("/v1/config", "#/components/schemas/WidgetList"))).toThrow(
+      "/v1/config"
+    );
+  });
+
+  it("rejects a fragment schema that the generator also makes", () => {
+    const fragment = fragmentWith("/v1/widgets/list", "#/components/schemas/WidgetList");
+    fragment.components.schemas["error.NOT_FOUND"] = { type: "object" };
+
+    expect(() => buildOpenApiDocument(fragment)).toThrow("error.NOT_FOUND");
+  });
+
+  it("rejects a $ref that does not resolve", () => {
+    expect(() => buildOpenApiDocument(fragmentWith("/v1/widgets/list", "#/components/schemas/Missing"))).toThrow(
+      "#/components/schemas/Missing"
+    );
+  });
+
+  it("lists paths and schemas by name", () => {
+    const doc = buildOpenApiDocument(fragmentWith("/v1/a-first", "#/components/schemas/WidgetList"));
+    const pathNames = Object.keys(doc.paths ?? {});
+    const schemaNames = Object.keys(doc.components?.schemas ?? {});
+
+    expect(pathNames[0]).toBe("/v1/a-first");
+    expect(pathNames).toEqual([...pathNames].sort());
+    expect(schemaNames).toEqual([...schemaNames].sort());
   });
 });
 

@@ -1,0 +1,3 @@
+# Relative paths resolve against this file's directory.
+severity-levels: .oasdiff-levels.txt
+allow-external-refs: false

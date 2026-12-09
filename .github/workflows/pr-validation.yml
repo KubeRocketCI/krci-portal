@@ -68,6 +68,17 @@ jobs:
       - name: Build packages
         run: pnpm build
 
+      - name: OpenAPI document drift check
+        run: |
+          pnpm --filter=trpc generate:openapi
+          changes="$(git status --porcelain --untracked-files=all -- packages/trpc/api)"
+          if [ -n "$changes" ]; then
+            echo "::error::packages/trpc/api differs from the generator output. Run 'pnpm generate:openapi' and commit the result."
+            echo "$changes"
+            git --no-pager diff -- packages/trpc/api | head -n 200
+            exit 1
+          fi
+
       - name: TypeScript validation
         run: pnpm tsc:check
 
@@ -79,3 +90,31 @@ jobs:
 
       - name: Run tests with coverage
         run: pnpm test:coverage
+
+  openapi-breaking:
+    name: OpenAPI Breaking Changes (report)
+    runs-on: ubuntu-latest
+    env:
+      OASDIFF_VERSION: 1.42.0
+      OASDIFF_SHA256: 38e86350eac8a1cb6e0dfe2e87b0fee04ebb44f552e2db693ce7284cbaed9462
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Install oasdiff
+        run: |
+          archive="$RUNNER_TEMP/oasdiff.tar.gz"
+          curl -fsSL -o "$archive" \
+            "https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
+          echo "${OASDIFF_SHA256}  ${archive}" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP" oasdiff
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Check the severity rules
+        run: bash scripts/openapi-breaking.sh --check-rules
+
+      - name: Compare with the document of the last release
+        run: bash scripts/openapi-breaking.sh

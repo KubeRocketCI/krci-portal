@@ -1,12 +1,14 @@
+import fs from "node:fs";
 import {
-  appRouter,
+  buildOpenApiDocument,
   createCaller,
   createContext,
-  OPENAPI_DOCUMENT_OPTIONS,
-  rewriteErrorEnvelopeSchemas,
+  ROUTES_WITHOUT_PROCEDURE_FILE,
   type CustomSession,
+  type OpenApiFragment,
   type RouterInput,
 } from "@my-project/trpc";
+import { fromMonorepoRoot } from "@/paths";
 import {
   k8sCodebaseConfig,
   type INotificationsStore,
@@ -31,7 +33,6 @@ import {
 } from "./sca-helpers.js";
 import { sendRestError } from "./rest-errors.js";
 import { TRPCError } from "@trpc/server";
-import { generateOpenApiDocument } from "trpc-to-openapi";
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 
 /**
@@ -814,12 +815,19 @@ export function registerOpenApi(
   // ---------------------------------------------------------------------------
 
   if (process.env.NODE_ENV !== "production") {
-    const openApiDocument = generateOpenApiDocument(
-      appRouter,
-      OPENAPI_DOCUMENT_OPTIONS
+    const openApiDocument = buildOpenApiDocument(
+      JSON.parse(
+        fs.readFileSync(
+          fromMonorepoRoot(
+            "packages",
+            "trpc",
+            "api",
+            ROUTES_WITHOUT_PROCEDURE_FILE
+          ),
+          "utf8"
+        )
+      ) as OpenApiFragment
     );
-
-    rewriteErrorEnvelopeSchemas(openApiDocument);
 
     // `/v1/internal/events` is a raw Fastify route (see `internalEvents.ts`),
     // invisible to trpc-to-openapi, so its document entry is hand-authored.

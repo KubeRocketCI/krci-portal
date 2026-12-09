@@ -32,10 +32,25 @@ interface OpenApiDocument {
   paths: Record<string, Record<string, unknown>>;
 }
 
+const REST_V1_PREFIX = "/rest/v1/";
+
+const ROUTES_OUTSIDE_CONTRACT: Record<string, string> = {
+  "POST /rest/v1/internal/events":
+    "Ingestion for the in-cluster Argo Events Sensor with a shared-secret header; no API client calls it.",
+  "GET /rest/v1/openapi.json":
+    "Serves the document itself, in development only.",
+};
+
 /** The route groups `production/index.ts` registers. */
-function buildApp(clientRoot: string): FastifyInstance {
+function buildApp(clientRoot: string, routes: string[] = []): FastifyInstance {
   const app = Fastify({ logger: false });
   const options = createRegisterOpenApiOptions();
+
+  app.addHook("onRoute", (route) => {
+    if (!route.url.startsWith(REST_V1_PREFIX)) return;
+    const methods = Array.isArray(route.method) ? route.method : [route.method];
+    for (const method of methods) routes.push(`${method} ${route.url}`);
+  });
 
   registerClientApp(app, { root: clientRoot, apiPrefix: "/api" });
   registerInternalEventsRoute(app, {
@@ -46,38 +61,49 @@ function buildApp(clientRoot: string): FastifyInstance {
   return app;
 }
 
+function documentOperations(document: OpenApiDocument): string[] {
+  return Object.entries(document.paths).flatMap(([documentPath, pathItem]) => {
+    const url =
+      OPENAPI_DOCUMENT_OPTIONS.baseUrl +
+      documentPath.replace(/\{(\w+)\}/g, ":$1");
+    return OPERATION_METHODS.filter(
+      (method) => pathItem[method.toLowerCase()] !== undefined
+    ).map((method) => `${method} ${url}`);
+  });
+}
+
 /** `METHOD /rest/...` of every operation of the document that no route serves. */
 function unservedOperations(
   app: FastifyInstance,
   document: OpenApiDocument
 ): string[] {
-  const unserved: string[] = [];
+  return documentOperations(document).filter((operation) => {
+    const [method, url] = operation.split(" ");
+    return !app.hasRoute({ method, url });
+  });
+}
 
-  for (const [documentPath, pathItem] of Object.entries(document.paths)) {
-    // `{resultUid}` in the document is `:resultUid` in the route.
-    const url =
-      OPENAPI_DOCUMENT_OPTIONS.baseUrl +
-      documentPath.replace(/\{(\w+)\}/g, ":$1");
-
-    for (const method of OPERATION_METHODS) {
-      if (pathItem[method.toLowerCase()] === undefined) continue;
-      if (!app.hasRoute({ method, url })) {
-        unserved.push(`${method} ${url}`);
-      }
-    }
-  }
-
-  return unserved;
+function readCommittedDocument(): OpenApiDocument {
+  return JSON.parse(
+    fs.readFileSync(
+      fromMonorepoRoot("packages", "trpc", "api", "openapi.json"),
+      "utf8"
+    )
+  );
 }
 
 let clientRoot: string;
 let app: FastifyInstance;
+let registeredRoutes: string[];
 
 beforeAll(async () => {
   clientRoot = fs.mkdtempSync(path.join(os.tmpdir(), "client-dist-"));
   fs.writeFileSync(path.join(clientRoot, "index.html"), INDEX_HTML);
-  app = buildApp(clientRoot);
+  const routes: string[] = [];
+  app = buildApp(clientRoot, routes);
   await app.ready();
+  // Fastify adds a HEAD route for each GET route.
+  registeredRoutes = routes.filter((route) => !route.startsWith("HEAD "));
 });
 
 afterAll(async () => {
@@ -97,14 +123,24 @@ describe("REST routes of the OpenAPI document", () => {
   });
 
   it("serves every operation of packages/trpc/api/openapi.json", () => {
-    const document: OpenApiDocument = JSON.parse(
-      fs.readFileSync(
-        fromMonorepoRoot("packages", "trpc", "api", "openapi.json"),
-        "utf8"
-      )
+    expect(unservedOperations(app, readCommittedDocument())).toEqual([]);
+  });
+
+  it("documents every route under /rest/v1/ in packages/trpc/api/openapi.json", () => {
+    const documented = new Set(documentOperations(readCommittedDocument()));
+    const undocumented = registeredRoutes.filter(
+      (route) => !documented.has(route) && !(route in ROUTES_OUTSIDE_CONTRACT)
     );
 
-    expect(unservedOperations(app, document)).toEqual([]);
+    expect(undocumented).toEqual([]);
+  });
+
+  it("lists only registered routes as outside the contract", () => {
+    expect(
+      Object.keys(ROUTES_OUTSIDE_CONTRACT).filter(
+        (route) => !registeredRoutes.includes(route)
+      )
+    ).toEqual([]);
   });
 });
 
