@@ -33,6 +33,15 @@ describe("worstOf and needsAttention", () => {
 });
 
 describe("compareCandidates", () => {
+  it("puts the lower order first of equal counts, before the name: the order of the caller's answer", () => {
+    const rows = [
+      { ...scan("a-third-party-image", { High: 1 }), order: 1 },
+      { ...scan("z-own-image", { High: 1 }), order: 0 },
+    ].sort(compareCandidates);
+
+    expect(rows.map((row) => row.name)).toEqual(["z-own-image", "a-third-party-image"]);
+  });
+
   it("puts Critical 1 before High 200", () => {
     const rows = [scan("high", { High: 200 }), scan("critical", { Critical: 1 })].sort(compareCandidates);
 

@@ -9,7 +9,7 @@ import {
 import type { SelectOption } from "@/core/components/form";
 import { environmentLabel, placeLabel } from "../utils";
 import { VULNERABILITY_FILTER_DEFAULTS } from "./constants";
-import { ALL, type FindingFilterValues } from "./types";
+import { ALL, type FilterFormValues, type FindingFilterValues, type LevelOrAll } from "./types";
 
 export type ScopeData = Extract<FindingsScope, { state: "data" }>;
 
@@ -31,12 +31,15 @@ const LEVEL_VIEWS: Record<DefectDojoLevel, LevelView> = {
   runtime: { place: true, project: false, states: RUNTIME_FINDING_STATES, scans: false },
 };
 
-/** Exposed Secrets shows both of its lists at once: no control is hidden, and Mitigated stays (the Runtime list is left unasked). */
+/**
+ * Both scopes at once, for Exposed Secrets (both of its lists) and the Findings Overview at All: no control is hidden,
+ * and Mitigated stays (the Runtime part is left unasked).
+ */
 const BOTH_LISTS_VIEW: LevelView = { place: true, project: true, states: DEFECTDOJO_FINDING_STATES, scans: false };
 
-/** What a level shows. No level is Exposed Secrets, which has none. */
-export function levelView(level?: DefectDojoLevel): LevelView {
-  return level ? LEVEL_VIEWS[level] : BOTH_LISTS_VIEW;
+/** What a level shows. No level (Exposed Secrets) and All (the Findings Overview) show both scopes. */
+export function levelView(level?: LevelOrAll): LevelView {
+  return level && level !== ALL ? LEVEL_VIEWS[level] : BOTH_LISTS_VIEW;
 }
 
 /**
@@ -46,7 +49,7 @@ export function levelView(level?: DefectDojoLevel): LevelView {
 export interface ValueRule {
   name: string;
   reset: unknown;
-  inert: (view: LevelView, values: Partial<FindingFilterValues>) => boolean;
+  inert: (view: LevelView, values: Partial<FilterFormValues>) => boolean;
 }
 
 /** A text of spaces only. It filters nothing, so it is no Search; a text that ends in a space is one (the box keeps what is typed). */
@@ -83,9 +86,9 @@ const isSet = (value: unknown, reset: unknown) =>
  * click reach the same state.
  */
 export function normalizeFindingValues(
-  values: Partial<FindingFilterValues>,
+  values: Partial<FilterFormValues>,
   rules: readonly ValueRule[] = VALUE_RULES
-): Partial<FindingFilterValues> {
+): Partial<Omit<FindingFilterValues, "level">> {
   const view = levelView(values.level);
   const patch: Record<string, unknown> = {};
 
@@ -95,7 +98,7 @@ export function normalizeFindingValues(
     }
   }
 
-  return patch as Partial<FindingFilterValues>;
+  return patch as Partial<Omit<FindingFilterValues, "level">>;
 }
 
 /** The text a list request searches for: trimmed, and none for an empty text or one the server would refuse. */

@@ -30,3 +30,12 @@ export function SecretFilter({ children }: { children: ReactNode }) {
     </FindingFilterProvider>
   );
 }
+
+export function OverviewFilter({ children }: { children: ReactNode }) {
+  return (
+    <FindingFilterProvider kind="overview">
+      {children}
+      <UrlSearch />
+    </FindingFilterProvider>
+  );
+}

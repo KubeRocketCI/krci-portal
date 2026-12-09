@@ -165,11 +165,40 @@ export function createNavigationConfig(clusterName: string, namespace: string, i
       title: "Security",
       icon: Shield,
       defaultRoute: {
-        to: PATH_SCA_FULL,
+        to: PATH_SECURITY_OVERVIEW_FULL,
         params: clusterDefaultParams,
       },
       groupRoute: routeSecurity,
       children: [
+        {
+          title: "Findings",
+          children: [
+            {
+              title: "Findings Overview",
+              icon: Shield,
+              route: {
+                to: PATH_SECURITY_OVERVIEW_FULL,
+                params: clusterDefaultParams,
+              },
+            },
+            {
+              title: "Vulnerabilities",
+              icon: ShieldAlert,
+              route: {
+                to: PATH_VULNERABILITIES_FULL,
+                params: clusterDefaultParams,
+              },
+            },
+            {
+              title: "Exposed Secrets",
+              icon: KeyRound,
+              route: {
+                to: PATH_EXPOSED_SECRETS_FULL,
+                params: clusterDefaultParams,
+              },
+            },
+          ],
+        },
         {
           title: "SCA",
           children: [
@@ -199,35 +228,6 @@ export function createNavigationConfig(clusterName: string, namespace: string, i
               icon: Box,
               route: {
                 to: PATH_SAST_FULL,
-                params: clusterDefaultParams,
-              },
-            },
-          ],
-        },
-        {
-          title: "Findings",
-          children: [
-            {
-              title: "Findings Overview",
-              icon: Shield,
-              route: {
-                to: PATH_SECURITY_OVERVIEW_FULL,
-                params: clusterDefaultParams,
-              },
-            },
-            {
-              title: "Vulnerabilities",
-              icon: ShieldAlert,
-              route: {
-                to: PATH_VULNERABILITIES_FULL,
-                params: clusterDefaultParams,
-              },
-            },
-            {
-              title: "Exposed Secrets",
-              icon: KeyRound,
-              route: {
-                to: PATH_EXPOSED_SECRETS_FULL,
                 params: clusterDefaultParams,
               },
             },

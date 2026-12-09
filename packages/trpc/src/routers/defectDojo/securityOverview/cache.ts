@@ -17,8 +17,8 @@ export interface OverviewCache<T> {
 }
 
 /**
- * A cache of the overview's DefectDojo reads. One value serves every caller: the portal reads DefectDojo with one
- * token, and the value holds no Kubernetes data.
+ * A cache of the overview's DefectDojo reads. One value serves every caller whose key matches: the portal reads
+ * DefectDojo with one token, and a read that depends on what the caller reads in Kubernetes puts that in its key.
  */
 export function createOverviewCache<T>(): OverviewCache<T> {
   const cache = new TtlCache<DefectDojoResult<T>>({

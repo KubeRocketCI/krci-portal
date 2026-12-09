@@ -79,10 +79,18 @@ describe("createNavigationConfig — Security section", () => {
     children?: NavNode[];
   }
 
-  const findingsItems = () =>
-    (createNavigationConfig("test-cluster", "test-namespace") as NavNode[])
-      .find((item) => item.title === "Security")
-      ?.children?.find((group) => group.title === "Findings")?.children ?? [];
+  const securitySection = () =>
+    (createNavigationConfig("test-cluster", "test-namespace") as (NavNode & { defaultRoute?: { to?: string } })[]).find(
+      (item) => item.title === "Security"
+    );
+
+  const findingsItems = () => securitySection()?.children?.find((group) => group.title === "Findings")?.children ?? [];
+
+  it("puts Findings first, and opens the Findings Overview from the Security heading", () => {
+    expect(securitySection()?.children?.[0]?.title).toBe("Findings");
+    const overview = findingsItems().find((item) => item.title === "Findings Overview");
+    expect(securitySection()?.defaultRoute?.to).toBe(overview?.route?.to);
+  });
 
   it("groups Findings Overview, Vulnerabilities and Exposed Secrets under Findings, each on its kept URL", () => {
     expect(findingsItems().map((item) => [item.title, item.route?.to])).toEqual([

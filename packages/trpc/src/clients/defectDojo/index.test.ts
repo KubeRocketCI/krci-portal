@@ -461,6 +461,32 @@ describe("listTests", () => {
     expect(result.state === "data" && result.data.find((test) => test.id === 63)).toMatchObject({ closed: true });
   });
 
+  it("finds the tests that carry one of several tags alone: every test of the clusters, of either report kind", async () => {
+    const clusterTags = ["k8s-cluster:in-cluster", "k8s-cluster:remote-cluster"];
+    const result = await createClient().listTests({ tags: [], anyTags: clusterTags });
+
+    expect(
+      result.state === "data" && result.data.every((test) => test.tags.some((tag) => clusterTags.includes(tag)))
+    ).toBe(true);
+    expect(result.state === "data" && result.data.find((test) => test.id === 33)?.tags).toContain(
+      "report-kind:exposedsecretreport"
+    );
+    expect(result.state === "data" && result.data.find((test) => test.id === 63)).toMatchObject({ closed: true });
+    expect(server.requests.map((request) => request.key)).toEqual([
+      expect.stringContaining("tags=k8s-cluster%3Ain-cluster%2Ck8s-cluster%3Aremote-cluster"),
+    ]);
+    expect(server.requests[0]?.key).not.toContain("tags__and");
+  });
+
+  it("answers noScanData to a filter with neither all nor any tags, without a request: it would list every test", async () => {
+    const none = await createClient().listTests({ tags: [] });
+    const empty = await createClient().listTests({ tags: [], anyTags: [] });
+
+    expect(none).toEqual({ state: "noScanData" });
+    expect(empty).toEqual({ state: "noScanData" });
+    expect(server.requests).toEqual([]);
+  });
+
   it("answers noScanData to a Product Type that holds none of the tests", async () => {
     const result = await createClient({ productType: "Platform" }).listTests({ tags: GO_CODEBASE_TAGS });
 
@@ -512,6 +538,19 @@ describe("hasTests", () => {
 
     expect(result).toEqual({ state: "data", data: false });
     expect(server.requests).toEqual([]);
+  });
+
+  it("looks for a test by one of several tags alone, and asks nothing for neither", async () => {
+    const anyOnly = await createClient().hasTests({
+      tags: [],
+      anyTags: ["k8s-cluster:in-cluster", "k8s-cluster:remote-cluster"],
+    });
+    expect(server.requests).toHaveLength(1);
+    const neither = await createClient().hasTests({ tags: [] });
+
+    expect(anyOnly).toEqual({ state: "data", data: true });
+    expect(neither).toEqual({ state: "data", data: false });
+    expect(server.requests).toHaveLength(1);
   });
 });
 

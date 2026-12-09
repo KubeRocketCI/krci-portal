@@ -34,7 +34,10 @@
                 "Medium": 0,
                 "Low": 0,
                 "Info": 0
-              }
+              },
+              "lastUpload": "2026-11-23T10:36:34.423361Z",
+              "notRunning": false,
+              "secretsScanned": false
             }
           },
           {
@@ -48,19 +51,22 @@
             "product": {
               "url": "https://defectdojo.example.test/asset/4",
               "vulnerabilities": {
-                "Critical": 4,
+                "Critical": 3,
                 "High": 4,
-                "Medium": 7,
-                "Low": 2,
-                "Info": 0
+                "Medium": 4,
+                "Low": 1,
+                "Info": 21
               },
               "secrets": {
-                "Critical": 0,
+                "Critical": 1,
                 "High": 1,
-                "Medium": 1,
+                "Medium": 0,
                 "Low": 0,
                 "Info": 0
-              }
+              },
+              "lastUpload": "2026-12-09T10:42:50.963832Z",
+              "notRunning": false,
+              "secretsScanned": true
             }
           },
           {
@@ -86,8 +92,21 @@
                 "Medium": 0,
                 "Low": 0,
                 "Info": 0
-              }
+              },
+              "lastUpload": "2026-11-30T10:21:31.122574Z",
+              "notRunning": false,
+              "secretsScanned": false
             }
+          },
+          {
+            "cluster": "in-cluster",
+            "namespace": "krci-csdgfs-dev",
+            "environment": {
+              "cdPipeline": "csdgfs",
+              "stage": "dev"
+            },
+            "managed": false,
+            "product": null
           },
           {
             "cluster": "in-cluster",
@@ -98,10 +117,10 @@
               "url": "https://defectdojo.example.test/asset/1",
               "vulnerabilities": {
                 "Critical": 15,
-                "High": 178,
+                "High": 180,
                 "Medium": 0,
                 "Low": 0,
-                "Info": 562
+                "Info": 574
               },
               "secrets": {
                 "Critical": 0,
@@ -109,7 +128,10 @@
                 "Medium": 0,
                 "Low": 0,
                 "Info": 0
-              }
+              },
+              "lastUpload": "2026-12-08T11:05:26.932909Z",
+              "notRunning": false,
+              "secretsScanned": true
             }
           },
           {
@@ -120,11 +142,11 @@
             "product": {
               "url": "https://defectdojo.example.test/asset/2",
               "vulnerabilities": {
-                "Critical": 0,
-                "High": 30,
+                "Critical": 9,
+                "High": 186,
                 "Medium": 0,
                 "Low": 0,
-                "Info": 74
+                "Info": 157
               },
               "secrets": {
                 "Critical": 0,
@@ -132,7 +154,10 @@
                 "Medium": 0,
                 "Low": 0,
                 "Info": 0
-              }
+              },
+              "lastUpload": "2026-12-09T18:32:53.892079Z",
+              "notRunning": false,
+              "secretsScanned": true
             }
           },
           {
@@ -155,7 +180,10 @@
                 "Medium": 0,
                 "Low": 0,
                 "Info": 0
-              }
+              },
+              "lastUpload": "2026-12-08T11:05:56.002128Z",
+              "notRunning": false,
+              "secretsScanned": true
             }
           },
           {
@@ -165,64 +193,13 @@
               "cdPipeline": "demo",
               "stage": "prod"
             },
-            "managed": false,
-            "product": null
-          }
-        ],
-        "secretsTruncated": false
-      }
-    },
-    "falsePositive": {
-      "input": {
-        "namespace": "krci",
-        "state": "falsePositive"
-      },
-      "output": {
-        "state": "data",
-        "defaultClusters": ["in-cluster", "remote-cluster"],
-        "stageClusters": ["in-cluster", "remote-cluster"],
-        "clusters": ["in-cluster", "remote-cluster"],
-        "namespaces": [
-          {
-            "cluster": "in-cluster",
-            "namespace": "krci-demo-dev",
-            "environment": {
-              "cdPipeline": "demo",
-              "stage": "dev"
-            },
             "managed": true,
             "product": {
-              "url": "https://defectdojo.example.test/asset/4",
+              "url": "https://defectdojo.example.test/asset/16",
               "vulnerabilities": {
                 "Critical": 0,
-                "High": 0,
-                "Medium": 0,
-                "Low": 0,
-                "Info": 0
-              },
-              "secrets": {
-                "Critical": 0,
-                "High": 1,
-                "Medium": 0,
-                "Low": 0,
-                "Info": 0
-              }
-            }
-          },
-          {
-            "cluster": "in-cluster",
-            "namespace": "krci-demo-qa",
-            "environment": {
-              "cdPipeline": "demo",
-              "stage": "qa"
-            },
-            "managed": true,
-            "product": {
-              "url": "https://defectdojo.example.test/asset/5",
-              "vulnerabilities": {
-                "Critical": 0,
-                "High": 0,
-                "Medium": 0,
+                "High": 2,
+                "Medium": 1,
                 "Low": 0,
                 "Info": 0
               },
@@ -232,113 +209,11 @@
                 "Medium": 0,
                 "Low": 0,
                 "Info": 0
-              }
-            }
-          },
-          {
-            "cluster": "in-cluster",
-            "namespace": "krci-other-dev",
-            "environment": {
-              "cdPipeline": "demo",
-              "stage": "shadow"
-            },
-            "managed": false,
-            "product": {
-              "url": "https://defectdojo.example.test/asset/6",
-              "vulnerabilities": {
-                "Critical": 0,
-                "High": 0,
-                "Medium": 0,
-                "Low": 0,
-                "Info": 0
               },
-              "secrets": {
-                "Critical": 0,
-                "High": 0,
-                "Medium": 0,
-                "Low": 0,
-                "Info": 0
-              }
+              "lastUpload": "2026-11-24T12:29:38.103580Z",
+              "notRunning": false,
+              "secretsScanned": false
             }
-          },
-          {
-            "cluster": "in-cluster",
-            "namespace": "argocd",
-            "environment": null,
-            "managed": false,
-            "product": {
-              "url": "https://defectdojo.example.test/asset/1",
-              "vulnerabilities": {
-                "Critical": 0,
-                "High": 1,
-                "Medium": 0,
-                "Low": 0,
-                "Info": 0
-              },
-              "secrets": {
-                "Critical": 0,
-                "High": 0,
-                "Medium": 0,
-                "Low": 0,
-                "Info": 0
-              }
-            }
-          },
-          {
-            "cluster": "in-cluster",
-            "namespace": "krci",
-            "environment": null,
-            "managed": false,
-            "product": {
-              "url": "https://defectdojo.example.test/asset/2",
-              "vulnerabilities": {
-                "Critical": 0,
-                "High": 0,
-                "Medium": 0,
-                "Low": 0,
-                "Info": 0
-              },
-              "secrets": {
-                "Critical": 0,
-                "High": 0,
-                "Medium": 0,
-                "Low": 0,
-                "Info": 0
-              }
-            }
-          },
-          {
-            "cluster": "in-cluster",
-            "namespace": "krci-security",
-            "environment": null,
-            "managed": false,
-            "product": {
-              "url": "https://defectdojo.example.test/asset/3",
-              "vulnerabilities": {
-                "Critical": 0,
-                "High": 0,
-                "Medium": 0,
-                "Low": 0,
-                "Info": 0
-              },
-              "secrets": {
-                "Critical": 0,
-                "High": 0,
-                "Medium": 0,
-                "Low": 0,
-                "Info": 0
-              }
-            }
-          },
-          {
-            "cluster": "remote-cluster",
-            "namespace": "krci-demo-prod",
-            "environment": {
-              "cdPipeline": "demo",
-              "stage": "prod"
-            },
-            "managed": false,
-            "product": null
           }
         ],
         "secretsTruncated": false
@@ -357,6 +232,7 @@
           {
             "codebase": "krci-gitops",
             "known": true,
+            "defaultBranch": "main",
             "scans": [
               {
                 "ref": {
@@ -420,6 +296,7 @@
           {
             "codebase": "test-go-app",
             "known": true,
+            "defaultBranch": "main",
             "scans": [
               {
                 "ref": {
@@ -430,13 +307,13 @@
                 },
                 "ownImage": false,
                 "version": "",
-                "date": "2026-11-23T10:09:17.193799Z",
+                "date": "2026-12-01T13:02:03.562480Z",
                 "testUrl": "https://defectdojo.example.test/test/48",
                 "counts": {
                   "Critical": 0,
-                  "High": 1,
+                  "High": 0,
                   "Medium": 0,
-                  "Low": 1,
+                  "Low": 0,
                   "Info": 0
                 }
               },
@@ -449,11 +326,11 @@
                 },
                 "ownImage": false,
                 "version": "",
-                "date": "2026-11-23T10:09:17.537070Z",
+                "date": "2026-12-01T13:02:03.672185Z",
                 "testUrl": "https://defectdojo.example.test/test/49",
                 "counts": {
                   "Critical": 0,
-                  "High": 1,
+                  "High": 0,
                   "Medium": 0,
                   "Low": 0,
                   "Info": 0
@@ -506,20 +383,38 @@
                 },
                 "ownImage": false,
                 "version": "",
-                "date": "2026-11-23T13:17:35.378285Z",
-                "testUrl": "https://defectdojo.example.test/test/51",
+                "date": "2026-12-01T13:02:38.549552Z",
+                "testUrl": "https://defectdojo.example.test/test/81",
                 "counts": {
                   "Critical": 0,
-                  "High": 1,
-                  "Medium": 1,
+                  "High": 0,
+                  "Medium": 0,
+                  "Low": 0,
+                  "Info": 0
+                }
+              },
+              {
+                "ref": {
+                  "level": "image",
+                  "branch": "main",
+                  "scanner": "Anchore Grype",
+                  "image": "busybox"
+                },
+                "ownImage": false,
+                "version": "",
+                "date": "2026-12-01T13:02:38.673607Z",
+                "testUrl": "https://defectdojo.example.test/test/82",
+                "counts": {
+                  "Critical": 0,
+                  "High": 3,
+                  "Medium": 0,
                   "Low": 0,
                   "Info": 0
                 }
               }
             ]
           }
-        ],
-        "unscanned": []
+        ]
       }
     },
     "falsePositive": {
@@ -533,6 +428,7 @@
           {
             "codebase": "krci-gitops",
             "known": true,
+            "defaultBranch": "main",
             "scans": [
               {
                 "ref": {
@@ -596,6 +492,7 @@
           {
             "codebase": "test-go-app",
             "known": true,
+            "defaultBranch": "main",
             "scans": [
               {
                 "ref": {
@@ -606,7 +503,7 @@
                 },
                 "ownImage": false,
                 "version": "",
-                "date": "2026-11-23T10:09:17.193799Z",
+                "date": "2026-12-01T13:02:03.562480Z",
                 "testUrl": "https://defectdojo.example.test/test/48",
                 "counts": {
                   "Critical": 0,
@@ -625,7 +522,7 @@
                 },
                 "ownImage": false,
                 "version": "",
-                "date": "2026-11-23T10:09:17.537070Z",
+                "date": "2026-12-01T13:02:03.672185Z",
                 "testUrl": "https://defectdojo.example.test/test/49",
                 "counts": {
                   "Critical": 0,
@@ -682,8 +579,27 @@
                 },
                 "ownImage": false,
                 "version": "",
-                "date": "2026-11-23T13:17:35.378285Z",
-                "testUrl": "https://defectdojo.example.test/test/51",
+                "date": "2026-12-01T13:02:38.549552Z",
+                "testUrl": "https://defectdojo.example.test/test/81",
+                "counts": {
+                  "Critical": 0,
+                  "High": 0,
+                  "Medium": 0,
+                  "Low": 0,
+                  "Info": 0
+                }
+              },
+              {
+                "ref": {
+                  "level": "image",
+                  "branch": "main",
+                  "scanner": "Anchore Grype",
+                  "image": "busybox"
+                },
+                "ownImage": false,
+                "version": "",
+                "date": "2026-12-01T13:02:38.673607Z",
+                "testUrl": "https://defectdojo.example.test/test/82",
                 "counts": {
                   "Critical": 0,
                   "High": 0,
@@ -694,8 +610,7 @@
               }
             ]
           }
-        ],
-        "unscanned": []
+        ]
       }
     },
     "mitigated": {
@@ -709,6 +624,7 @@
           {
             "codebase": "krci-gitops",
             "known": true,
+            "defaultBranch": "main",
             "scans": [
               {
                 "ref": {
@@ -772,6 +688,7 @@
           {
             "codebase": "test-go-app",
             "known": true,
+            "defaultBranch": "main",
             "scans": [
               {
                 "ref": {
@@ -782,13 +699,13 @@
                 },
                 "ownImage": false,
                 "version": "",
-                "date": "2026-11-23T10:09:17.193799Z",
+                "date": "2026-12-01T13:02:03.562480Z",
                 "testUrl": "https://defectdojo.example.test/test/48",
                 "counts": {
                   "Critical": 0,
-                  "High": 0,
+                  "High": 1,
                   "Medium": 0,
-                  "Low": 0,
+                  "Low": 1,
                   "Info": 0
                 }
               },
@@ -801,11 +718,11 @@
                 },
                 "ownImage": false,
                 "version": "",
-                "date": "2026-11-23T10:09:17.537070Z",
+                "date": "2026-12-01T13:02:03.672185Z",
                 "testUrl": "https://defectdojo.example.test/test/49",
                 "counts": {
                   "Critical": 0,
-                  "High": 0,
+                  "High": 1,
                   "Medium": 0,
                   "Low": 0,
                   "Info": 0
@@ -858,8 +775,27 @@
                 },
                 "ownImage": false,
                 "version": "",
-                "date": "2026-11-23T13:17:35.378285Z",
-                "testUrl": "https://defectdojo.example.test/test/51",
+                "date": "2026-12-01T13:02:38.549552Z",
+                "testUrl": "https://defectdojo.example.test/test/81",
+                "counts": {
+                  "Critical": 0,
+                  "High": 0,
+                  "Medium": 0,
+                  "Low": 0,
+                  "Info": 0
+                }
+              },
+              {
+                "ref": {
+                  "level": "image",
+                  "branch": "main",
+                  "scanner": "Anchore Grype",
+                  "image": "busybox"
+                },
+                "ownImage": false,
+                "version": "",
+                "date": "2026-12-01T13:02:38.673607Z",
+                "testUrl": "https://defectdojo.example.test/test/82",
                 "counts": {
                   "Critical": 0,
                   "High": 0,
@@ -870,8 +806,7 @@
               }
             ]
           }
-        ],
-        "unscanned": []
+        ]
       }
     }
   },

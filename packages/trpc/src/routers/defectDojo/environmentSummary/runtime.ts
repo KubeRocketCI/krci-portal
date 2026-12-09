@@ -25,12 +25,16 @@ export type OpenRuntimeTests =
 
 type RunningRuntimeTests = Extract<OpenRuntimeTests, { state: "running" }>;
 
-/** `tags`: the namespace tags. A CI scan may carry them too; only the security operator's tests are the runtime. */
+/**
+ * `tags`: the namespace tags, or `anyTags`: the cluster tags of several namespaces. A CI scan may carry them too; only
+ * the security operator's tests are the runtime.
+ */
 export async function readRuntimeTests(
   source: Pick<EnvironmentSummarySource, "listTests">,
-  tags: readonly string[]
+  tags: readonly string[],
+  anyTags?: readonly string[]
 ): Promise<DefectDojoTest[]> {
-  return (dataOf(await source.listTests({ tags })) ?? []).filter((test) => test.level === "runtime");
+  return (dataOf(await source.listTests({ tags, anyTags })) ?? []).filter((test) => test.level === "runtime");
 }
 
 function isSecretsTest(test: DefectDojoTest): boolean {

@@ -39,6 +39,14 @@ describe("CellLink", () => {
     expect(textNode).toHaveClass("line-clamp-1");
   });
 
+  it("gives a link with an icon no padding of the Button's size", () => {
+    render(<CellExternalLink href="#" icon={Box} text="With icon" />);
+
+    const link = screen.getByRole("link", { name: "With icon" });
+    expect(link).toHaveClass("has-[>svg]:px-0");
+    expect(link).not.toHaveClass("has-[>svg]:px-3");
+  });
+
   it("merges className onto the Button", () => {
     render(<CellExternalLink href="#" text="Foo" className="custom-class" />);
 

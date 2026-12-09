@@ -283,6 +283,8 @@ await record(platformFindings({ scope: tagged(tags(GO_TAGS[1])), testTypeIds: [g
 await record(platformFindings({ scope: tagged(tags(EXPOSED_SECRET_REPORT), BED_CLUSTERS) }));
 await record(productsByTagTextRequest("k8s-cluster:", FIRST_PAGE));
 await record(testsRequest({ tagFilter: tags(VULNERABILITY_REPORT), anyTagFilter: BED_CLUSTERS }, FIRST_PAGE));
+// The runtime tests of every namespace product, by the tag of its cluster alone: the Security overview reads them.
+await record(testsRequest({ anyTagFilter: BED_CLUSTERS }, FIRST_PAGE));
 await record(
   testsRequest({ tagFilter: tags(VULNERABILITY_REPORT), anyTagFilter: tags("k8s-cluster:no-such-cluster") }, FIRST_PAGE)
 );

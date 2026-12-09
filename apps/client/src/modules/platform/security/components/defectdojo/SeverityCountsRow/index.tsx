@@ -16,8 +16,11 @@ export interface SeverityCountsRowProps {
   activeOnly?: boolean;
   /** The severities to print, in this order: `["Critical", "High"]` for the figures that ask for action now. */
   only?: readonly DefectDojoSeverity[];
-  /** The text before a chip: the letter ("C", the default) or the word ("Critical"). */
-  labelStyle?: "initial" | "name";
+  /**
+   * The text of a chip: the letter before it ("C", the default), the word before it ("Critical"), or the word in it,
+   * the soft chip of a ranked row ("Critical 3"). A zero and a dash keep the word before them.
+   */
+  labelStyle?: "initial" | "name" | "inside";
   /**
    * Where the chip of a severity leads: the label and the chip are then one link. A zero and a dash are never links.
    * Leave it out inside a card that is one link: its chips are inert.
@@ -43,8 +46,25 @@ export function SeverityCountsRow({
     <div role="group" aria-label={label} className={cn("flex flex-wrap items-center gap-x-3 gap-y-1", className)}>
       {severities.map((severity) => {
         const count = counts ? counts[severity] : null;
-        const text = labelStyle === "name" ? severity : severity.charAt(0);
+        const text = labelStyle === "initial" ? severity.charAt(0) : severity;
         const link = count ? linkFor?.(severity) : undefined;
+
+        if (labelStyle === "inside" && count) {
+          return (
+            <Fragment key={severity}>
+              <SeverityCountBadge
+                severity={severity}
+                count={count}
+                label={severity}
+                tone="soft"
+                size="sm"
+                link={link}
+                expanded={link && `${severity} ${count}`}
+                ariaLabel={link ? undefined : `${severity}: ${count}`}
+              />{" "}
+            </Fragment>
+          );
+        }
 
         // The spaces are not drawn between flex items, but they keep the words of the text apart, as in the names.
         const item = link ? (

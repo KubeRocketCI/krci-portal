@@ -47,6 +47,42 @@ describe("SeverityCountsRow", () => {
     expect(screen.getByRole("img", { name: "Low: 0" })).toBeInTheDocument();
   });
 
+  it("prints the word in the chip of each severity with a finding, named as with the word before it", () => {
+    render(<SeverityCountsRow counts={{ ...TESTBED_COUNTS, Low: 0 }} label={LABEL} labelStyle="inside" activeOnly />);
+
+    const group = screen.getByRole("group", { name: LABEL });
+    expect(
+      within(group)
+        .getAllByRole("img")
+        .map((chip) => [chip.textContent, chip.getAttribute("aria-label")])
+    ).toEqual([
+      ["Critical 3", "Critical: 3"],
+      ["High 4", "High: 4"],
+      ["Medium 4", "Medium: 4"],
+      ["Info 21", "Info: 21"],
+    ]);
+  });
+
+  it("makes each chip with the word in it one link, named by its text and its target", () => {
+    render(
+      <SeverityCountsRow
+        counts={TESTBED_COUNTS}
+        label={LABEL}
+        labelStyle="inside"
+        only={["Critical", "High"]}
+        linkFor={linkFor}
+      />
+    );
+
+    const links = screen.getAllByRole("link");
+    expect(links.map((link) => [link.textContent, link.getAttribute("aria-label")])).toEqual([
+      ["Critical 3", "Critical 3, vulnerabilities of krci-demo-dev"],
+      ["High 4", "High 4, vulnerabilities of krci-demo-dev"],
+    ]);
+    // The word is in the chip: no element holds it apart, as the word before a chip does.
+    expect(within(links[0]).queryByText("Critical")).not.toBeInTheDocument();
+  });
+
   it("prints only the given severities, in their order, by name", () => {
     render(<SeverityCountsRow counts={TESTBED_COUNTS} label={LABEL} only={["High", "Critical"]} labelStyle="name" />);
 
