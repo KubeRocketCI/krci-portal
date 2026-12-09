@@ -1,5 +1,10 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { environmentSummarySchema, type EnvironmentSummary, type EnvironmentSummaryInput } from "@my-project/shared";
+import {
+  environmentSummarySchema,
+  type EnvironmentSummary,
+  type EnvironmentSummaryData,
+  type EnvironmentSummaryInput,
+} from "@my-project/shared";
 import { withAppProviders } from "@sb/index";
 import { environmentSummaryKey } from "../hooks/useEnvironmentSummary";
 import testbed from "./testbed.json";
@@ -11,6 +16,14 @@ export type RecordedStage = keyof typeof testbed.stages;
 export interface Answer {
   input: EnvironmentSummaryInput;
   summary: EnvironmentSummary;
+}
+
+/** The answer of an Environment whose namespace product is known: where a story asserts what it holds. */
+export function dataOf({ summary }: Answer): EnvironmentSummaryData {
+  if (summary.state !== "data") {
+    throw new Error(`The answer is ${summary.state}, not data`);
+  }
+  return summary;
 }
 
 /**

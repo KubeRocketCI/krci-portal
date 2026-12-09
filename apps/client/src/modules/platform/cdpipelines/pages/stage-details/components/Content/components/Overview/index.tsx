@@ -16,7 +16,7 @@ import {
 } from "@my-project/shared";
 import KubernetesIcon from "@/assets/icons/k8s/kubernetes.svg?react";
 import { Activity, Zap, Shield, Settings, Workflow } from "lucide-react";
-import { EnvironmentSecuritySummary } from "./components/EnvironmentSecuritySummary";
+import { EnvironmentSecurity } from "./components/EnvironmentSecurity";
 
 export const Overview = () => {
   const params = routeStageDetails.useParams();
@@ -124,7 +124,7 @@ export const Overview = () => {
         </Card>
       </div>
 
-      <EnvironmentSecuritySummary
+      <EnvironmentSecurity
         environment={{ namespace: params.namespace, cdPipeline: params.cdPipeline, stage: params.stage }}
         clusterName={params.clusterName}
       />

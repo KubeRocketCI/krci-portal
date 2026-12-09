@@ -345,12 +345,13 @@ describe("hasActiveEnvironmentFindings", () => {
     container: "demo",
     image: null,
     state: "running",
+    date: "2026-11-23T10:00:00Z",
     ...found,
   });
 
   it.each([
     ["no report", { vulnerabilities: null, secrets: null }],
-    ["no vulnerability report and no active secret", { vulnerabilities: null, secrets: 0 }],
+    ["no vulnerability report and no active secret", { vulnerabilities: null, secrets: NO_FINDING_COUNTS }],
     [
       "a vulnerability report without a finding and no secret report",
       { vulnerabilities: NO_FINDING_COUNTS, secrets: null },
@@ -360,8 +361,12 @@ describe("hasActiveEnvironmentFindings", () => {
   });
 
   it.each([
-    ["an exposed secret without a vulnerability report", { vulnerabilities: null, secrets: 1 }],
-    ["an Info vulnerability only", { vulnerabilities: { ...NO_FINDING_COUNTS, Info: 1 }, secrets: 0 }],
+    [
+      "an exposed secret without a vulnerability report",
+      { vulnerabilities: null, secrets: { ...NO_FINDING_COUNTS, Low: 1 } },
+    ],
+    ["an Info vulnerability only", { vulnerabilities: { ...NO_FINDING_COUNTS, Info: 1 }, secrets: NO_FINDING_COUNTS }],
+    ["an Info exposed secret only", { vulnerabilities: NO_FINDING_COUNTS, secrets: { ...NO_FINDING_COUNTS, Info: 1 } }],
   ])("is true for %s", (_, found) => {
     expect(hasActiveEnvironmentFindings(container(found))).toBe(true);
   });
@@ -371,9 +376,15 @@ describe("isRunningEnvironmentContainer", () => {
   it("tells a running container from one whose tests are all closed", () => {
     const place = { workload: "deployment.demo", container: "demo", image: null };
 
-    expect(isRunningEnvironmentContainer({ ...place, state: "running", vulnerabilities: null, secrets: null })).toBe(
-      true
-    );
+    expect(
+      isRunningEnvironmentContainer({
+        ...place,
+        state: "running",
+        date: "2026-11-23T10:00:00Z",
+        vulnerabilities: null,
+        secrets: null,
+      })
+    ).toBe(true);
     expect(isRunningEnvironmentContainer({ ...place, state: "notRunning" })).toBe(false);
   });
 });

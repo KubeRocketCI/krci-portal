@@ -125,6 +125,7 @@ describe("defectDojo.getEnvironmentSummary", () => {
           vulnerabilities: countsOf({ Critical: 1, High: 2, Low: 1 }),
           secrets: countsOf({ High: 1 }),
           secretsTruncated: false,
+          secretsScanned: true,
           lastUpload: "2026-11-23T10:00:00Z",
         },
         containers: { scanned: 1, withoutCodebase: 0, notRunning: 0 },
@@ -132,19 +133,84 @@ describe("defectDojo.getEnvironmentSummary", () => {
           {
             codebase: "demo-app",
             state: "data",
+            lastUpload: "2026-11-23T10:00:00Z",
             containers: [
               {
                 workload: "deployment.demo-app",
                 container: "demo-app",
                 image: DEMO_IMAGE,
                 state: "running",
+                date: "2026-11-23T10:00:00Z",
                 vulnerabilities: countsOf({ Critical: 1, High: 2, Low: 1 }),
-                secrets: 1,
+                secrets: countsOf({ High: 1 }),
               },
             ],
           },
         ],
       });
+    });
+
+    it("dates a running container by the newest of its open tests, and its application by the newest of its running containers", async () => {
+      givenTests([
+        [devTest(10, { updated: "2026-11-20T10:00:00Z" }), ["High"]],
+        [devTest(11, { reportKind: "exposedsecretreport", updated: "2026-11-22T10:00:00Z" }), []],
+        [devTest(20, { workload: "deployment.worker", container: "worker", updated: "2026-11-21T10:00:00Z" }), []],
+        [
+          devTest(30, { workload: "deployment.old", container: "old", buildId: "", updated: "2026-11-25T10:00:00Z" }),
+          ["Critical"],
+        ],
+      ]);
+
+      const [application] = (await getData()).applications ?? [];
+
+      expect(
+        application.containers.map((container) => [
+          container.container,
+          container.state === "running" ? container.date : container.state,
+        ])
+      ).toEqual([
+        ["demo-app", "2026-11-22T10:00:00Z"],
+        ["worker", "2026-11-21T10:00:00Z"],
+        ["old", "notRunning"],
+      ]);
+      // The stopped container uploaded last, and counts for nothing.
+      expect(application.lastUpload).toBe("2026-11-22T10:00:00Z");
+    });
+
+    it("has no last upload for an application with no running container", async () => {
+      givenTests([[devTest(10, { buildId: "" }), ["High"]]]);
+
+      const { applications } = await getData();
+
+      expect(applications).toMatchObject([{ codebase: "demo-app", state: "notRunning", lastUpload: null }]);
+    });
+
+    it("gives the exposed secrets of a container by severity, apart from its vulnerabilities", async () => {
+      givenTests([
+        [devTest(10), ["Low"]],
+        [devTest(11, { reportKind: "exposedsecretreport" }), ["Critical", "High", "High"]],
+      ]);
+
+      const [application] = (await getData()).applications ?? [];
+
+      expect(application.containers).toMatchObject([
+        { state: "running", vulnerabilities: countsOf({ Low: 1 }), secrets: countsOf({ Critical: 1, High: 2 }) },
+      ]);
+    });
+
+    it("tells a container with no exposed-secrets scan from one whose scan found none", async () => {
+      givenTests([
+        [devTest(10), ["Low"]],
+        [devTest(20, { workload: "deployment.worker", container: "worker" }), ["Low"]],
+        [devTest(21, { workload: "deployment.worker", container: "worker", reportKind: "exposedsecretreport" }), []],
+      ]);
+
+      const [application] = (await getData()).applications ?? [];
+
+      expect(application.containers).toMatchObject([
+        { container: "demo-app", secrets: null },
+        { container: "worker", secrets: countsOf({}) },
+      ]);
     });
 
     it("is clean when its running containers hold no active finding, and the summary says so with the last upload", async () => {
@@ -155,14 +221,21 @@ describe("defectDojo.getEnvironmentSummary", () => {
 
       const { runtime, applications } = await getData();
 
-      expect(runtime).toEqual({ state: "clean", url: DEV.url, lastUpload: "2026-11-24T08:00:00Z" });
+      expect(runtime).toEqual({
+        state: "clean",
+        url: DEV.url,
+        lastUpload: "2026-11-24T08:00:00Z",
+        secretsScanned: true,
+      });
       expect(applications?.[0]).toMatchObject({ codebase: "demo-app", state: "clean" });
     });
 
     it("has no scan data when no container carries its Application", async () => {
       givenTests([[devTest(10, { application: null }), ["High"]]]);
 
-      expect((await getData()).applications).toEqual([{ codebase: "demo-app", state: "noScanData", containers: [] }]);
+      expect((await getData()).applications).toEqual([
+        { codebase: "demo-app", state: "noScanData", lastUpload: null, containers: [] },
+      ]);
     });
 
     it("is not running when every test of its containers is closed, which then counts nothing", async () => {
@@ -177,6 +250,7 @@ describe("defectDojo.getEnvironmentSummary", () => {
         {
           codebase: "demo-app",
           state: "notRunning",
+          lastUpload: null,
           containers: [
             { workload: "deployment.demo-app", container: "demo-app", image: DEMO_IMAGE, state: "notRunning" },
           ],
@@ -340,6 +414,38 @@ describe("defectDojo.getEnvironmentSummary", () => {
     });
   });
 
+  describe("secretsScanned", () => {
+    it.each([
+      ["data", ["High"]],
+      ["clean", []],
+    ] as const)("is true in the %s state when the namespace has an open exposed-secrets scan", async (state, found) => {
+      givenTests([
+        [devTest(10), [...found]],
+        [devTest(11, { reportKind: "exposedsecretreport" }), []],
+      ]);
+
+      expect((await getData()).runtime).toMatchObject({ state, secretsScanned: true });
+    });
+
+    it.each([
+      ["data", ["High"]],
+      ["clean", []],
+    ] as const)("is false in the %s state when the namespace has no exposed-secrets scan", async (state, found) => {
+      givenTests([[devTest(10), [...found]]]);
+
+      expect((await getData()).runtime).toMatchObject({ state, secretsScanned: false });
+    });
+
+    it("is false when the only exposed-secrets scan is closed", async () => {
+      givenTests([
+        [devTest(10), ["High"]],
+        [devTest(11, { reportKind: "exposedsecretreport", buildId: "" }), ["Critical"]],
+      ]);
+
+      expect((await getData()).runtime).toMatchObject({ state: "data", secretsScanned: false });
+    });
+  });
+
   describe("the Stage and its Applications", () => {
     it("reads the namespace of a Stage on a remote cluster by the cluster tag in lower case", async () => {
       givenCluster([
@@ -404,19 +510,57 @@ describe("defectDojo.getEnvironmentSummary", () => {
       expect(await getSummary()).toEqual({ state: outage });
     });
 
-    it("costs the tests list, one count of the product, the secrets list and a count per open test of the Stage's own Applications", async () => {
+    // The budget of a cold load is 4 plus 2 per running container. The fake counts 3 plus 2: it does not model the
+    // client's lookup of the Product Type, which the first read of a tag scope makes and caches.
+    it.each([1, 3])(
+      "costs the tests list, one count of the product, the secrets list and 2 counts per running container: %i running",
+      async (running) => {
+        const containers = Array.from({ length: running }, (_, index) => ({
+          workload: `deployment.app-${index}`,
+          container: `app-${index}`,
+        }));
+        const defectDojo = givenTests([
+          ...containers.flatMap((container, index): [DefectDojoTest, ["High"]][] => [
+            [devTest(100 + index * 2, container), ["High"]],
+            [devTest(101 + index * 2, { ...container, reportKind: "exposedsecretreport" }), ["High"]],
+          ]),
+          // Containers of no codebase and containers that stopped cost no count of their own.
+          [devTest(20, { application: null, workload: "deployment.redis", container: "redis" }), ["Low"]],
+          [devTest(21, { workload: "deployment.old", container: "old", buildId: "" }), ["Low"]],
+        ]);
+        const reads = spyOnReads(defectDojo);
+
+        await getData();
+
+        expect(reads.reduce((total, read) => total + read.mock.calls.length, 0)).toBe(3 + 2 * running);
+      }
+    );
+
+    it("reads an Environment whose namespace is not named after its Deployment and itself by that namespace", async () => {
+      const product = makeNamespaceProduct(8, "in-cluster", "team-sandbox");
+      givenCluster([makeStage({ namespace: "team-sandbox" }), makeApplication()]);
       const defectDojo = givenTests([
-        [devTest(10), ["High"]],
-        [devTest(11, { reportKind: "exposedsecretreport" }), ["High"]],
-        [devTest(20, { application: null, workload: "deployment.redis", container: "redis" }), ["Low"]],
-        [devTest(21, { application: null, workload: "deployment.nginx", container: "nginx" }), ["Low"]],
+        [devTest(10, { namespace: "team-sandbox" }, product), ["High"]],
+        [devTest(11, { namespace: "team-sandbox", reportKind: "exposedsecretreport" }, product), ["Low"]],
+        // The namespace the names would build holds findings of its own: they are not the Stage's.
+        [devTest(12, { namespace: "demo-dev", workload: "deployment.other", container: "other" }), ["Critical"]],
       ]);
-      const reads = spyOnReads(defectDojo);
+      const listTests = vi.spyOn(defectDojo, "listTests");
 
-      await getData();
+      const { place, runtime, applications } = await getData();
 
-      // At most 3 + the two open tests of demo-app: the workloads without a codebase cost no request of their own.
-      expect(reads.reduce((total, read) => total + read.mock.calls.length, 0)).toBeLessThanOrEqual(5);
+      expect(listTests).toHaveBeenCalledWith({ tags: ["k8s-cluster:in-cluster", "k8s-namespace:team-sandbox"] });
+      expect(place).toEqual({ cluster: "in-cluster", namespace: "team-sandbox" });
+      expect(runtime).toMatchObject({
+        state: "data",
+        url: product.url,
+        vulnerabilities: countsOf({ High: 1 }),
+        secrets: countsOf({ Low: 1 }),
+      });
+      // The Application of the Stage is found by its `app` tag among the containers of that namespace.
+      expect(
+        applications?.map(({ codebase, containers }) => [codebase, containers.map(({ container }) => container)])
+      ).toEqual([["demo-app", ["demo-app"]]]);
     });
   });
 });

@@ -13,29 +13,46 @@
             "state": "data",
             "url": "https://defectdojo.example.test/asset/4",
             "vulnerabilities": {
-              "Critical": 4,
+              "Critical": 3,
               "High": 4,
-              "Medium": 7,
-              "Low": 2,
-              "Info": 0
+              "Medium": 4,
+              "Low": 1,
+              "Info": 21
             },
             "secrets": {
-              "Critical": 0,
+              "Critical": 1,
               "High": 1,
-              "Medium": 1,
+              "Medium": 0,
               "Low": 0,
               "Info": 0
             },
             "secretsTruncated": false,
-            "lastUpload": "2026-11-24T12:33:56.267170Z"
+            "secretsScanned": true,
+            "lastUpload": "2026-12-09T10:42:50.963832Z"
           }
         },
         {
           "stage": "qa",
           "runtime": {
-            "state": "clean",
+            "state": "data",
             "url": "https://defectdojo.example.test/asset/5",
-            "lastUpload": "2026-11-30T09:49:55.395990Z"
+            "vulnerabilities": {
+              "Critical": 1,
+              "High": 1,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "secrets": {
+              "Critical": 0,
+              "High": 0,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "secretsTruncated": false,
+            "secretsScanned": false,
+            "lastUpload": "2026-11-30T10:21:31.122574Z"
           }
         },
         {
@@ -58,6 +75,7 @@
               "Info": 0
             },
             "secretsTruncated": false,
+            "secretsScanned": false,
             "lastUpload": "2026-11-24T12:29:38.103580Z"
           }
         },
@@ -81,6 +99,7 @@
               "Info": 0
             },
             "secretsTruncated": false,
+            "secretsScanned": false,
             "lastUpload": "2026-11-23T10:36:34.423361Z"
           }
         },
@@ -94,7 +113,7 @@
           "stage": "stopped",
           "runtime": {
             "state": "notRunning",
-            "url": "https://defectdojo.example.test/asset/4"
+            "url": "https://defectdojo.example.test/asset/8"
           }
         }
       ]

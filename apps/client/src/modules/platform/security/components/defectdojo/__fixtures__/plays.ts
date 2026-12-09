@@ -14,6 +14,24 @@ export const bodyRows = (table: Scope): HTMLElement[] => table.getAllByRole("row
 export const buttonLabels = (scope: Scope): (string | null)[] =>
   scope.getAllByRole("button").map((button: HTMLElement) => button.textContent);
 
+/** Focus opens a tooltip at once: it holds each of `lines`, and closes when the trigger loses focus. */
+export async function expectTooltipOnFocus(trigger: HTMLElement, lines: readonly (string | RegExp)[]): Promise<void> {
+  trigger.focus();
+  const tooltip = await waitFor(() => within(document.body).getByRole("tooltip"));
+  for (const line of lines) {
+    await expect(tooltip).toHaveTextContent(line);
+  }
+  trigger.blur();
+  await waitFor(() => expect(within(document.body).queryByRole("tooltip")).not.toBeInTheDocument());
+}
+
+/** No element of `root` is underlined: the computed `text-decoration-line` of it and of each descendant is none. */
+export async function expectNoUnderline(root: HTMLElement): Promise<void> {
+  for (const element of [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))]) {
+    await expect(getComputedStyle(element).textDecorationLine).toBe("none");
+  }
+}
+
 export const FORBIDDEN_MESSAGE = "Kubernetes API request failed: 403 Forbidden. stages is forbidden for this user";
 
 export const chipLabels = (group: HTMLElement): (string | null)[] =>

@@ -72,9 +72,9 @@ export function runtimeOf(
   const read = withSecrets ? secrets : NO_SECRETS;
   const counts = splitOffSecrets(productIds, productCounts, read);
   if (!hasActiveFindings(counts.vulnerabilities) && !hasActiveFindings(counts.secrets)) {
-    return { state: "clean", url, lastUpload };
+    return { state: "clean", url, lastUpload, secretsScanned: withSecrets };
   }
-  return { state: "data", url, ...counts, secretsTruncated: read.truncated, lastUpload };
+  return { state: "data", url, ...counts, secretsTruncated: read.truncated, secretsScanned: withSecrets, lastUpload };
 }
 
 /** The runtime of one namespace, its exposed secrets read from a list of its own. */

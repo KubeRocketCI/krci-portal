@@ -1,8 +1,7 @@
-import { findingsVerdict, NO_FINDING_COUNTS, type SeverityCounts } from "@my-project/shared";
+import { findingsVerdict, NO_FINDING_COUNTS } from "@my-project/shared";
 import { describe, expect, it } from "vitest";
+import { severityCounts as counts } from "../../shared/__fixtures__/severityCounts";
 import { toSecurityStatus } from "./toSecurityStatus";
-
-const counts = (partial: Partial<SeverityCounts>): SeverityCounts => ({ ...NO_FINDING_COUNTS, ...partial });
 
 describe("toSecurityStatus", () => {
   it("maps a target with findings to its two parts and the newest upload", () => {

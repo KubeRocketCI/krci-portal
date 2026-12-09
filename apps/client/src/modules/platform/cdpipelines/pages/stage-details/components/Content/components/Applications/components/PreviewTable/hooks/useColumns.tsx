@@ -10,6 +10,7 @@ import { IngressHeadColumn } from "../../columns/IngressHead";
 import { NameColumn } from "../../columns/Name";
 import { PodsColumn } from "../../columns/Pods";
 import { SecurityColumn } from "../../columns/Security";
+import { placeSecurityColumn } from "../../columns/Security/securityColumnPlacement";
 import { StatusColumn } from "../../columns/Status";
 import { ValuesOverridePreviewColumn } from "../../columns/ValuesOverridePreview";
 import { ValuesOverridePreviewHeadColumn } from "../../columns/ValuesOverridePreviewHead";
@@ -27,7 +28,20 @@ export const useColumns = (): TableColumn<StageAppCodebaseCombinedData>[] => {
   return React.useMemo(() => {
     const environment = { namespace, cdPipeline, stage: stageName };
 
-    return [
+    const securityColumn: TableColumn<StageAppCodebaseCombinedData> = {
+      id: columnNames.SECURITY,
+      label: "Security",
+      data: {
+        render: ({ data: { appCodebase } }) => (
+          <SecurityColumn environment={environment} clusterName={clusterName} codebase={appCodebase.metadata.name} />
+        ),
+      },
+      cell: {
+        baseWidth: 20,
+      },
+    };
+
+    const columns: TableColumn<StageAppCodebaseCombinedData>[] = [
       {
         id: columnNames.NAME,
         label: "Application",
@@ -58,18 +72,6 @@ export const useColumns = (): TableColumn<StageAppCodebaseCombinedData>[] => {
         },
         cell: {
           baseWidth: 25,
-        },
-      },
-      {
-        id: columnNames.SECURITY,
-        label: "Security",
-        data: {
-          render: ({ data: { appCodebase } }) => (
-            <SecurityColumn environment={environment} clusterName={clusterName} codebase={appCodebase.metadata.name} />
-          ),
-        },
-        cell: {
-          baseWidth: 20,
         },
       },
       {
@@ -119,5 +121,7 @@ export const useColumns = (): TableColumn<StageAppCodebaseCombinedData>[] => {
         },
       },
     ];
+
+    return placeSecurityColumn(columns, securityColumn);
   }, [shouldShowPodsColumn, gitOpsValuesLink, clusterName, namespace, cdPipeline, stageName]);
 };

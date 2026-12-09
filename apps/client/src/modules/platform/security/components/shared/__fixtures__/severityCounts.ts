@@ -1,5 +1,8 @@
-import type { SeverityCounts } from "@my-project/shared";
+import { NO_FINDING_COUNTS, type SeverityCounts } from "@my-project/shared";
 import { LABEL_FLOOR_PX } from "../StackedProgressBar/layout";
+
+/** Counts with a zero for every severity that is not in `found`. */
+export const severityCounts = (found: Partial<SeverityCounts>): SeverityCounts => ({ ...NO_FINDING_COUNTS, ...found });
 
 /** The Runtime findings of the testbed's Environment demo / dev, and its exposed secrets. */
 export const TESTBED_COUNTS: SeverityCounts = { Critical: 3, High: 4, Medium: 4, Low: 1, Info: 21 };

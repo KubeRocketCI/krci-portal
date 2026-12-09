@@ -23,8 +23,8 @@ export const CHIP_LINK_CLASS =
   "group/chip cursor-pointer underline-offset-4 outline-none hover:[text-decoration-line:var(--chip-link-decoration,underline)] focus-visible:ring-2 focus-visible:ring-ring";
 
 /**
- * Turns the hover underline of every chip link inside off, at any depth: for a card or a summary row. A table keeps
- * the underline.
+ * Turns the hover underline of every chip link inside off, at any depth: for a card or a summary row, and for a table
+ * cell that sets it. A table keeps the underline otherwise.
  */
 export const PLAIN_CHIP_LINKS_CLASS = "[--chip-link-decoration:none]";
 

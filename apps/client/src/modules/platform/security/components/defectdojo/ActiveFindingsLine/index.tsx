@@ -1,4 +1,4 @@
-import { hasActiveEnvironmentFindings, hasActiveFindings, type SeverityCounts } from "@my-project/shared";
+import { hasActiveFindings, type SeverityCounts } from "@my-project/shared";
 import { TextWithTooltip } from "@/core/components/TextWithTooltip";
 import { plural } from "@/core/utils/format/plural";
 import { DEFECTDOJO_STATE_TEXT } from "../constants";
@@ -26,7 +26,7 @@ export function ActiveFindingsLine({ vulnerabilities, secrets, label, chipsClass
       {secrets > 0 && (
         <TextWithTooltip text={plural(secrets, "secret")} className="text-destructive text-xs font-medium" />
       )}
-      {vulnerabilities !== null && !hasActiveEnvironmentFindings({ vulnerabilities, secrets }) && (
+      {vulnerabilities !== null && !hasActiveFindings(vulnerabilities) && secrets === 0 && (
         <TextWithTooltip text={DEFECTDOJO_STATE_TEXT.clean} className="text-muted-foreground text-xs" />
       )}
     </>

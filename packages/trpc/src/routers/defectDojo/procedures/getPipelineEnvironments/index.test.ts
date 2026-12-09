@@ -108,6 +108,7 @@ describe("defectDojo.getPipelineEnvironments", () => {
             vulnerabilities: countsOf({ Critical: 1, High: 2 }),
             secrets: countsOf({ High: 1 }),
             secretsTruncated: false,
+            secretsScanned: true,
             lastUpload: UPLOAD,
           },
         },
@@ -119,6 +120,7 @@ describe("defectDojo.getPipelineEnvironments", () => {
             vulnerabilities: countsOf({ Low: 1 }),
             secrets: countsOf({}),
             secretsTruncated: false,
+            secretsScanned: false,
             lastUpload: UPLOAD,
           },
         },
@@ -130,6 +132,7 @@ describe("defectDojo.getPipelineEnvironments", () => {
             vulnerabilities: countsOf({ Medium: 1 }),
             secrets: countsOf({}),
             secretsTruncated: false,
+            secretsScanned: false,
             lastUpload: UPLOAD,
           },
         },
@@ -170,7 +173,7 @@ describe("defectDojo.getPipelineEnvironments", () => {
 
       expect(qa).toEqual({
         stage: "qa",
-        runtime: { state: "clean", url: QA.url, lastUpload: "2026-11-24T08:00:00Z" },
+        runtime: { state: "clean", url: QA.url, lastUpload: "2026-11-24T08:00:00Z", secretsScanned: true },
       });
     });
 
@@ -280,6 +283,23 @@ describe("defectDojo.getPipelineEnvironments", () => {
       await getData();
 
       expect(listsRead).not.toHaveBeenCalled();
+    });
+
+    it("flags an Environment as scanned only when its own namespace has an open ExposedSecretReport test", async () => {
+      givenTests([
+        [makeProductRuntimeTest(DEV, { id: 10 }), ["Low"]],
+        [makeProductRuntimeTest(DEV, { id: 11, reportKind: "exposedsecretreport" }), []],
+        [makeProductRuntimeTest(QA, { id: 20 }), ["Medium"]],
+        [makeProductRuntimeTest(PROD, { id: 30 }), []],
+        [makeProductRuntimeTest(PROD, { id: 31, reportKind: "exposedsecretreport", buildId: "" }), []],
+      ]);
+
+      const [dev, qa, prod] = await getData();
+
+      // Dev has a scan that found nothing: its secrets are 0. Qa has none, and prod only a closed one.
+      expect(dev.runtime).toMatchObject({ state: "data", secrets: countsOf({}), secretsScanned: true });
+      expect(qa.runtime).toMatchObject({ state: "data", secretsScanned: false });
+      expect(prod.runtime).toMatchObject({ state: "clean", secretsScanned: false });
     });
 
     it("say the list is cut for the Environments that read it", async () => {

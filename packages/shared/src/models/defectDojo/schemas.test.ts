@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { FINDING_SEARCH_MAX_LENGTH, PLATFORM_LIST_DEFAULT_PAGE_SIZE } from "./constants.js";
 import {
   environmentSummaryInputSchema,
+  environmentSummarySchema,
   exposedSecretsInputSchema,
   findingsScopeSchema,
   pipelineEnvironmentsInputSchema,
@@ -39,7 +40,12 @@ describe("pipelineEnvironmentsSchema", () => {
         { stage: "stopped", runtime: { state: "notRunning", url: "https://dd.example.test/asset/9" } },
         {
           stage: "qa",
-          runtime: { state: "clean", url: "https://dd.example.test/asset/5", lastUpload: "2026-11-23T10:00:00Z" },
+          runtime: {
+            state: "clean",
+            url: "https://dd.example.test/asset/5",
+            lastUpload: "2026-11-23T10:00:00Z",
+            secretsScanned: false,
+          },
         },
       ],
     };
@@ -51,6 +57,78 @@ describe("pipelineEnvironmentsSchema", () => {
         environments: [{ stage: "dev", runtime: { state: "unreachable" } }],
       }).success
     ).toBe(false);
+  });
+});
+
+describe("environmentSummarySchema", () => {
+  const counts = { Critical: 0, High: 1, Medium: 0, Low: 0, Info: 0 };
+  const upload = "2026-11-23T10:00:00Z";
+  const stopped = { workload: "deployment.old", container: "old", image: null, state: "notRunning" };
+  const running = {
+    workload: "deployment.demo",
+    container: "demo",
+    image: null,
+    state: "running",
+    date: upload,
+    vulnerabilities: counts,
+    secrets: counts,
+  };
+  const answer = (
+    container: unknown,
+    runtime: unknown = { state: "clean", url: "u", lastUpload: upload, secretsScanned: true }
+  ) => ({
+    state: "data",
+    place: { cluster: "in-cluster", namespace: "demo-dev" },
+    runtime,
+    containers: { scanned: 1, withoutCodebase: 0, notRunning: 0 },
+    applications: [{ codebase: "demo", state: "data", lastUpload: upload, containers: [container] }],
+  });
+
+  it("gives a running container its date and its exposed secrets by severity", () => {
+    expect(environmentSummarySchema.parse(answer(running))).toEqual(answer(running));
+    expect(environmentSummarySchema.safeParse(answer({ ...running, secrets: 1 })).success).toBe(false);
+    expect(environmentSummarySchema.safeParse(answer({ ...running, date: undefined })).success).toBe(false);
+  });
+
+  it("takes an exposed-secrets scan that is not there as null, and a stopped container with neither date nor counts", () => {
+    expect(environmentSummarySchema.safeParse(answer({ ...running, secrets: null })).success).toBe(true);
+    expect(environmentSummarySchema.safeParse(answer(stopped)).success).toBe(true);
+  });
+
+  it("gives an Application its last upload, null while none of its containers runs", () => {
+    const summary = answer(stopped);
+    const [application] = summary.applications;
+
+    expect(
+      environmentSummarySchema.safeParse({ ...summary, applications: [{ ...application, lastUpload: null }] }).success
+    ).toBe(true);
+    expect(
+      environmentSummarySchema.safeParse({
+        ...summary,
+        applications: [{ ...application, lastUpload: undefined }],
+      }).success
+    ).toBe(false);
+  });
+
+  it.each([
+    ["clean", { state: "clean", url: "u", lastUpload: upload }],
+    [
+      "data",
+      {
+        state: "data",
+        url: "u",
+        vulnerabilities: counts,
+        secrets: counts,
+        secretsTruncated: false,
+        lastUpload: upload,
+      },
+    ],
+  ])("says in the %s runtime whether an exposed-secrets scan exists", (_, runtime) => {
+    const answerOf = (secretsScanned: unknown) => answer(running, { ...runtime, secretsScanned });
+
+    expect(environmentSummarySchema.safeParse(answerOf(true)).success).toBe(true);
+    expect(environmentSummarySchema.safeParse(answerOf(false)).success).toBe(true);
+    expect(environmentSummarySchema.safeParse(answerOf(undefined)).success).toBe(false);
   });
 });
 
