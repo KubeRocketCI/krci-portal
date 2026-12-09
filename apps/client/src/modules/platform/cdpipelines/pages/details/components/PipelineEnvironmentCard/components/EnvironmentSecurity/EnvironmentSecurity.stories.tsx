@@ -1,6 +1,6 @@
 // Data: the answer of `defectDojo.getPipelineEnvironments` recorded on the testbed for CDPipeline demo (see
-// cdpipelines/pages/details/__fixtures__/seed.ts), seeded under the key of the hook. The story whose name ends in
-// Synthetic uses data derived from the recording (see synthetic.ts): the testbed lacks that state.
+// cdpipelines/pages/details/__fixtures__/seed.ts), seeded under the key of the hook. The stories whose names end in
+// Synthetic use data derived from the recording (see synthetic.ts): the testbed lacks those states.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ReactNode } from "react";
 import { expect, waitFor, within } from "storybook/test";
@@ -11,7 +11,10 @@ import {
   recordedOutage,
   seeded,
 } from "@/modules/platform/cdpipelines/pages/details/__fixtures__/seed";
-import { syntheticSecretsCut } from "@/modules/platform/cdpipelines/pages/details/__fixtures__/synthetic";
+import {
+  syntheticClean,
+  syntheticSecretsCut,
+} from "@/modules/platform/cdpipelines/pages/details/__fixtures__/synthetic";
 import { SECRETS_TRUNCATED_NOTE } from "@/modules/platform/security/components/defectdojo/constants";
 import { FORBIDDEN_MESSAGE, stagePath } from "@/modules/platform/security/components/defectdojo/__fixtures__/plays";
 import { EnvironmentSecurity } from ".";
@@ -70,7 +73,7 @@ export const WithFindings: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await expectLink(canvas, "dev", "Vulnerabilities Critical 4, High 4, Medium 7, Low 2; 2 secrets");
+    await expectLink(canvas, "dev", "Vulnerabilities Critical 3, High 4, Medium 4, Low 1, Info 21; 2 secrets");
     await expect(canvas.getByText("2 secrets")).toBeVisible();
   },
 };
@@ -83,9 +86,9 @@ export const RemoteCluster: Story = {
   },
 };
 
-export const Clean: Story = {
+export const CleanSynthetic: Story = {
   args: { params: paramsOf("qa") },
-  decorators: seeded(RECORDED),
+  decorators: seeded(syntheticClean),
   play: async ({ canvasElement }) => {
     await expectLink(within(canvasElement), "qa", "Clean");
   },

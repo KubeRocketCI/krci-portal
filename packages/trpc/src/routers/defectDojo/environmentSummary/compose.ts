@@ -3,7 +3,6 @@ import {
   hasActiveEnvironmentFindings,
   isRunningEnvironmentContainer,
   runtimeStateOf,
-  totalOf,
   type EnvironmentApplication,
   type EnvironmentContainer,
   type EnvironmentSummary,
@@ -11,6 +10,7 @@ import {
 } from "@my-project/shared";
 import { outageOf } from "../../../clients/defectDojo/index.js";
 import { buildRuntimeContainers, namespaceTags, type RuntimeContainerEntry } from "../codebaseFindings/runtime.js";
+import { latestDate } from "../codebaseFindings/scans.js";
 import { countEach } from "../securityOverview/source.js";
 import { groupBy } from "../../../utils/groupBy/index.js";
 import type { EnvironmentFacts } from "./facts.js";
@@ -46,14 +46,15 @@ function toContainer(entry: RuntimeContainerEntry, countOf: ReadonlyMap<number, 
   }
 
   const vulnerabilities = entry.vulnerabilities && (countOf.get(entry.vulnerabilities.testId) ?? NO_FINDING_COUNTS);
-  const secrets = entry.secrets && totalOf(countOf.get(entry.secrets.testId) ?? NO_FINDING_COUNTS);
-  return { workload, container, image, state: "running", vulnerabilities, secrets };
+  const secrets = entry.secrets && (countOf.get(entry.secrets.testId) ?? NO_FINDING_COUNTS);
+  return { workload, container, image, state: "running", date: entry.date, vulnerabilities, secrets };
 }
 
 function toApplication(codebase: string, containers: EnvironmentContainer[]): EnvironmentApplication {
   const running = containers.filter(isRunningEnvironmentContainer);
   return {
     codebase,
+    lastUpload: latestDate(running.map(({ date }) => date)),
     state: runtimeStateOf({
       containers: containers.length,
       running: running.length,

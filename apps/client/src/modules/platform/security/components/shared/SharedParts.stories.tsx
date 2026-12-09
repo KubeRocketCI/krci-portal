@@ -15,6 +15,7 @@ import {
   namespaceVulnerabilitiesTarget,
   projectFindingsTarget,
 } from "../defectdojo/ListLinks/targets";
+import { expectNoUnderline } from "../defectdojo/__fixtures__/plays";
 import { SecretsChip } from "../defectdojo/SecretsChip";
 import { SecurityStatus, type SecurityStatusProps } from "../defectdojo/SecurityStatus";
 import type { SecurityStatusValue } from "../defectdojo/SecurityStatus/types";
@@ -536,9 +537,7 @@ export const ChipLinks: Story = {
         await expect(getComputedStyle(link).cursor).toBe("pointer");
         await expect(link).not.toHaveAttribute("title");
         if (area.dataset.case === "table") continue;
-        for (const element of [link, ...link.querySelectorAll<HTMLElement>("*")]) {
-          await expect(getComputedStyle(element).textDecorationLine).toBe("none");
-        }
+        await expectNoUnderline(link);
       }
     }
   },

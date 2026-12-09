@@ -59,6 +59,6 @@ export const routeStageDetails = createRoute({
     };
   },
   head: ({ params }) => ({
-    meta: [{ title: `${params.cdPipeline} [${params.namespace}] — ${params.stage} Stage | KRCI` }],
+    meta: [{ title: `${params.cdPipeline} [${params.namespace}] — ${params.stage} Environment | KRCI` }],
   }),
 }).lazy(() => import("./route.lazy").then((res) => res.default));

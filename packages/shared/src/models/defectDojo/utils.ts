@@ -113,7 +113,7 @@ export function hasActiveEnvironmentFindings({
   vulnerabilities,
   secrets,
 }: Pick<RunningEnvironmentContainer, "vulnerabilities" | "secrets">): boolean {
-  return (vulnerabilities !== null && hasActiveFindings(vulnerabilities)) || (secrets ?? 0) > 0;
+  return [vulnerabilities, secrets].some((counts) => counts !== null && hasActiveFindings(counts));
 }
 
 export function isRunningEnvironmentContainer(

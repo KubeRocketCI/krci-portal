@@ -22,7 +22,7 @@ const KIND_LABEL: Record<VerdictKind, string> = { vulnerabilities: "Vulnerabilit
 const plain = (text: string): TipLine => ({ kind: "plain", text });
 
 /** "Vulnerabilities: High 2", then the place of the part where it has one. */
-function kindLine(kind: VerdictKind, body: string, where?: string): TipLine {
+export function kindLine(kind: VerdictKind, body: string, where?: string): TipLine {
   const text = `${KIND_LABEL[kind]}: ${body}`;
   return { kind, text: where ? `${text} ${where}` : text };
 }
@@ -87,16 +87,29 @@ function dataLines(value: DataValue, { showDate = false, whereByKind }: StatusTo
   return repeatsChip ? [] : lines;
 }
 
+/** What a status says in words where DefectDojo is off or down, or the request failed; `null` for every other state. */
+export function stateSentence(value: SecurityStatusValue): string | null {
+  switch (value.state) {
+    case "notConfigured":
+    case "unreachable":
+      return `${DEFECTDOJO_STATE_TEXT[value.state]}.`;
+    case "loadFailed":
+      return value.message || null;
+    default:
+      return null;
+  }
+}
+
 function ownLines(value: SecurityStatusValue, options: StatusTooltipOptions): TipLine[] {
   switch (value.state) {
     case "loading":
       return [];
     case "notConfigured":
-      return [plain(`${DEFECTDOJO_STATE_TEXT.notConfigured}.`)];
     case "unreachable":
-      return [plain(`${DEFECTDOJO_STATE_TEXT.unreachable}.`)];
-    case "loadFailed":
-      return value.message ? [plain(value.message)] : [];
+    case "loadFailed": {
+      const sentence = stateSentence(value);
+      return sentence ? [plain(sentence)] : [];
+    }
     case "noScanData":
       return [plain(noScanSentence(options.level, options.subject))];
     case "notRunning":

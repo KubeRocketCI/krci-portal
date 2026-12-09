@@ -16,21 +16,22 @@
           "state": "data",
           "url": "https://defectdojo.example.test/asset/4",
           "vulnerabilities": {
-            "Critical": 4,
+            "Critical": 3,
             "High": 4,
-            "Medium": 7,
-            "Low": 2,
-            "Info": 0
+            "Medium": 4,
+            "Low": 1,
+            "Info": 21
           },
           "secrets": {
-            "Critical": 0,
+            "Critical": 1,
             "High": 1,
-            "Medium": 1,
+            "Medium": 0,
             "Low": 0,
             "Info": 0
           },
           "secretsTruncated": false,
-          "lastUpload": "2026-11-24T12:33:56.267170Z"
+          "secretsScanned": true,
+          "lastUpload": "2026-12-09T10:42:50.963832Z"
         },
         "containers": {
           "scanned": 5,
@@ -40,6 +41,7 @@
         "applications": [
           {
             "codebase": "test-go-app",
+            "lastUpload": "2026-12-09T10:42:50.963832Z",
             "state": "data",
             "containers": [
               {
@@ -47,14 +49,21 @@
                 "container": "test-go-app",
                 "image": "gitlab.127.0.0.1.nip.io:5050/krci/test-go-app",
                 "state": "running",
+                "date": "2026-12-09T10:42:50.963832Z",
                 "vulnerabilities": {
-                  "Critical": 1,
+                  "Critical": 0,
                   "High": 2,
-                  "Medium": 3,
-                  "Low": 1,
-                  "Info": 0
+                  "Medium": 0,
+                  "Low": 0,
+                  "Info": 21
                 },
-                "secrets": 1
+                "secrets": {
+                  "Critical": 1,
+                  "High": 0,
+                  "Medium": 0,
+                  "Low": 0,
+                  "Info": 0
+                }
               },
               {
                 "workload": "deployment.worker",
@@ -65,16 +74,6 @@
             ]
           }
         ]
-      }
-    },
-    "demo/nightly": {
-      "input": {
-        "namespace": "krci",
-        "cdPipeline": "demo",
-        "stage": "nightly"
-      },
-      "output": {
-        "state": "noScanData"
       }
     },
     "demo/qa": {
@@ -90,35 +89,37 @@
           "namespace": "krci-demo-qa"
         },
         "runtime": {
-          "state": "clean",
+          "state": "data",
           "url": "https://defectdojo.example.test/asset/5",
-          "lastUpload": "2026-11-27T12:22:16.281569Z"
+          "vulnerabilities": {
+            "Critical": 1,
+            "High": 1,
+            "Medium": 0,
+            "Low": 0,
+            "Info": 0
+          },
+          "secrets": {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Info": 0
+          },
+          "secretsTruncated": false,
+          "secretsScanned": false,
+          "lastUpload": "2026-11-30T10:21:31.122574Z"
         },
         "containers": {
           "scanned": 1,
-          "withoutCodebase": 0,
+          "withoutCodebase": 1,
           "notRunning": 0
         },
         "applications": [
           {
             "codebase": "test-go-app",
-            "state": "clean",
-            "containers": [
-              {
-                "workload": "deployment.test-go-app",
-                "container": "test-go-app",
-                "image": "gitlab.127.0.0.1.nip.io:5050/krci/test-go-app",
-                "state": "running",
-                "vulnerabilities": {
-                  "Critical": 0,
-                  "High": 0,
-                  "Medium": 0,
-                  "Low": 0,
-                  "Info": 0
-                },
-                "secrets": null
-              }
-            ]
+            "lastUpload": null,
+            "state": "noScanData",
+            "containers": []
           }
         ]
       }
@@ -153,6 +154,7 @@
             "Info": 0
           },
           "secretsTruncated": false,
+          "secretsScanned": false,
           "lastUpload": "2026-11-24T12:29:38.103580Z"
         },
         "containers": {
@@ -163,6 +165,7 @@
         "applications": [
           {
             "codebase": "test-go-app",
+            "lastUpload": "2026-11-24T12:29:38.103580Z",
             "state": "data",
             "containers": [
               {
@@ -170,6 +173,7 @@
                 "container": "test-go-app",
                 "image": "gitlab.127.0.0.1.nip.io:5050/krci/test-go-app",
                 "state": "running",
+                "date": "2026-11-24T12:29:38.103580Z",
                 "vulnerabilities": {
                   "Critical": 0,
                   "High": 2,
@@ -214,11 +218,46 @@
             "Info": 0
           },
           "secretsTruncated": false,
+          "secretsScanned": false,
           "lastUpload": "2026-11-23T10:36:34.423361Z"
         },
         "containers": {
           "scanned": 1,
           "withoutCodebase": 1,
+          "notRunning": 0
+        },
+        "applications": []
+      }
+    },
+    "demo/nightly": {
+      "input": {
+        "namespace": "krci",
+        "cdPipeline": "demo",
+        "stage": "nightly"
+      },
+      "output": {
+        "state": "noScanData"
+      }
+    },
+    "demo/stopped": {
+      "input": {
+        "namespace": "krci",
+        "cdPipeline": "demo",
+        "stage": "stopped"
+      },
+      "output": {
+        "state": "data",
+        "place": {
+          "cluster": "eks-sandbox",
+          "namespace": "krci-demo-prod"
+        },
+        "runtime": {
+          "state": "notRunning",
+          "url": "https://defectdojo.example.test/asset/8"
+        },
+        "containers": {
+          "scanned": 0,
+          "withoutCodebase": 0,
           "notRunning": 0
         },
         "applications": []

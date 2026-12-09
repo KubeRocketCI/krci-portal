@@ -456,10 +456,12 @@ const environmentContainerBase = runtimeContainerBase.pick({ workload: true, con
 export const environmentContainerSchema = z.discriminatedUnion("state", [
   environmentContainerBase.extend({
     state: z.literal("running"),
+    /** Last upload of the container's open tests. */
+    date: z.string(),
     /** `null`: no open VulnerabilityReport test. */
     vulnerabilities: findingSeverityCountsSchema.nullable(),
-    /** Active findings of the open ExposedSecretReport test; `null`: no such test. Never added to the vulnerabilities. */
-    secrets: count.nullable(),
+    /** Active findings of the open ExposedSecretReport test by severity; `null`: no such test. Never added to the vulnerabilities. */
+    secrets: findingSeverityCountsSchema.nullable(),
   }),
   /** Every test of the container is closed: no counts. */
   environmentContainerBase.extend({ state: z.literal("notRunning") }),
@@ -470,16 +472,25 @@ export const environmentApplicationSchema = z.object({
   /** The Application label `app.edp.epam.com/app-name`. */
   codebase: z.string(),
   state: z.enum(RUNTIME_STATES),
+  /** Last upload of the Application's running containers; `null`: none runs. */
+  lastUpload: z.string().nullable(),
   containers: z.array(environmentContainerSchema),
 });
+
+/**
+ * An exposed-secrets scan exists for the namespace: an open ExposedSecretReport test. `false`: none was read, so the
+ * zero counts of `secrets` mean no scan data and not that no secret was found.
+ */
+const secretsScanned = z.boolean();
 
 /** The namespace product of an Environment. */
 export const environmentRuntimeSchema = z.discriminatedUnion("state", [
   /** Every runtime test of the namespace is closed. */
   z.object({ state: z.literal("notRunning"), url: z.string() }),
-  z.object({ state: z.literal("clean"), url: z.string(), lastUpload: z.string() }),
+  z.object({ state: z.literal("clean"), url: z.string(), lastUpload: z.string(), secretsScanned }),
   namespaceProductCountsSchema.extend({
     state: z.literal("data"),
+    secretsScanned,
     /** More exposed secrets than `TRIAGED_RUNTIME_SCAN_LIMIT`: the ones not read count as vulnerabilities. */
     secretsTruncated: z.boolean(),
     /** Last upload of an open runtime test of the namespace. */
