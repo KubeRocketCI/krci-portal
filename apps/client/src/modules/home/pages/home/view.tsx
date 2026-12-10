@@ -13,6 +13,7 @@ import {
   FolderGit2,
   Package,
   FileUser,
+  Bot,
   User,
   Server,
   Shield,
@@ -41,6 +42,7 @@ import { PLATFORM_YOUTUBE_CHANNEL_URL } from "@/k8s/constants/external-links";
 import { useDialogOpener } from "@/core/providers/Dialog/hooks";
 import NamespacesDialog from "@/core/components/Namespaces";
 import KubeConfigPreviewDialog from "@/core/components/KubeConfigPreview";
+import ConnectAssistantDialog from "@/core/components/ConnectAssistant";
 import UserDetailsDialog from "@/core/components/UserDetails";
 import KubernetesDetailsDialog from "@/core/components/KubernetesDetails";
 import { PATH_PROJECT_CREATE_FULL } from "@/modules/platform/codebases/pages/create/route";
@@ -188,6 +190,7 @@ export default function HomePage() {
 
   const openNamespacesDialog = useDialogOpener(NamespacesDialog);
   const openKubeConfigPreviewDialog = useDialogOpener(KubeConfigPreviewDialog);
+  const openConnectAssistantDialog = useDialogOpener(ConnectAssistantDialog);
   const openUserDetailsDialog = useDialogOpener(UserDetailsDialog);
   const openKubernetesDetailsDialog = useDialogOpener(KubernetesDetailsDialog);
 
@@ -322,6 +325,15 @@ export default function HomePage() {
               >
                 <FileUser className="mr-2 h-4 w-4" />
                 Get Kubeconfig
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="justify-start"
+                onClick={() => openConnectAssistantDialog({})}
+              >
+                <Bot className="mr-2 h-4 w-4" />
+                Connect an AI assistant
               </Button>
               <Button variant="outline" size="sm" className="justify-start" onClick={() => openUserDetailsDialog({})}>
                 <User className="mr-2 h-4 w-4" />

@@ -1,7 +1,7 @@
 // Note: This switcher currently only displays the active cluster. When in-app
 // cluster switching is added, ensure the destination URL preserves the mode
 // (read it with `modeFromPath` from `sidebar/ModeSwitcher/mode`).
-import { ChevronsUpDown, FileUser, Shield } from "lucide-react";
+import { Bot, ChevronsUpDown, FileUser, Shield } from "lucide-react";
 import type { ElementType } from "react";
 
 import {
@@ -16,6 +16,7 @@ import {
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/core/components/ui/sidebar";
 import { useDialogOpener } from "../providers/Dialog/hooks";
 import KubeConfigPreviewDialog from "./KubeConfigPreview";
+import ConnectAssistantDialog from "./ConnectAssistant";
 import NamespacesDialog from "./Namespaces";
 
 export function ClusterSwitcher({
@@ -32,6 +33,7 @@ export function ClusterSwitcher({
 
   const openNamespacesDialog = useDialogOpener(NamespacesDialog);
   const openKubeConfigPreviewDialog = useDialogOpener(KubeConfigPreviewDialog);
+  const openConnectAssistantDialog = useDialogOpener(ConnectAssistantDialog);
 
   if (!activeCluster) {
     return null;
@@ -40,7 +42,8 @@ export function ClusterSwitcher({
   return (
     <SidebarMenu data-tour="cluster-nav">
       <SidebarMenuItem>
-        <DropdownMenu>
+        {/* A modal menu that opens a Dialog leaves `pointer-events: none` on <body> after the Dialog closes. */}
+        <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg2"
@@ -89,6 +92,15 @@ export function ClusterSwitcher({
               >
                 <FileUser className="size-4" />
                 <div className="flex items-center gap-3">Kubeconfig</div>
+              </DropdownMenuItem>
+
+              <DropdownMenuItem
+                onClick={() => {
+                  openConnectAssistantDialog({});
+                }}
+              >
+                <Bot className="size-4" />
+                <div className="flex items-center gap-3">Connect an AI assistant</div>
               </DropdownMenuItem>
             </DropdownMenuGroup>
           </DropdownMenuContent>

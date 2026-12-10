@@ -113,7 +113,7 @@ To run the KubeRocketCI Portal, follow the steps below:
 
    For local development, copy `.env.example` to `.env` in the repository root and set at least the following:
 
-   - **`PORTAL_URL`** — Public URL of the portal (e.g. `http://localhost:5173` for dev). Must match the OIDC redirect URI registered in your IdP.
+   - **`PORTAL_URL`** — Canonical browser origin of the portal (e.g. `http://localhost:5173` for dev). Must match the OIDC redirect URI registered in your IdP. WebSocket upgrades are accepted only with this origin.
    - **`OIDC_ISSUER_URL`**, **`OIDC_CLIENT_ID`**, **`OIDC_CLIENT_SECRET`**, **`OIDC_SCOPE`** — OIDC provider settings (e.g. Keycloak); required for authentication.
    - **`SERVER_SECRET`** — Session signing secret (minimum 32 characters).
    - **`TEKTON_RESULTS_URL`** — Tekton Results API URL for pipeline run data. Use `https://`: the portal sends its ServiceAccount token over HTTPS only, and requests over `http://` carry no token.

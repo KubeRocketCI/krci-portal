@@ -52,6 +52,7 @@ export function createMockedContext(): MockedContext {
   // Fresh clone per call — a shared session reference would leak test
   // mutations (unset user, changed groups) across tests.
   const session = structuredClone(mockSession) as unknown as CustomSession;
+  session.save = vi.fn(async () => {}) as CustomSession["save"];
 
   const mockK8sClient = createMockedK8sClient(session);
   const mockOIDCClient = createMockedOIDCClient();

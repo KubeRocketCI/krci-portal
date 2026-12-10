@@ -146,6 +146,14 @@ Terms shared with `krci-mcp-server/GLOSSARY.md`.
 The user or the ServiceAccount whose token a request of the KubeRocketCI API carries.
 _Avoid_: client, user (alone), agent
 
+**Caller token**:
+The bearer that the Portal sends to the cluster for a session: the Keycloak ID token, or the ServiceAccount token of a token login. "Copy Token" gives it; its expiry time is its `exp` claim.
+_Avoid_: access token (a different Keycloak token), API key, Portal token
+
+**Host**:
+The AI assistant application that starts `krci-mcp-server` over stdio and reads its configuration: Claude Code, VS Code or Codex.
+_Avoid_: client, MCP client, IDE
+
 **PipelineRun reference**:
 The namespace and the name that identify one PipelineRun.
 _Avoid_: run ID, run reference, result ID

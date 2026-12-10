@@ -4,6 +4,7 @@ import { k8sConfigMapConfig, ConfigMap, krciConfigMapNames } from "@my-project/s
 import { ERROR_K8S_CLIENT_NOT_INITIALIZED } from "../../errors/index.js";
 import z from "zod";
 import { K8sClient } from "../../../../clients/k8s/index.js";
+import { callerTokenOf } from "../../../../utils/callerToken/index.js";
 
 export const kubeRootConfigName = "kube-root-ca.crt";
 
@@ -28,12 +29,13 @@ export const k8sGetKubeConfig = protectedProcedure
       throw new Error("Invalid KubeConfig: missing cluster or user info");
     }
 
-    const token = currentUser.token || ctx.session.user?.secret?.accessToken;
-    const tokenExpiresAt = ctx.session.user?.secret?.accessTokenExpiresAt;
+    const callerToken = callerTokenOf(ctx.session);
 
-    if (!token) {
+    if (!callerToken) {
       throw new Error("No token found for user");
     }
+
+    const { token, expiresAt: tokenExpiresAt } = callerToken;
 
     const { name: clusterName, caData } = currentCluster;
 

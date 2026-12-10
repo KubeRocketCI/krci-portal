@@ -92,6 +92,34 @@ describe("protected procedure", () => {
     });
   });
 
+  it("saves the refreshed tokens to the session store before the procedure answers", async () => {
+    const newTokens = {
+      idToken: "new-id-token",
+      idTokenExpiresAt: Date.now() + 3_600_000,
+      accessToken: "new-access-token",
+      accessTokenExpiresAt: Date.now() + 300_000,
+      refreshToken: "new-refresh-token",
+    };
+    MockedOIDCClient.mockImplementation(function () {
+      return { discover: vi.fn().mockResolvedValue({}), getNewTokens: vi.fn().mockResolvedValue(newTokens) };
+    });
+    mockContext.session.user!.secret = {
+      idToken: "old-id-token",
+      idTokenExpiresAt: Date.now() - 1_000,
+      accessToken: "old-access-token",
+      accessTokenExpiresAt: Date.now() - 1_000,
+      refreshToken: "old-refresh-token",
+    };
+    const saved: unknown[] = [];
+    mockContext.session.save = vi.fn(async () => {
+      saved.push(structuredClone(mockContext.session.user?.secret));
+    }) as typeof mockContext.session.save;
+
+    await createTestRouterCaller(mockContext).testProtected();
+
+    expect(saved).toEqual([newTokens]);
+  });
+
   // Bearer token tests
 
   describe("Bearer token authentication", () => {

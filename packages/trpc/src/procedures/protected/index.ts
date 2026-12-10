@@ -183,6 +183,8 @@ export const protectedProcedure = t.procedure.use(async ({ ctx, next }) => {
           authSource: sessionUser.authSource,
           secret: newTokens,
         };
+        // A streamed batch answer starts before this refresh ends; the session save of `onSend` then keeps the old tokens.
+        await session.save();
       } catch (err) {
         if (err instanceof TRPCError && err.code !== "UNAUTHORIZED") throw err;
         throw unauthenticated("expired", err instanceof TRPCError ? err.message : ERROR_TOKEN_EXPIRED.message);
