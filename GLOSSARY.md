@@ -174,6 +174,14 @@ _Avoid_: active run, current run, Kubernetes run
 An ended PipelineRun that only the run history holds. It can be read, but not stopped or deleted.
 _Avoid_: historical run, history record, Tekton Results run
 
+**Task log**:
+The log that the run history stores for the TaskRuns of one Task: each line with the prefix of its Step, each attempt of a retried Task, the newest last.
+_Avoid_: TaskRun log, pod log, build log
+
+**Log state**:
+The answer of the logs call: `available`, `notReady`, `unavailable`, `empty` or `noMatch`. A result, not an error.
+_Avoid_: log status, log error
+
 ### Security findings
 
 **Level**:

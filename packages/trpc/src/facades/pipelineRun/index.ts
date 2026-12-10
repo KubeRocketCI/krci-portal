@@ -7,19 +7,30 @@ import {
   type PipelineRunRead,
 } from "../../schemas/pipelineRunObject.js";
 import type { PipelineRunList } from "../../schemas/pipelineRunList.js";
+import {
+  NOT_ARCHIVED_RETRY_AFTER_SECONDS,
+  type PipelineRunLogs,
+  type PipelineRunLogsInput,
+} from "../../schemas/pipelineRunLogs.js";
 import { causeReasonOf, publicCause } from "../../utils/restErrorReason/index.js";
 import { listRuns, type PipelineRunListRequest } from "./list.js";
 import { getLiveRun, listLiveTaskRuns, type LiveStoreClient } from "./liveStore.js";
-import { LogExcerpt } from "./log.js";
 import { toPipelineRunObject, toResults, toTasks, type Origin, type TaskEntry } from "./object.js";
-import { RunHistory, type ReadLog } from "./runHistory.js";
+import { RunHistory, type ArchivedRun, type ReadLog } from "./runHistory.js";
 import { isFailure, isInProgress, pipelineRunStatusOf } from "./status.js";
+import { childTaskNamesOf, readTaskLog, taskNamesOf } from "./taskLog.js";
 
 /**
  * Time limit of each run history request when the answer only adds data: the stored copy of an
  * ended live run, and the stop of a run that is not live.
  */
 const OPTIONAL_READ_TIMEOUT_MS = 5_000;
+
+/**
+ * Time after the end of a PipelineRun or a TaskRun in which the run history can still lack its record or the
+ * content of its log. After this time, a missing record or log is not stored.
+ */
+const ARCHIVE_DELAY_MS = 30_000;
 
 export type FaultLog = (error: unknown, message: string) => void;
 
@@ -36,6 +47,14 @@ interface LoadedRun {
   /** The Portal details page reads the run history only after a 404 of the cluster. */
   portalLink: boolean;
 }
+
+/**
+ * `optional`: a fault of the run history for an ended live run gives the live copy, and a log read fault
+ * gives no log. `required`: each fault of the run history is the error of the call.
+ */
+type HistoryUse = "optional" | "required";
+
+export type PipelineRunLogsRequest = Omit<PipelineRunLogsInput, "name" | "namespace">;
 
 /**
  * PipelineRun operations over the live store and the run history (ADR 0005).
@@ -55,7 +74,7 @@ export class PipelineRunFacade {
   ) {}
 
   async read(ref: PipelineRunRef): Promise<PipelineRunRead> {
-    const loaded = await this.load(ref);
+    const loaded = await this.load(ref, "optional");
     const tasks = toTasks(loaded.run, loaded.taskRuns);
     const object = toPipelineRunObject(loaded.run, loaded.origin, loaded.portalLink ? this.portalUrl : "");
 
@@ -64,6 +83,67 @@ export class PipelineRunFacade {
       results: toResults(loaded.run),
       tasks: tasks.map(({ task }) => task),
       failureCause: isFailure(object.status) ? await failureCauseOf(object.status, tasks, loaded.readLog) : null,
+    };
+  }
+
+  async logs(ref: PipelineRunRef, request: PipelineRunLogsRequest): Promise<PipelineRunLogs> {
+    if (!this.openHistory(ref.namespace)) throw archiveNotConfigured(ref);
+    const loaded = await this.load(ref, "required");
+    const tasks = toTasks(loaded.run, loaded.taskRuns);
+    const taskNames = taskNamesOf(loaded.run, tasks);
+    const inProgress = isInProgress(pipelineRunStatusOf(loaded.run));
+    // Before Tekton resolves the Pipeline, the run has no Task names.
+    if (inProgress && taskNames.size === 0) return { state: "notReady", reason: "runInProgress" };
+    if (!taskNames.has(request.task)) {
+      throw new TRPCError({
+        code: "NOT_FOUND",
+        message: `PipelineRun '${ref.namespace}/${ref.name}' has no Task '${request.task}'`,
+        cause: publicCause("tekton-results", "task_not_found", { task: request.task, pipelineRun: ref.name }),
+      });
+    }
+    if (inProgress) return { state: "notReady", reason: "runInProgress" };
+
+    const entries = tasks.filter(({ task }) => task.name === request.task);
+    if (entries.length === 0) {
+      const ranAsCustomTask = childTaskNamesOf(loaded.run).includes(request.task);
+      return { state: "unavailable", reason: ranAsCustomTask ? "logNotStored" : "taskNotRun" };
+    }
+    const notArchivedYet: PipelineRunLogs = {
+      state: "notReady",
+      reason: "notArchivedYet",
+      retryAfterSeconds: NOT_ARCHIVED_RETRY_AFTER_SECONDS,
+    };
+    const logNotStored: PipelineRunLogs = { state: "unavailable", reason: "logNotStored" };
+    if (!loaded.readLog) return endedRecently(loaded.run.status?.completionTime) ? notArchivedYet : logNotStored;
+
+    const taskRunNames = entries.map(({ taskRun }) => taskRun.metadata.name);
+    const { presences, presence, result } = await readTaskLog(loaded.readLog, taskRunNames, request);
+    // A Log record with no content is also the state of an upload in progress.
+    const pending = entries.some(
+      ({ task }, i) => (presences[i] === "noRecord" || presences[i] === "empty") && endedRecently(task.completionTime)
+    );
+    if (pending) return notArchivedYet;
+    switch (presence) {
+      case "noRecord":
+      case "notStored":
+        return logNotStored;
+      case "empty":
+        return { state: "empty", totalLines: 0 };
+      case "stored":
+        break;
+    }
+    if (result.totalLines === 0) return { state: "empty", totalLines: 0 };
+    if (request.contains !== undefined && result.matchedLines === 0) {
+      return { state: "noMatch", searchedLines: result.totalLines };
+    }
+    return {
+      state: "available",
+      text: result.text,
+      totalLines: result.totalLines,
+      returnedLines: result.returnedLines,
+      truncated: result.truncated,
+      stepFiltered: result.stepFiltered,
+      ...(request.contains !== undefined && { matchedLines: result.matchedLines }),
     };
   }
 
@@ -100,7 +180,7 @@ export class PipelineRunFacade {
    * Selection by run state. In progress: live. Ended: the run history copy that the watcher named
    * on the live run, else the live copy. Not live: the run history.
    */
-  private async load(ref: PipelineRunRef): Promise<LoadedRun> {
+  private async load(ref: PipelineRunRef, historyUse: HistoryUse): Promise<LoadedRun> {
     let live: PipelineRun | undefined;
     try {
       live = await getLiveRun(this.k8sClient, ref.namespace, ref.name);
@@ -109,7 +189,9 @@ export class PipelineRunFacade {
       return this.archivedForCallerWithoutLiveAccess(ref, error);
     }
     if (live) {
-      const archived = isInProgress(pipelineRunStatusOf(live)) ? undefined : await this.archivedCopyOf(live, ref);
+      const archived = isInProgress(pipelineRunStatusOf(live))
+        ? undefined
+        : await this.archivedCopyOf(live, ref, historyUse);
       return (
         archived ?? {
           run: live,
@@ -121,13 +203,7 @@ export class PipelineRunFacade {
     }
 
     const history = this.openHistory(ref.namespace);
-    if (!history) {
-      throw new TRPCError({
-        code: "NOT_FOUND",
-        message: `PipelineRun '${ref.name}' is not live and TEKTON_RESULTS_URL is not configured`,
-        cause: publicCause("tekton-results", "archive_not_configured"),
-      });
-    }
+    if (!history) throw archiveNotConfigured(ref);
     const archived = await history.findByName(ref.name);
     if (!archived) {
       throw new TRPCError({
@@ -139,7 +215,7 @@ export class PipelineRunFacade {
         }),
       });
     }
-    return { ...archived, origin: "archived", portalLink: true };
+    return asLoaded(archived, true);
   }
 
   /**
@@ -149,13 +225,20 @@ export class PipelineRunFacade {
   private async archivedForCallerWithoutLiveAccess(ref: PipelineRunRef, denied: TRPCError): Promise<LoadedRun> {
     const archived = await this.openHistory(ref.namespace)?.findByName(ref.name);
     if (!archived) throw denied;
-    return { ...archived, origin: "archived", portalLink: false };
+    return asLoaded(archived, false);
   }
 
-  /** The cluster still has the run: a fault of the run history gives the live copy, or no excerpt. */
-  private async archivedCopyOf(live: PipelineRun, ref: PipelineRunRef): Promise<LoadedRun | undefined> {
+  private async archivedCopyOf(
+    live: PipelineRun,
+    ref: PipelineRunRef,
+    historyUse: HistoryUse
+  ): Promise<LoadedRun | undefined> {
     const recordName = live.metadata.annotations?.[tektonResultAnnotations.tektonRecordRef];
     if (!recordName) return undefined;
+    if (historyUse === "required") {
+      const archived = await this.openHistory(ref.namespace)?.findByRecordName(recordName, live.metadata.uid);
+      return archived && asLoaded(archived, true);
+    }
     try {
       const history = this.openHistory(ref.namespace, OPTIONAL_READ_TIMEOUT_MS);
       const archived = await history?.findByRecordName(recordName, live.metadata.uid);
@@ -163,14 +246,32 @@ export class PipelineRunFacade {
       const readLog: ReadLog = (taskRunName, onChunk) =>
         archived.readLog(taskRunName, onChunk).catch((error: unknown) => {
           this.logFault(error, `log read of TaskRun ${ref.namespace}/${taskRunName} failed; excerpt is null`);
-          return false;
+          return "notStored" as const;
         });
-      return { ...archived, readLog, origin: "archived", portalLink: true };
+      return { ...asLoaded(archived, true), readLog };
     } catch (error) {
       this.logFault(error, `run history read of ended PipelineRun ${ref.namespace}/${ref.name} failed; live copy used`);
       return undefined;
     }
   }
+}
+
+function asLoaded(archived: ArchivedRun, portalLink: boolean): LoadedRun {
+  return { ...archived, origin: "archived", portalLink };
+}
+
+/** No completion time: the run ends now. */
+function endedRecently(completionTime: string | null | undefined): boolean {
+  const end = Date.parse(completionTime ?? "");
+  return Number.isNaN(end) || Date.now() - end < ARCHIVE_DELAY_MS;
+}
+
+function archiveNotConfigured(ref: PipelineRunRef): TRPCError {
+  return new TRPCError({
+    code: "NOT_FOUND",
+    message: `PipelineRun '${ref.namespace}/${ref.name}': TEKTON_RESULTS_URL is not configured`,
+    cause: publicCause("tekton-results", "archive_not_configured"),
+  });
 }
 
 function isPermissionDenied(error: unknown): error is TRPCError {
@@ -181,8 +282,8 @@ function isPermissionDenied(error: unknown): error is TRPCError {
  * The failed Task: the Task with status `Failed` or `Timeout` that ended first. A `Timeout` run with no
  * such Task: the `Cancelled` Task that ended first, because Tekton cancels the running TaskRuns at the timeout.
  * The failed Step: the first Step in sequence with an exit code that is not zero.
- * The excerpt: the log of that Step, else of the Task; null with no `readLog`, no stored log, or a log read
- * fault that `readLog` answers with false.
+ * The excerpt: the log of that Step, else of the Task, as the logs call gives it with 25 lines; null with no
+ * `readLog`, a log that is not stored or has no line, or a log read fault that `readLog` answers with `notStored`.
  * No failed Task: null.
  */
 async function failureCauseOf(
@@ -196,13 +297,14 @@ async function failureCauseOf(
   if (!failed) return null;
 
   const step = failed.task.steps.find((s) => s.exitCode !== null && s.exitCode !== 0)?.name ?? null;
-  const excerpt = new LogExcerpt({
+  if (!readLog) return { task: failed.task.name, step, excerpt: null };
+  const { presence, result } = await readTaskLog(readLog, [failed.taskRun.metadata.name], {
     step: step ?? undefined,
     lines: FAILURE_EXCERPT_LINES,
     lineWidth: FAILURE_EXCERPT_LINE_WIDTH,
   });
-  const stored = readLog ? await readLog(failed.taskRun.metadata.name, (text) => excerpt.push(text)) : false;
-  return { task: failed.task.name, step, excerpt: stored ? excerpt.end() : null };
+  const hasLines = presence === "stored" && result.totalLines > 0;
+  return { task: failed.task.name, step, excerpt: hasLines ? result.text : null };
 }
 
 function firstEnded(tasks: TaskEntry[]): TaskEntry | undefined {

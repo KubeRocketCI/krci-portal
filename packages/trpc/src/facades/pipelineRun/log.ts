@@ -1,3 +1,5 @@
+import { LOG_TEXT_MAX_BYTES, MAX_LOG_LINE_LENGTH } from "../../schemas/pipelineRunLogs.js";
+
 /* eslint-disable no-control-regex -- these patterns remove the control characters of log text */
 /**
  * CSI and OSC escape sequences, then the C0 and C1 controls other than tab.
@@ -11,9 +13,6 @@ const OSC_END = /[\u0007\u001b]/g;
 /* eslint-enable no-control-regex */
 const LINE_BREAK = /[\r\n]/g;
 
-/** Kept characters of one line with no `lineWidth`. */
-const MAX_LINE_LENGTH = 64 * 1024;
-
 /** The part of an escape sequence that a chunk ended in. */
 type EscapeState = "escape" | "csiParameter" | "csiIntermediate" | "osc" | "oscEscape";
 
@@ -21,36 +20,63 @@ export interface LogExcerptOptions {
   step?: string;
   lines: number;
   lineWidth?: number;
+  contains?: string;
+  maxBytes?: number;
+}
+
+export interface LogExcerptResult {
+  text: string;
+  /** Lines of the selection: the Step lines, else the Task lines. */
+  totalLines: number;
+  /** Lines of the selection that hold `contains`; `totalLines` with no `contains`. */
+  matchedLines: number;
+  returnedLines: number;
+  /** Fewer lines than `matchedLines`, or a kept line that lost characters. */
+  truncated: boolean;
+  /** At least one line has the prefix of `step`. */
+  stepFiltered: boolean;
 }
 
 /**
  * The tail of a TaskRun log as Tekton Results stores it: each line has the prefix `[step]`.
- * Fed in pieces with `push`; memory holds at most `lines` lines of `lineWidth` characters, twice.
+ * Fed in pieces with `push`; memory holds the kept lines, at most `maxBytes` of UTF-8, twice.
  *
  * - Step selection by line prefix; the prefix and one space after it are removed.
  *   No line with the prefix of `step`: the Task log, each line with its prefix.
  * - A carriage return starts the line again: a progress line keeps its last state.
  *   Carriage returns before a line feed end the line.
- * - Escape sequences and control characters are removed.
+ * - Escape sequences and control characters other than tab are removed.
+ * - `contains` selects the lines; then the last `lines` lines, then the newest lines within `maxBytes`.
  * - `lineWidth`: a longer line keeps its first `lineWidth` characters and ends with `…`.
+ *   With no `lineWidth`, a line keeps its first `MAX_LOG_LINE_LENGTH` code units.
  */
 export class LogExcerpt {
   private readonly prefix: string | undefined;
   private readonly cleanLimit: number;
-  private readonly stepLines: string[] = [];
-  private readonly taskLines: string[] = [];
+  private readonly needle: string | undefined;
+  private readonly stepLines: LineSelection;
+  /** Dropped at the first line with the prefix of `step`. */
+  private taskLines: LineSelection | undefined;
   private head = "";
   private headOpen: boolean;
   private skipSpace = false;
   private escape: EscapeState | undefined;
   private clean = "";
+  private overflow = false;
+  /** The last `needle.length - 1` cleaned characters of the line, lower case: a match can span two pieces. */
+  private matchTail = "";
+  private lineMatches = false;
   private pendingCarriageReturn = false;
 
   constructor(private readonly options: LogExcerptOptions) {
     this.prefix = options.step === undefined ? undefined : `[${options.step}]`;
     this.headOpen = this.prefix !== undefined;
     // Two UTF-16 code units at most for each character, and one more to show the cut.
-    this.cleanLimit = options.lineWidth === undefined ? MAX_LINE_LENGTH : options.lineWidth * 2 + 1;
+    this.cleanLimit = options.lineWidth === undefined ? MAX_LOG_LINE_LENGTH : options.lineWidth * 2 + 1;
+    this.needle = options.contains?.toLowerCase();
+    const maxBytes = options.maxBytes ?? LOG_TEXT_MAX_BYTES;
+    this.stepLines = new LineSelection(options.lines, maxBytes);
+    this.taskLines = new LineSelection(options.lines, maxBytes);
   }
 
   push(chunk: string): void {
@@ -68,9 +94,11 @@ export class LogExcerpt {
     this.text(chunk.slice(at));
   }
 
-  end(): string {
+  end(): LogExcerptResult {
     if (this.pendingCarriageReturn || this.head !== "" || this.clean !== "") this.endLine();
-    return (this.stepLines.length > 0 ? this.stepLines : this.taskLines).join("\n");
+    const stepFiltered = this.stepLines.total > 0;
+    const selection = stepFiltered || !this.taskLines ? this.stepLines : this.taskLines;
+    return { ...selection.result(), stepFiltered };
   }
 
   private text(raw: string): void {
@@ -97,7 +125,6 @@ export class LogExcerpt {
       this.skipSpace = false;
       if (text.startsWith(" ")) text = text.slice(1);
     }
-    if (this.clean.length >= this.cleanLimit) return;
     this.addClean(text, false);
   }
 
@@ -111,7 +138,21 @@ export class LogExcerpt {
       }
     }
     const clean = text.replace(ESCAPE_SEQUENCE, "").replace(CONTROL_CHARACTER, "");
-    this.clean += clean.slice(0, Math.max(this.cleanLimit - this.clean.length, 0));
+    this.match(clean);
+    const room = this.overflow ? 0 : Math.max(this.cleanLimit - this.clean.length, 0);
+    this.clean += clean.slice(0, room);
+    if (clean.length > room && !this.overflow) {
+      this.overflow = true;
+      if (isHighSurrogate(this.clean.charCodeAt(this.clean.length - 1))) this.clean = this.clean.slice(0, -1);
+    }
+  }
+
+  /** `contains` sees the full cleaned line, also the part after the cut. */
+  private match(clean: string): void {
+    if (this.needle === undefined || this.lineMatches || clean === "") return;
+    const searched = this.matchTail + clean.toLowerCase();
+    this.lineMatches = searched.includes(this.needle);
+    this.matchTail = searched.slice(Math.max(searched.length - (this.needle.length - 1), 0));
   }
 
   private skipEscape(text: string): string {
@@ -164,39 +205,113 @@ export class LogExcerpt {
     this.skipSpace = false;
     this.escape = undefined;
     this.clean = "";
+    this.overflow = false;
+    this.matchTail = "";
+    this.lineMatches = false;
   }
 
   private endLine(): void {
     if (this.headOpen) this.addClean(this.head, true);
     const isStepLine = this.prefix !== undefined && this.head === this.prefix;
-    const line = this.fit(this.clean);
+    const { text, cut } = this.fit(this.clean);
+    const matches = this.needle === undefined || this.lineMatches;
 
-    keepLast(this.taskLines, line, this.options.lines);
-    if (isStepLine) keepLast(this.stepLines, line, this.options.lines);
+    if (isStepLine) {
+      this.taskLines = undefined;
+      this.stepLines.add(text, cut || this.overflow, matches);
+    } else {
+      this.taskLines?.add(text, cut || this.overflow, matches);
+    }
 
     this.head = "";
     this.headOpen = this.prefix !== undefined;
     this.skipSpace = false;
     this.escape = undefined;
     this.clean = "";
+    this.overflow = false;
+    this.matchTail = "";
+    this.lineMatches = false;
     this.pendingCarriageReturn = false;
   }
 
-  private fit(line: string): string {
+  private fit(line: string): { text: string; cut: boolean } {
     const { lineWidth } = this.options;
-    if (lineWidth === undefined) return line;
+    if (lineWidth === undefined) return { text: line, cut: false };
     const codePoints = Array.from(line);
-    return codePoints.length > lineWidth ? `${codePoints.slice(0, lineWidth).join("")}…` : line;
+    return codePoints.length > lineWidth
+      ? { text: `${codePoints.slice(0, lineWidth).join("")}…`, cut: true }
+      : { text: line, cut: false };
   }
+}
+
+interface KeptLine {
+  text: string;
+  bytes: number;
+  cut: boolean;
+}
+
+/** The newest matching lines within a line limit and a UTF-8 byte limit. */
+class LineSelection {
+  total = 0;
+  private matched = 0;
+  private kept: (KeptLine | undefined)[] = [];
+  private first = 0;
+  /** UTF-8 bytes of the kept lines, line feeds not included. */
+  private bytes = 0;
+  private cutLines = 0;
+
+  constructor(
+    private readonly limit: number,
+    private readonly maxBytes: number
+  ) {}
+
+  add(text: string, cut: boolean, matches: boolean): void {
+    this.total += 1;
+    if (!matches) return;
+    this.matched += 1;
+    const line: KeptLine = { text, bytes: Buffer.byteLength(text, "utf8"), cut };
+    this.kept.push(line);
+    this.bytes += line.bytes;
+    if (cut) this.cutLines += 1;
+    while (this.size > this.limit || (this.size > 0 && this.bytes + this.size - 1 > this.maxBytes)) {
+      this.dropOldest();
+    }
+  }
+
+  result(): Omit<LogExcerptResult, "stepFiltered"> {
+    const lines = this.kept.slice(this.first) as KeptLine[];
+    return {
+      text: lines.map(({ text }) => text).join("\n"),
+      totalLines: this.total,
+      matchedLines: this.matched,
+      returnedLines: lines.length,
+      truncated: lines.length < this.matched || this.cutLines > 0,
+    };
+  }
+
+  private get size(): number {
+    return this.kept.length - this.first;
+  }
+
+  private dropOldest(): void {
+    const line = this.kept[this.first]!;
+    this.kept[this.first] = undefined;
+    this.first += 1;
+    this.bytes -= line.bytes;
+    if (line.cut) this.cutLines -= 1;
+    if (this.first * 2 > this.kept.length) {
+      this.kept = this.kept.slice(this.first);
+      this.first = 0;
+    }
+  }
+}
+
+function isHighSurrogate(code: number): boolean {
+  return code >= 0xd800 && code <= 0xdbff;
 }
 
 function escapeStateOf([, csiParameters, csiIntermediates, oscEscape]: RegExpExecArray): EscapeState {
   if (csiParameters !== undefined) return csiIntermediates === "" ? "csiParameter" : "csiIntermediate";
   if (oscEscape !== undefined) return oscEscape === "" ? "osc" : "oscEscape";
   return "escape";
-}
-
-function keepLast(lines: string[], line: string, limit: number): void {
-  lines.push(line);
-  if (lines.length > limit) lines.shift();
 }

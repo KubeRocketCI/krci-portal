@@ -28,6 +28,7 @@ A PipelineRun is in two stores. The cluster holds a run from its start until the
 - Tekton Results reads use the portal ServiceAccount token for each authenticated caller, with no namespace check: the platform has no tenants. SonarQube, Dependency-Track and DefectDojo follow the same rule.
 - Live store reads keep Kubernetes RBAC. When the cluster refuses the caller (403), the read of a run comes from Tekton Results; a run that Tekton Results does not have keeps the 403, because it can be live.
 - Without `TEKTON_RESULTS_URL` or with a failed Tekton Results read, a list gives the cluster runs and the archive state `notConfigured` or `unreachable`.
-- Step logs of a run in progress, and of an ended run that Tekton Results does not have yet, are not available through the facade.
+- Step logs of a run in progress, and of an ended run that Tekton Results does not have yet, are not available through the facade: the logs call gives the log state `notReady`. Without `TEKTON_RESULTS_URL` the logs call gives `archive_not_configured`, also for a live run.
+- The watcher sends no content for a log of zero bytes, so its Log record keeps `isStored` false and `GetLog` answers 404 (Tekton Results v0.20.0 `pkg/logs/writer.go`, `v1alpha2/logs.go`). A record that the watcher has created and not yet filled looks the same. Up to 30 s after the end of a TaskRun, the logs call gives `notArchivedYet` for a missing or zero-byte Log record, and up to 30 s after the end of a PipelineRun for a run that Tekton Results does not have; after that, `logNotStored` or `empty`.
 - The routes under `/rest/v1/pipeline-runs` and `/rest/v1/task-runs` are the raw Tekton Results surface and do not use the facade.
 - `TektonReviewRunSource` reads through the facade.

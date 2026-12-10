@@ -2,11 +2,12 @@ import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 import {
-  HttpNetworkError,
-  HttpStatusError,
-  notConfiguredError,
-} from "@my-project/trpc";
-import { k8sApiError } from "@my-project/trpc/__mocks__/k8sApiError.js";
+  FakeCluster,
+  FakeRunHistory,
+  INTERNAL_TEXTS,
+  type Json,
+  type RunFixture,
+} from "./__fixtures__/pipelineRunStores.js";
 import {
   createRestTestApp,
   type RestErrorBody,
@@ -43,351 +44,7 @@ vi.mock(
   })
 );
 
-/** Text that the fakes put into each error; no response may hold it. */
-const INTERNAL = {
-  k8sBody:
-    '{"kind":"Status","message":"pipelineruns.tekton.dev is forbidden: User \\"system:serviceaccount:krci:krci-portal\\""}',
-  runHistoryUrl: "http://tekton-results-api-service.tekton-pipelines.svc:8080",
-  fault: "decode failed at /app/node_modules/internal.js",
-};
-
 const SHA = "0123456789abcdef0123456789abcdef01234567";
-const RESULT_ANNOTATIONS = "results.tekton.dev/resultAnnotations";
-
-type Json = Record<string, unknown>;
-
-interface TaskRunFixture {
-  name: string;
-  pipelineTask: string;
-  condition?: Json;
-  startTime?: string;
-  completionTime?: string;
-  steps?: Json[];
-  retries?: number;
-  log?: string;
-  /** Owner UID of a TaskRun of an older run with the same name. */
-  ownerUid?: string;
-  /** A TaskRun with the name label of the run and no owner reference. */
-  ownerless?: boolean;
-}
-
-interface RunFixture {
-  name: string;
-  namespace?: string;
-  creationTimestamp?: string;
-  labels?: Record<string, string>;
-  git?: Record<string, string>;
-  pipeline?: string;
-  condition?: Json;
-  startTime?: string;
-  completionTime?: string;
-  results?: { name: string; value: unknown }[];
-  taskRuns?: TaskRunFixture[];
-  /** Set by the Tekton Results watcher on a live run it has stored. */
-  stored?: { resultUid: string; recordUid: string };
-}
-
-function pipelineRunObject(run: RunFixture): Json {
-  const namespace = run.namespace ?? "edp";
-  const annotations: Record<string, string> = {};
-  if (run.git) annotations[RESULT_ANNOTATIONS] = JSON.stringify(run.git);
-  if (run.stored) {
-    annotations["results.tekton.dev/result"] =
-      `${namespace}/results/${run.stored.resultUid}`;
-    annotations["results.tekton.dev/record"] =
-      `${namespace}/results/${run.stored.resultUid}/records/${run.stored.recordUid}`;
-  }
-  return {
-    apiVersion: "tekton.dev/v1",
-    kind: "PipelineRun",
-    metadata: {
-      name: run.name,
-      namespace,
-      uid: runUid(run),
-      creationTimestamp: run.creationTimestamp ?? "2026-12-10T10:00:00Z",
-      labels: run.labels ?? {},
-      annotations,
-    },
-    spec: { pipelineRef: { name: run.pipeline ?? "github-build-default" } },
-    status: {
-      ...(run.condition ? { conditions: [run.condition] } : {}),
-      ...(run.startTime ? { startTime: run.startTime } : {}),
-      ...(run.completionTime ? { completionTime: run.completionTime } : {}),
-      ...(run.results ? { results: run.results } : {}),
-      childReferences: (run.taskRuns ?? []).map((taskRun) => ({
-        apiVersion: "tekton.dev/v1",
-        kind: "TaskRun",
-        name: taskRun.name,
-        pipelineTaskName: taskRun.pipelineTask,
-      })),
-    },
-  };
-}
-
-function runUid(run: RunFixture): string {
-  return `uid-${run.name}-${run.creationTimestamp ?? ""}`;
-}
-
-function taskRunObject(run: RunFixture, taskRun: TaskRunFixture): Json {
-  return {
-    apiVersion: "tekton.dev/v1",
-    kind: "TaskRun",
-    metadata: {
-      name: taskRun.name,
-      namespace: run.namespace ?? "edp",
-      uid: `uid-${taskRun.name}`,
-      ownerReferences: taskRun.ownerless
-        ? []
-        : [
-            {
-              apiVersion: "tekton.dev/v1",
-              kind: "PipelineRun",
-              name: run.name,
-              uid: taskRun.ownerUid ?? runUid(run),
-            },
-          ],
-      labels: {
-        "tekton.dev/pipelineRun": run.name,
-        "tekton.dev/pipelineTask": taskRun.pipelineTask,
-      },
-      annotations: {},
-    },
-    spec: {},
-    status: {
-      podName: `${taskRun.name}-pod`,
-      ...(taskRun.condition ? { conditions: [taskRun.condition] } : {}),
-      ...(taskRun.startTime ? { startTime: taskRun.startTime } : {}),
-      ...(taskRun.completionTime
-        ? { completionTime: taskRun.completionTime }
-        : {}),
-      steps: taskRun.steps ?? [],
-      ...(taskRun.retries
-        ? {
-            retriesStatus: Array.from({ length: taskRun.retries }, () => ({
-              conditions: [{ type: "Succeeded", status: "False" }],
-            })),
-          }
-        : {}),
-    },
-  };
-}
-
-class FakeCluster {
-  private runs: RunFixture[] = [];
-  /** `false`: Kubernetes answers 403 to each get and list, as for a Caller with no RoleBinding. */
-  callerHasRbac = true;
-  getStatus: number | undefined;
-  taskRunListStatus: number | undefined;
-
-  add(run: RunFixture): void {
-    this.runs.push(run);
-  }
-
-  install(): void {
-    k8s.getResource.mockImplementation(
-      async (config: { kind: string }, name: string, namespace: string) => {
-        if (!this.callerHasRbac) throw k8sApiError(403, INTERNAL.k8sBody);
-        if (this.getStatus !== undefined) {
-          throw k8sApiError(this.getStatus, INTERNAL.k8sBody);
-        }
-        const run = this.runs.find(
-          (r) => r.name === name && (r.namespace ?? "edp") === namespace
-        );
-        if (config.kind !== "PipelineRun" || !run) {
-          throw k8sApiError(404, INTERNAL.k8sBody);
-        }
-        return pipelineRunObject(run);
-      }
-    );
-    k8s.listResource.mockImplementation(
-      async (config: { kind: string }, namespace: string, selector: string) => {
-        if (!this.callerHasRbac) throw k8sApiError(403, INTERNAL.k8sBody);
-        if (config.kind !== "TaskRun") throw k8sApiError(404, INTERNAL.k8sBody);
-        if (this.taskRunListStatus !== undefined) {
-          throw k8sApiError(this.taskRunListStatus, INTERNAL.k8sBody);
-        }
-        const items = this.runs
-          .filter(
-            (run) =>
-              (run.namespace ?? "edp") === namespace &&
-              selector === `tekton.dev/pipelineRun=${run.name}`
-          )
-          .flatMap((run) =>
-            (run.taskRuns ?? []).map((taskRun) => taskRunObject(run, taskRun))
-          );
-        return { items, metadata: {} };
-      }
-    );
-  }
-}
-
-interface FakeRecord {
-  name: string;
-  uid: string;
-  create_time: string;
-  update_time: string;
-  data: { type: string; value: string };
-}
-
-const encode = (value: unknown) =>
-  Buffer.from(JSON.stringify(value)).toString("base64");
-
-/**
- * Fake run history at the Tekton Results client boundary. It applies the
- * `a == 'b'` clauses of a filter and `create_time` order; an unknown field
- * path in a filter fails the request.
- */
-class FakeRunHistory {
-  /** `faulty`: each request fails with an error that has no HTTP status. */
-  state: "ready" | "notConfigured" | "unreachable" | "wrongUrl" | "faulty" =
-    "ready";
-  logsUnreachable = false;
-  private records = new Map<string, FakeRecord[]>();
-  readonly logs = new Map<string, string>();
-
-  archive(run: RunFixture, resultUid: string = randomUUID()): void {
-    const namespace = run.namespace ?? "edp";
-    const records = this.records.get(namespace) ?? [];
-    const time = run.creationTimestamp ?? "2026-12-10T10:00:00Z";
-    const record = (uid: string, type: string, value: unknown): FakeRecord => ({
-      name: `${namespace}/results/${resultUid}/records/${uid}`,
-      uid,
-      create_time: time,
-      update_time: time,
-      data: { type, value: encode(value) },
-    });
-    const recordUid = run.stored?.recordUid ?? randomUUID();
-    records.push(
-      record(recordUid, "tekton.dev/v1.PipelineRun", pipelineRunObject(run))
-    );
-    for (const taskRun of run.taskRuns ?? []) {
-      records.push(
-        record(
-          randomUUID(),
-          "tekton.dev/v1.TaskRun",
-          taskRunObject(run, taskRun)
-        )
-      );
-      if (taskRun.log !== undefined) {
-        const logUid = randomUUID();
-        records.push(
-          record(logUid, "results.tekton.dev/v1alpha3.Log", {
-            spec: { resource: { kind: "TaskRun", name: taskRun.name } },
-            status: { isStored: true, size: taskRun.log.length },
-          })
-        );
-        this.logs.set(`${namespace}/${resultUid}/${logUid}`, taskRun.log);
-      }
-    }
-    this.records.set(namespace, records);
-  }
-
-  client(namespace: string): unknown {
-    // eslint-disable-next-line @typescript-eslint/no-this-alias
-    const fake = this;
-    if (this.state === "notConfigured") {
-      throw notConfiguredError("Tekton Results", "TEKTON_RESULTS_URL");
-    }
-    const reach = async <T>(answer: () => T): Promise<T> => {
-      if (this.state === "unreachable") {
-        throw new HttpNetworkError("Tekton Results", {
-          cause: new Error(`connect ECONNREFUSED ${INTERNAL.runHistoryUrl}`),
-        });
-      }
-      if (this.state === "faulty") throw new Error(INTERNAL.fault);
-      return answer();
-    };
-    const notFound = () =>
-      new HttpStatusError({
-        service: "Tekton Results",
-        url: `${INTERNAL.runHistoryUrl}/apis/results.tekton.dev/v1alpha2`,
-        status: 404,
-        statusText: "Not Found",
-        body: INTERNAL.runHistoryUrl,
-      });
-    const all = () => this.records.get(namespace) ?? [];
-    return {
-      listRecords: (
-        resultUid = "-",
-        { filter, orderBy }: { filter?: string; orderBy?: string } = {}
-      ) =>
-        reach(() => {
-          if (this.state === "wrongUrl") throw notFound();
-          const records = all().filter(
-            (r) =>
-              (resultUid === "-" ||
-                r.name.startsWith(`${namespace}/results/${resultUid}/`)) &&
-              matchesFilter(r, filter)
-          );
-          return { records: ordered(records, orderBy), next_page_token: "" };
-        }),
-      getRecord: (resultUid: string, recordUid: string) =>
-        reach(() => {
-          const found = all().find(
-            (r) =>
-              r.name ===
-              `${namespace}/results/${resultUid}/records/${recordUid}`
-          );
-          if (!found) throw notFound();
-          return found;
-        }),
-      readLogContent: async (
-        resultUid: string,
-        logUid: string,
-        onChunk: (text: string) => void
-      ) => {
-        if (fake.state === "unreachable" || fake.logsUnreachable) {
-          throw new HttpNetworkError("Tekton Results");
-        }
-        const log = fake.logs.get(`${namespace}/${resultUid}/${logUid}`);
-        if (log === undefined) throw notFound();
-        for (let at = 0; at < log.length; at += 7)
-          onChunk(log.slice(at, at + 7));
-      },
-    };
-  }
-}
-
-function matchesFilter(record: FakeRecord, filter: string | undefined) {
-  if (!filter) return true;
-  const data = JSON.parse(
-    Buffer.from(record.data.value, "base64").toString()
-  ) as Json;
-  return filter.split(" && ").every((clause) => {
-    const match = /^(.+) == '([^']*)'$/.exec(clause);
-    if (!match) throw new Error(`fake run history: clause ${clause}`);
-    return fieldOf(record, data, match[1]) === match[2];
-  });
-}
-
-function fieldOf(record: FakeRecord, data: Json, path: string): unknown {
-  if (path === "data_type") return record.data.type;
-  const label = /^data\.metadata\.labels\['(.+)'\]$/.exec(path);
-  if (label) {
-    return (data.metadata as { labels?: Record<string, string> }).labels?.[
-      label[1]
-    ];
-  }
-  if (!/^data(\.\w+)+$/.test(path)) {
-    throw new Error(`fake run history: field ${path}`);
-  }
-  return path
-    .split(".")
-    .slice(1)
-    .reduce<unknown>((node, key) => (node as Json | undefined)?.[key], data);
-}
-
-function ordered(records: FakeRecord[], orderBy: string | undefined) {
-  if (!orderBy) return records;
-  const [field, direction] = orderBy.split(" ");
-  if (field !== "create_time") {
-    throw new Error(`fake run history: order ${orderBy}`);
-  }
-  const sign = direction === "desc" ? -1 : 1;
-  return [...records].sort(
-    (a, b) => sign * (Date.parse(a.create_time) - Date.parse(b.create_time))
-  );
-}
 
 let app: FastifyInstance;
 let cluster: FakeCluster;
@@ -401,7 +58,7 @@ beforeEach(async () => {
   }
   vi.stubEnv("DEFAULT_CLUSTER_NAMESPACE", "edp");
   vi.stubEnv("DEFAULT_CLUSTER_NAME", "main");
-  cluster = new FakeCluster();
+  cluster = new FakeCluster(k8s);
   cluster.install();
   history = new FakeRunHistory();
   runHistoryPort.clientOf = (namespace) => history.client(namespace);
@@ -679,7 +336,7 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
     cluster.add(run);
     const live = (await read("build-my-app-main-q8w4e")).json<Json>();
 
-    cluster = new FakeCluster();
+    cluster = new FakeCluster(k8s);
     cluster.install();
     history.archive(run);
     const archived = (await read("build-my-app-main-q8w4e")).json<Json>();
@@ -1401,13 +1058,7 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
         expect(["code", "message", "reason"]).toEqual(
           expect.arrayContaining(Object.keys(res.json<RestErrorBody>().error))
         );
-        for (const text of [
-          "system:serviceaccount",
-          "tekton-results-api-service",
-          "TEKTON_RESULTS_URL",
-          "node_modules",
-          "ECONNREFUSED",
-        ]) {
+        for (const text of INTERNAL_TEXTS) {
           expect(res.body).not.toContain(text);
         }
         expect(res.headers["x-request-id"]).toMatch(
