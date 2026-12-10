@@ -8,6 +8,7 @@ import { SeverityBadge } from "@/modules/platform/security/components/shared/Sev
 import { HEAD_CLASS, NO_VALUE } from "../constants";
 import { DefectDojoLink } from "../DefectDojoLink";
 import { VulnerabilityIdLink, type VulnerabilityLevel } from "../ListLinks";
+import { PathText } from "../PathText";
 import { formatFix, formatLocation, getFindingStates, ruleLabel } from "../utils";
 
 export interface FindingColumn<Finding = ScanFinding> {
@@ -170,7 +171,7 @@ const LOCATION_COLUMN: FindingColumn = {
   header: "File : line",
   share: 22,
   cellClassName: "text-muted-foreground text-xs break-words",
-  cell: formatLocation,
+  cell: (finding) => <PathText text={formatLocation(finding)} />,
 };
 
 const LINK_COLUMN: FindingColumn = {

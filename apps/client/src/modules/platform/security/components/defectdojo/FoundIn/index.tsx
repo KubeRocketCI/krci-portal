@@ -5,6 +5,7 @@ import { ENTITY_ICON } from "@/k8s/constants/entity-icons";
 import { PATH_CDPIPELINE_STAGE_DETAILS_FULL } from "@/modules/platform/cdpipelines/pages/stage-details/route";
 import { PATH_PROJECT_DETAILS_FULL } from "@/modules/platform/codebases/pages/details/route";
 import { NO_VALUE } from "../constants";
+import { PathText } from "../PathText";
 import { projectFindingsSearch } from "../searchParams";
 import { environmentLabel, placeLabel } from "../utils";
 
@@ -72,7 +73,9 @@ export function FoundIn({ place, clusterName, namespace }: FoundInProps) {
       <div className="flex min-w-0 flex-col gap-1">
         <TextWithTooltip text={placeLabel(place)} />
         <span className="text-muted-foreground text-xs break-words">
-          {joined([joined([place.workload, place.container], " / "), place.version], " : ") || NO_VALUE}
+          <PathText
+            text={joined([joined([place.workload, place.container], " / "), place.version], " : ") || NO_VALUE}
+          />
         </span>
         {environment && <EnvironmentLink clusterName={clusterName} namespace={namespace} environment={environment} />}
         {codebase && (
@@ -86,7 +89,7 @@ export function FoundIn({ place, clusterName, namespace }: FoundInProps) {
     <div className="flex min-w-0 flex-col gap-1">
       <CodebaseLink clusterName={clusterName} namespace={namespace} codebase={place.codebase} />
       <span className="text-muted-foreground text-xs break-words">
-        {joined([place.branch, joined([place.image, place.version], ":")], " · ") || NO_VALUE}
+        <PathText text={joined([place.branch, joined([place.image, place.version], ":")], " · ") || NO_VALUE} />
       </span>
     </div>
   );

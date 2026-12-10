@@ -12,6 +12,7 @@ import type {
   environmentSummaryInputSchema,
   environmentSummarySchema,
   exposedSecretsInputSchema,
+  exposedSecretsSummaryInputSchema,
   findingPlaceSchema,
   findingsScopeInputSchema,
   findingsScopeNamespaceSchema,
@@ -113,6 +114,11 @@ export type ExposedSecretsInput = z.input<typeof exposedSecretsInputSchema>;
 
 /** The input of `getExposedSecrets` after its defaults are applied. */
 export type ExposedSecretsRequest = z.infer<typeof exposedSecretsInputSchema>;
+
+export type ExposedSecretsSummaryInput = z.input<typeof exposedSecretsSummaryInputSchema>;
+
+/** The input of `getExposedSecretsSummary` after its defaults are applied. */
+export type ExposedSecretsSummaryRequest = z.infer<typeof exposedSecretsSummaryInputSchema>;
 
 /** One page of a platform list: the vulnerabilities or the exposed secrets. */
 export type PlatformFindingsList = z.infer<typeof platformFindingsListSchema>;

@@ -17,6 +17,14 @@
       },
       {
         "cluster": "in-cluster",
+        "namespace": "krci-csdgfs-dev",
+        "environment": {
+          "cdPipeline": "csdgfs",
+          "stage": "dev"
+        }
+      },
+      {
+        "cluster": "in-cluster",
         "namespace": "krci-demo-dev",
         "environment": {
           "cdPipeline": "demo",
@@ -59,8 +67,8 @@
     "codeDefault": {
       "input": {
         "level": "code",
-        "state": "active",
         "namespace": "krci",
+        "state": "active",
         "page": 0,
         "pageSize": 25
       },
@@ -69,7 +77,7 @@
         "total": 1,
         "findings": [
           {
-            "title": "Hard Coded Generic API Key Found in config/app.env",
+            "title": "Hard Coded Uncovered a GitHub Personal Access Token, Potentially Leading to Unauthorized Repository Access and Sensitive Content Exposure. Found in config/app.env",
             "severity": "High",
             "active": true,
             "mitigated": false,
@@ -77,7 +85,7 @@
             "outOfScope": false,
             "riskAccepted": false,
             "underReview": false,
-            "date": "2026-11-23",
+            "date": "2026-12-01",
             "componentName": null,
             "componentVersion": null,
             "vulnerabilityIds": [],
@@ -85,11 +93,11 @@
             "line": 3,
             "fixAvailable": null,
             "fixVersion": null,
-            "url": "https://defectdojo.example.test/finding/1026",
+            "url": "https://defectdojo.example.test/finding/1136",
             "place": {
               "level": "code",
               "codebase": "test-go-app",
-              "branch": "main",
+              "branch": "feature-x",
               "image": null,
               "version": ""
             },
@@ -102,9 +110,9 @@
     "codeCodebase": {
       "input": {
         "level": "code",
+        "namespace": "krci",
         "codebase": "test-go-app",
         "state": "active",
-        "namespace": "krci",
         "page": 0,
         "pageSize": 25
       },
@@ -113,7 +121,7 @@
         "total": 1,
         "findings": [
           {
-            "title": "Hard Coded Generic API Key Found in config/app.env",
+            "title": "Hard Coded Uncovered a GitHub Personal Access Token, Potentially Leading to Unauthorized Repository Access and Sensitive Content Exposure. Found in config/app.env",
             "severity": "High",
             "active": true,
             "mitigated": false,
@@ -121,7 +129,7 @@
             "outOfScope": false,
             "riskAccepted": false,
             "underReview": false,
-            "date": "2026-11-23",
+            "date": "2026-12-01",
             "componentName": null,
             "componentVersion": null,
             "vulnerabilityIds": [],
@@ -129,11 +137,11 @@
             "line": 3,
             "fixAvailable": null,
             "fixVersion": null,
-            "url": "https://defectdojo.example.test/finding/1026",
+            "url": "https://defectdojo.example.test/finding/1136",
             "place": {
               "level": "code",
               "codebase": "test-go-app",
-              "branch": "main",
+              "branch": "feature-x",
               "image": null,
               "version": ""
             },
@@ -146,9 +154,9 @@
     "codeSeverity": {
       "input": {
         "level": "code",
-        "state": "active",
         "namespace": "krci",
-        "severity": "Medium",
+        "state": "active",
+        "severity": "Critical",
         "page": 0,
         "pageSize": 25
       },
@@ -162,8 +170,8 @@
     "codeTriaged": {
       "input": {
         "level": "code",
-        "state": "falsePositive",
         "namespace": "krci",
+        "state": "falsePositive",
         "page": 0,
         "pageSize": 25
       },
@@ -205,24 +213,52 @@
     "codeMitigated": {
       "input": {
         "level": "code",
-        "state": "mitigated",
         "namespace": "krci",
+        "state": "mitigated",
         "page": 0,
         "pageSize": 25
       },
       "output": {
         "state": "data",
-        "total": 0,
-        "findings": [],
+        "total": 1,
+        "findings": [
+          {
+            "title": "Hard Coded Generic API Key Found in config/app.env",
+            "severity": "High",
+            "active": false,
+            "mitigated": true,
+            "falsePositive": false,
+            "outOfScope": false,
+            "riskAccepted": false,
+            "underReview": false,
+            "date": "2026-11-23",
+            "componentName": null,
+            "componentVersion": null,
+            "vulnerabilityIds": [],
+            "filePath": "config/app.env",
+            "line": 3,
+            "fixAvailable": null,
+            "fixVersion": null,
+            "url": "https://defectdojo.example.test/finding/1026",
+            "place": {
+              "level": "code",
+              "codebase": "test-go-app",
+              "branch": "main",
+              "image": null,
+              "version": ""
+            },
+            "scanType": "Gitleaks Scan"
+          }
+        ],
         "truncated": false
       }
     },
     "codeNoMatch": {
       "input": {
         "level": "code",
-        "state": "active",
         "namespace": "krci",
-        "severity": "Critical",
+        "state": "active",
+        "severity": "Medium",
         "page": 0,
         "pageSize": 25
       },
@@ -236,9 +272,25 @@
     "codeNoActive": {
       "input": {
         "level": "code",
+        "namespace": "krci",
         "codebase": "krci-gitops",
         "state": "active",
+        "page": 0,
+        "pageSize": 25
+      },
+      "output": {
+        "state": "data",
+        "total": 0,
+        "findings": [],
+        "truncated": false
+      }
+    },
+    "codeNoTriaged": {
+      "input": {
+        "level": "code",
         "namespace": "krci",
+        "codebase": "krci-gitops",
+        "state": "falsePositive",
         "page": 0,
         "pageSize": 25
       },
@@ -252,9 +304,9 @@
     "codeNoScanData": {
       "input": {
         "level": "code",
+        "namespace": "krci",
         "codebase": "no-such-codebase",
         "state": "active",
-        "namespace": "krci",
         "page": 0,
         "pageSize": 25
       },
@@ -265,8 +317,8 @@
     "runtimeDefault": {
       "input": {
         "level": "runtime",
-        "state": "active",
         "namespace": "krci",
+        "state": "active",
         "page": 0,
         "pageSize": 25
       },
@@ -274,6 +326,40 @@
         "state": "data",
         "total": 2,
         "findings": [
+          {
+            "title": "Secret Detected in app/go-go-gin/config/app.env - GitHub Personal Access Token",
+            "severity": "Critical",
+            "active": true,
+            "mitigated": false,
+            "falsePositive": false,
+            "outOfScope": false,
+            "riskAccepted": false,
+            "underReview": false,
+            "date": "2026-12-01",
+            "componentName": null,
+            "componentVersion": null,
+            "vulnerabilityIds": [],
+            "filePath": "app/go-go-gin/config/app.env",
+            "line": null,
+            "fixAvailable": true,
+            "fixVersion": null,
+            "url": "https://defectdojo.example.test/finding/1239",
+            "place": {
+              "level": "runtime",
+              "cluster": "in-cluster",
+              "namespace": "krci-demo-dev",
+              "workload": "deployment.test-go-app",
+              "container": "test-go-app",
+              "image": "gitlab.127.0.0.1.nip.io:5050/krci/test-go-app",
+              "version": "feature-x-20261201-105444",
+              "environment": {
+                "cdPipeline": "demo",
+                "stage": "dev"
+              },
+              "codebase": "test-go-app"
+            },
+            "scanType": "Trivy Operator Scan"
+          },
           {
             "title": "Secret Detected in /app/fixture-0.env - Fixture Secret 2-0",
             "severity": "High",
@@ -305,40 +391,6 @@
                 "stage": "dev"
               },
               "codebase": null
-            },
-            "scanType": "Trivy Operator Scan"
-          },
-          {
-            "title": "Secret Detected in /app/fixture-1.env - Fixture Secret 10-1",
-            "severity": "Medium",
-            "active": true,
-            "mitigated": false,
-            "falsePositive": false,
-            "outOfScope": false,
-            "riskAccepted": false,
-            "underReview": false,
-            "date": "2026-11-24",
-            "componentName": null,
-            "componentVersion": null,
-            "vulnerabilityIds": [],
-            "filePath": "/app/fixture-1.env",
-            "line": null,
-            "fixAvailable": true,
-            "fixVersion": null,
-            "url": "https://defectdojo.example.test/finding/1125",
-            "place": {
-              "level": "runtime",
-              "cluster": "in-cluster",
-              "namespace": "krci-demo-dev",
-              "workload": "deployment.test-go-app",
-              "container": "test-go-app",
-              "image": "gitlab.127.0.0.1.nip.io:5050/krci/test-go-app",
-              "version": "main-20261123-090000",
-              "environment": {
-                "cdPipeline": "demo",
-                "stage": "dev"
-              },
-              "codebase": "test-go-app"
             },
             "scanType": "Trivy Operator Scan"
           }
@@ -349,10 +401,10 @@
     "runtimeClusterNamespace": {
       "input": {
         "level": "runtime",
+        "namespace": "krci",
         "clusters": ["in-cluster"],
         "workloadNamespace": "krci-demo-dev",
         "state": "active",
-        "namespace": "krci",
         "page": 0,
         "pageSize": 25
       },
@@ -360,6 +412,40 @@
         "state": "data",
         "total": 2,
         "findings": [
+          {
+            "title": "Secret Detected in app/go-go-gin/config/app.env - GitHub Personal Access Token",
+            "severity": "Critical",
+            "active": true,
+            "mitigated": false,
+            "falsePositive": false,
+            "outOfScope": false,
+            "riskAccepted": false,
+            "underReview": false,
+            "date": "2026-12-01",
+            "componentName": null,
+            "componentVersion": null,
+            "vulnerabilityIds": [],
+            "filePath": "app/go-go-gin/config/app.env",
+            "line": null,
+            "fixAvailable": true,
+            "fixVersion": null,
+            "url": "https://defectdojo.example.test/finding/1239",
+            "place": {
+              "level": "runtime",
+              "cluster": "in-cluster",
+              "namespace": "krci-demo-dev",
+              "workload": "deployment.test-go-app",
+              "container": "test-go-app",
+              "image": "gitlab.127.0.0.1.nip.io:5050/krci/test-go-app",
+              "version": "feature-x-20261201-105444",
+              "environment": {
+                "cdPipeline": "demo",
+                "stage": "dev"
+              },
+              "codebase": "test-go-app"
+            },
+            "scanType": "Trivy Operator Scan"
+          },
           {
             "title": "Secret Detected in /app/fixture-0.env - Fixture Secret 2-0",
             "severity": "High",
@@ -393,40 +479,6 @@
               "codebase": null
             },
             "scanType": "Trivy Operator Scan"
-          },
-          {
-            "title": "Secret Detected in /app/fixture-1.env - Fixture Secret 10-1",
-            "severity": "Medium",
-            "active": true,
-            "mitigated": false,
-            "falsePositive": false,
-            "outOfScope": false,
-            "riskAccepted": false,
-            "underReview": false,
-            "date": "2026-11-24",
-            "componentName": null,
-            "componentVersion": null,
-            "vulnerabilityIds": [],
-            "filePath": "/app/fixture-1.env",
-            "line": null,
-            "fixAvailable": true,
-            "fixVersion": null,
-            "url": "https://defectdojo.example.test/finding/1125",
-            "place": {
-              "level": "runtime",
-              "cluster": "in-cluster",
-              "namespace": "krci-demo-dev",
-              "workload": "deployment.test-go-app",
-              "container": "test-go-app",
-              "image": "gitlab.127.0.0.1.nip.io:5050/krci/test-go-app",
-              "version": "main-20261123-090000",
-              "environment": {
-                "cdPipeline": "demo",
-                "stage": "dev"
-              },
-              "codebase": "test-go-app"
-            },
-            "scanType": "Trivy Operator Scan"
           }
         ],
         "truncated": false
@@ -435,9 +487,9 @@
     "runtimeSeverity": {
       "input": {
         "level": "runtime",
-        "state": "active",
         "namespace": "krci",
-        "severity": "Medium",
+        "state": "active",
+        "severity": "Critical",
         "page": 0,
         "pageSize": 25
       },
@@ -446,23 +498,23 @@
         "total": 1,
         "findings": [
           {
-            "title": "Secret Detected in /app/fixture-1.env - Fixture Secret 10-1",
-            "severity": "Medium",
+            "title": "Secret Detected in app/go-go-gin/config/app.env - GitHub Personal Access Token",
+            "severity": "Critical",
             "active": true,
             "mitigated": false,
             "falsePositive": false,
             "outOfScope": false,
             "riskAccepted": false,
             "underReview": false,
-            "date": "2026-11-24",
+            "date": "2026-12-01",
             "componentName": null,
             "componentVersion": null,
             "vulnerabilityIds": [],
-            "filePath": "/app/fixture-1.env",
+            "filePath": "app/go-go-gin/config/app.env",
             "line": null,
             "fixAvailable": true,
             "fixVersion": null,
-            "url": "https://defectdojo.example.test/finding/1125",
+            "url": "https://defectdojo.example.test/finding/1239",
             "place": {
               "level": "runtime",
               "cluster": "in-cluster",
@@ -470,7 +522,7 @@
               "workload": "deployment.test-go-app",
               "container": "test-go-app",
               "image": "gitlab.127.0.0.1.nip.io:5050/krci/test-go-app",
-              "version": "main-20261123-090000",
+              "version": "feature-x-20261201-105444",
               "environment": {
                 "cdPipeline": "demo",
                 "stage": "dev"
@@ -486,8 +538,8 @@
     "runtimeTriaged": {
       "input": {
         "level": "runtime",
-        "state": "falsePositive",
         "namespace": "krci",
+        "state": "falsePositive",
         "page": 0,
         "pageSize": 25
       },
@@ -520,7 +572,7 @@
               "workload": "deployment.test-go-app",
               "container": "test-go-app",
               "image": "gitlab.127.0.0.1.nip.io:5050/krci/test-go-app",
-              "version": "main-20261123-090000",
+              "version": "feature-x-20261201-105444",
               "environment": {
                 "cdPipeline": "demo",
                 "stage": "dev"
@@ -536,10 +588,10 @@
     "runtimeNoScanData": {
       "input": {
         "level": "runtime",
+        "namespace": "krci",
         "clusters": ["no-such-cluster"],
         "workloadNamespace": "gone",
         "state": "active",
-        "namespace": "krci",
         "page": 0,
         "pageSize": 25
       },
@@ -550,9 +602,9 @@
     "runtimeNoMatch": {
       "input": {
         "level": "runtime",
-        "state": "active",
         "namespace": "krci",
-        "severity": "Critical",
+        "state": "active",
+        "severity": "Medium",
         "page": 0,
         "pageSize": 25
       },
@@ -564,6 +616,821 @@
       }
     }
   },
+  "summaries": {
+    "codeDefault": {
+      "input": {
+        "level": "code",
+        "namespace": "krci",
+        "state": "active"
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Gitleaks Scan",
+            "state": "data",
+            "counts": {
+              "Critical": 0,
+              "High": 1,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 1,
+            "lastUpload": null,
+            "truncated": false
+          }
+        ]
+      }
+    },
+    "codeCodebase": {
+      "input": {
+        "level": "code",
+        "namespace": "krci",
+        "codebase": "test-go-app",
+        "state": "active"
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Gitleaks Scan",
+            "state": "data",
+            "counts": {
+              "Critical": 0,
+              "High": 1,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 1,
+            "lastUpload": null,
+            "truncated": false
+          }
+        ]
+      }
+    },
+    "codeSeverity": {
+      "input": {
+        "level": "code",
+        "namespace": "krci",
+        "state": "active"
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Gitleaks Scan",
+            "state": "data",
+            "counts": {
+              "Critical": 0,
+              "High": 1,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 1,
+            "lastUpload": null,
+            "truncated": false
+          }
+        ]
+      }
+    },
+    "codeTriaged": {
+      "input": {
+        "level": "code",
+        "namespace": "krci",
+        "state": "falsePositive"
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Gitleaks Scan",
+            "state": "data",
+            "counts": {
+              "Critical": 0,
+              "High": 1,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 1,
+            "lastUpload": null,
+            "truncated": false
+          }
+        ]
+      }
+    },
+    "codeMitigated": {
+      "input": {
+        "level": "code",
+        "namespace": "krci",
+        "state": "mitigated"
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Gitleaks Scan",
+            "state": "data",
+            "counts": {
+              "Critical": 0,
+              "High": 1,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 1,
+            "lastUpload": null,
+            "truncated": false
+          }
+        ]
+      }
+    },
+    "codeNoMatch": {
+      "input": {
+        "level": "code",
+        "namespace": "krci",
+        "state": "active"
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Gitleaks Scan",
+            "state": "data",
+            "counts": {
+              "Critical": 0,
+              "High": 1,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 1,
+            "lastUpload": null,
+            "truncated": false
+          }
+        ]
+      }
+    },
+    "codeNoActive": {
+      "input": {
+        "level": "code",
+        "namespace": "krci",
+        "codebase": "krci-gitops",
+        "state": "active"
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Gitleaks Scan",
+            "counts": {
+              "Critical": 0,
+              "High": 0,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 0,
+            "truncated": false,
+            "state": "clean",
+            "lastUpload": "2026-11-23T10:09:19.423623Z"
+          }
+        ]
+      }
+    },
+    "codeNoTriaged": {
+      "input": {
+        "level": "code",
+        "namespace": "krci",
+        "codebase": "krci-gitops",
+        "state": "falsePositive"
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Gitleaks Scan",
+            "counts": {
+              "Critical": 0,
+              "High": 0,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 0,
+            "truncated": false,
+            "state": "clean",
+            "lastUpload": "2026-11-23T10:09:19.423623Z"
+          }
+        ]
+      }
+    },
+    "codeNoScanData": {
+      "input": {
+        "level": "code",
+        "namespace": "krci",
+        "codebase": "no-such-codebase",
+        "state": "active"
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Gitleaks Scan",
+            "counts": {
+              "Critical": 0,
+              "High": 0,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 0,
+            "truncated": false,
+            "state": "noScanData",
+            "lastUpload": null
+          }
+        ]
+      }
+    },
+    "runtimeDefault": {
+      "input": {
+        "level": "runtime",
+        "namespace": "krci",
+        "state": "active"
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Trivy Operator Scan",
+            "state": "data",
+            "counts": {
+              "Critical": 1,
+              "High": 1,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 2,
+            "lastUpload": null,
+            "truncated": false
+          }
+        ]
+      }
+    },
+    "runtimeClusterNamespace": {
+      "input": {
+        "level": "runtime",
+        "namespace": "krci",
+        "clusters": ["in-cluster"],
+        "workloadNamespace": "krci-demo-dev",
+        "state": "active"
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Trivy Operator Scan",
+            "state": "data",
+            "counts": {
+              "Critical": 1,
+              "High": 1,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 2,
+            "lastUpload": null,
+            "truncated": false
+          }
+        ]
+      }
+    },
+    "runtimeSeverity": {
+      "input": {
+        "level": "runtime",
+        "namespace": "krci",
+        "state": "active"
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Trivy Operator Scan",
+            "state": "data",
+            "counts": {
+              "Critical": 1,
+              "High": 1,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 2,
+            "lastUpload": null,
+            "truncated": false
+          }
+        ]
+      }
+    },
+    "runtimeTriaged": {
+      "input": {
+        "level": "runtime",
+        "namespace": "krci",
+        "state": "falsePositive"
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Trivy Operator Scan",
+            "state": "data",
+            "counts": {
+              "Critical": 0,
+              "High": 1,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 1,
+            "lastUpload": null,
+            "truncated": false
+          }
+        ]
+      }
+    },
+    "runtimeNoScanData": {
+      "input": {
+        "level": "runtime",
+        "namespace": "krci",
+        "clusters": ["no-such-cluster"],
+        "workloadNamespace": "gone",
+        "state": "active"
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Trivy Operator Scan",
+            "counts": {
+              "Critical": 0,
+              "High": 0,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 0,
+            "truncated": false,
+            "state": "noScanData",
+            "lastUpload": null
+          }
+        ]
+      }
+    },
+    "runtimeNoMatch": {
+      "input": {
+        "level": "runtime",
+        "namespace": "krci",
+        "state": "active"
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Trivy Operator Scan",
+            "state": "data",
+            "counts": {
+              "Critical": 1,
+              "High": 1,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 2,
+            "lastUpload": null,
+            "truncated": false
+          }
+        ]
+      }
+    }
+  },
+  "dates": {
+    "codeDefault": {
+      "input": {
+        "level": "code",
+        "namespace": "krci",
+        "state": "active",
+        "newestOnly": true
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Gitleaks Scan",
+            "counts": {
+              "Critical": 0,
+              "High": 0,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 0,
+            "truncated": false,
+            "state": "clean",
+            "lastUpload": "2026-12-01T13:02:03.672185Z"
+          }
+        ]
+      }
+    },
+    "codeCodebase": {
+      "input": {
+        "level": "code",
+        "namespace": "krci",
+        "codebase": "test-go-app",
+        "state": "active",
+        "newestOnly": true
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Gitleaks Scan",
+            "counts": {
+              "Critical": 0,
+              "High": 0,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 0,
+            "truncated": false,
+            "state": "clean",
+            "lastUpload": "2026-12-01T13:02:03.672185Z"
+          }
+        ]
+      }
+    },
+    "codeSeverity": {
+      "input": {
+        "level": "code",
+        "namespace": "krci",
+        "state": "active",
+        "newestOnly": true
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Gitleaks Scan",
+            "counts": {
+              "Critical": 0,
+              "High": 0,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 0,
+            "truncated": false,
+            "state": "clean",
+            "lastUpload": "2026-12-01T13:02:03.672185Z"
+          }
+        ]
+      }
+    },
+    "codeTriaged": {
+      "input": {
+        "level": "code",
+        "namespace": "krci",
+        "state": "falsePositive",
+        "newestOnly": true
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Gitleaks Scan",
+            "counts": {
+              "Critical": 0,
+              "High": 0,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 0,
+            "truncated": false,
+            "state": "clean",
+            "lastUpload": "2026-12-01T13:02:03.672185Z"
+          }
+        ]
+      }
+    },
+    "codeMitigated": {
+      "input": {
+        "level": "code",
+        "namespace": "krci",
+        "state": "mitigated",
+        "newestOnly": true
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Gitleaks Scan",
+            "counts": {
+              "Critical": 0,
+              "High": 0,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 0,
+            "truncated": false,
+            "state": "clean",
+            "lastUpload": "2026-12-01T13:02:03.672185Z"
+          }
+        ]
+      }
+    },
+    "codeNoMatch": {
+      "input": {
+        "level": "code",
+        "namespace": "krci",
+        "state": "active",
+        "newestOnly": true
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Gitleaks Scan",
+            "counts": {
+              "Critical": 0,
+              "High": 0,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 0,
+            "truncated": false,
+            "state": "clean",
+            "lastUpload": "2026-12-01T13:02:03.672185Z"
+          }
+        ]
+      }
+    },
+    "codeNoActive": {
+      "input": {
+        "level": "code",
+        "namespace": "krci",
+        "codebase": "krci-gitops",
+        "state": "active",
+        "newestOnly": true
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Gitleaks Scan",
+            "counts": {
+              "Critical": 0,
+              "High": 0,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 0,
+            "truncated": false,
+            "state": "clean",
+            "lastUpload": "2026-11-23T10:09:19.423623Z"
+          }
+        ]
+      }
+    },
+    "codeNoTriaged": {
+      "input": {
+        "level": "code",
+        "namespace": "krci",
+        "codebase": "krci-gitops",
+        "state": "falsePositive",
+        "newestOnly": true
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Gitleaks Scan",
+            "counts": {
+              "Critical": 0,
+              "High": 0,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 0,
+            "truncated": false,
+            "state": "clean",
+            "lastUpload": "2026-11-23T10:09:19.423623Z"
+          }
+        ]
+      }
+    },
+    "codeNoScanData": {
+      "input": {
+        "level": "code",
+        "namespace": "krci",
+        "codebase": "no-such-codebase",
+        "state": "active",
+        "newestOnly": true
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Gitleaks Scan",
+            "counts": {
+              "Critical": 0,
+              "High": 0,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 0,
+            "truncated": false,
+            "state": "noScanData",
+            "lastUpload": null
+          }
+        ]
+      }
+    },
+    "runtimeDefault": {
+      "input": {
+        "level": "runtime",
+        "namespace": "krci",
+        "state": "active",
+        "newestOnly": true
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Trivy Operator Scan",
+            "counts": {
+              "Critical": 0,
+              "High": 0,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 0,
+            "truncated": false,
+            "state": "clean",
+            "lastUpload": "2026-12-10T14:52:21.618934Z"
+          }
+        ]
+      }
+    },
+    "runtimeClusterNamespace": {
+      "input": {
+        "level": "runtime",
+        "namespace": "krci",
+        "clusters": ["in-cluster"],
+        "workloadNamespace": "krci-demo-dev",
+        "state": "active",
+        "newestOnly": true
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Trivy Operator Scan",
+            "counts": {
+              "Critical": 0,
+              "High": 0,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 0,
+            "truncated": false,
+            "state": "clean",
+            "lastUpload": "2026-12-09T10:42:50.963832Z"
+          }
+        ]
+      }
+    },
+    "runtimeSeverity": {
+      "input": {
+        "level": "runtime",
+        "namespace": "krci",
+        "state": "active",
+        "newestOnly": true
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Trivy Operator Scan",
+            "counts": {
+              "Critical": 0,
+              "High": 0,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 0,
+            "truncated": false,
+            "state": "clean",
+            "lastUpload": "2026-12-10T14:52:21.618934Z"
+          }
+        ]
+      }
+    },
+    "runtimeTriaged": {
+      "input": {
+        "level": "runtime",
+        "namespace": "krci",
+        "state": "falsePositive",
+        "newestOnly": true
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Trivy Operator Scan",
+            "counts": {
+              "Critical": 0,
+              "High": 0,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 0,
+            "truncated": false,
+            "state": "clean",
+            "lastUpload": "2026-12-10T14:52:21.618934Z"
+          }
+        ]
+      }
+    },
+    "runtimeNoScanData": {
+      "input": {
+        "level": "runtime",
+        "namespace": "krci",
+        "clusters": ["no-such-cluster"],
+        "workloadNamespace": "gone",
+        "state": "active",
+        "newestOnly": true
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Trivy Operator Scan",
+            "counts": {
+              "Critical": 0,
+              "High": 0,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 0,
+            "truncated": false,
+            "state": "noScanData",
+            "lastUpload": null
+          }
+        ]
+      }
+    },
+    "runtimeNoMatch": {
+      "input": {
+        "level": "runtime",
+        "namespace": "krci",
+        "state": "active",
+        "newestOnly": true
+      },
+      "output": {
+        "state": "data",
+        "parts": [
+          {
+            "scanType": "Trivy Operator Scan",
+            "counts": {
+              "Critical": 0,
+              "High": 0,
+              "Medium": 0,
+              "Low": 0,
+              "Info": 0
+            },
+            "total": 0,
+            "truncated": false,
+            "state": "clean",
+            "lastUpload": "2026-12-10T14:52:21.618934Z"
+          }
+        ]
+      }
+    }
+  },
   "notConfigured": {
     "scope": {
       "state": "notConfigured"
@@ -571,8 +1438,8 @@
     "code": {
       "input": {
         "level": "code",
-        "state": "active",
         "namespace": "krci",
+        "state": "active",
         "page": 0,
         "pageSize": 25
       },
@@ -583,10 +1450,20 @@
     "runtime": {
       "input": {
         "level": "runtime",
-        "state": "active",
         "namespace": "krci",
+        "state": "active",
         "page": 0,
         "pageSize": 25
+      },
+      "output": {
+        "state": "notConfigured"
+      }
+    },
+    "summary": {
+      "input": {
+        "level": "runtime",
+        "namespace": "krci",
+        "state": "active"
       },
       "output": {
         "state": "notConfigured"
@@ -600,8 +1477,8 @@
     "code": {
       "input": {
         "level": "code",
-        "state": "active",
         "namespace": "krci",
+        "state": "active",
         "page": 0,
         "pageSize": 25
       },
@@ -612,10 +1489,20 @@
     "runtime": {
       "input": {
         "level": "runtime",
-        "state": "active",
         "namespace": "krci",
+        "state": "active",
         "page": 0,
         "pageSize": 25
+      },
+      "output": {
+        "state": "unreachable"
+      }
+    },
+    "summary": {
+      "input": {
+        "level": "runtime",
+        "namespace": "krci",
+        "state": "active"
       },
       "output": {
         "state": "unreachable"

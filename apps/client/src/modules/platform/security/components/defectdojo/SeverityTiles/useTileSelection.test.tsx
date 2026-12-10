@@ -2,14 +2,15 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { RouterProvider } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vitest";
 import { createTestPageRouter } from "@/test/utils/router";
-import { FindingFilterProvider } from "@/modules/platform/security/components/defectdojo/FindingFilter/provider";
-import { vulnerabilitiesSearchSchema } from "../route";
+import { exposedSecretsSearchSchema } from "@/modules/platform/security/pages/exposed-secrets/route";
+import { vulnerabilitiesSearchSchema } from "@/modules/platform/security/pages/vulnerabilities/route";
+import { FindingFilterProvider } from "../FindingFilter/provider";
 import { useTileSelection } from "./useTileSelection";
 
 // The parent route pulls in the tRPC client; the search is validated without it.
 vi.mock("@/core/router/routes", () => ({ routeSecurity: {} }));
 
-async function mountPage(url: string) {
+async function mountPage(url: string, kind: "vulnerabilities" | "secrets" = "vulnerabilities") {
   let tiles!: ReturnType<typeof useTileSelection>;
 
   function Probe() {
@@ -19,9 +20,10 @@ async function mountPage(url: string) {
 
   const router = createTestPageRouter({
     initialUrl: url,
-    validateSearch: (search) => vulnerabilitiesSearchSchema.parse(search),
+    validateSearch: (search) =>
+      kind === "secrets" ? exposedSecretsSearchSchema.parse(search) : vulnerabilitiesSearchSchema.parse(search),
     component: () => (
-      <FindingFilterProvider kind="vulnerabilities">
+      <FindingFilterProvider kind={kind}>
         <Probe />
       </FindingFilterProvider>
     ),
@@ -79,5 +81,22 @@ describe("useTileSelection", () => {
     const { tiles } = await mountPage("/?level=runtime&severity=High&scanner=Trivy%20Scan");
 
     expect(tiles().selection).toEqual({ severity: "High", scanner: undefined });
+  });
+
+  it("is page-wide on Exposed Secrets: the severity of a press is written alone, and a page of either list is dropped", async () => {
+    const { router, tiles } = await mountPage("/?namespace=demo-dev&codePage=2&runtimePage=3", "secrets");
+
+    act(() => tiles().select({ severity: "Critical" }));
+
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ severity: "Critical" }));
+    expect(router.state.location.search).toMatchObject({ namespace: "demo-dev" });
+    expect(router.state.location.search).not.toHaveProperty("scanner");
+    expect(router.state.location.search).not.toHaveProperty("codePage");
+    expect(router.state.location.search).not.toHaveProperty("runtimePage");
+    expect(tiles().selection).toEqual({ severity: "Critical", scanner: undefined });
+
+    act(() => tiles().select({}));
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty("severity"));
+    expect(tiles().selection).toEqual({ severity: undefined, scanner: undefined });
   });
 });

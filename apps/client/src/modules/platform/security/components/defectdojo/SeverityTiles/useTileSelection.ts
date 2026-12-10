@@ -1,8 +1,8 @@
 import { useCallback, useMemo } from "react";
 import { useStore } from "@tanstack/react-form";
-import type { TileSelection } from "@/modules/platform/security/components/defectdojo/SeverityTiles/tiles";
-import { useFindingFilter } from "@/modules/platform/security/components/defectdojo/FindingFilter/hooks/useFindingFilter";
-import { selectionOfValues, valuesOfSelection } from "../utils/selection";
+import { useFindingFilter } from "../FindingFilter/hooks/useFindingFilter";
+import { selectionOfValues, valuesOfSelection } from "./selection";
+import type { TileSelection } from "./tiles";
 
 /**
  * The severity and the scan the tiles show as pressed, from the filter form, and the write of a press: one write of

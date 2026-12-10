@@ -3,6 +3,7 @@ export { getCodebaseSecurityLineProcedure as getCodebaseSecurityLine } from "./g
 export { getConnectionProcedure as getConnection } from "./getConnection/index.js";
 export { getEnvironmentSummaryProcedure as getEnvironmentSummary } from "./getEnvironmentSummary/index.js";
 export { getExposedSecretsProcedure as getExposedSecrets } from "./getExposedSecrets/index.js";
+export { getExposedSecretsSummaryProcedure as getExposedSecretsSummary } from "./getExposedSecretsSummary/index.js";
 export { getFindingsScopeProcedure as getFindingsScope } from "./getFindingsScope/index.js";
 export { getPipelineEnvironmentsProcedure as getPipelineEnvironments } from "./getPipelineEnvironments/index.js";
 export { getScanFindingsProcedure as getScanFindings } from "./getScanFindings/index.js";

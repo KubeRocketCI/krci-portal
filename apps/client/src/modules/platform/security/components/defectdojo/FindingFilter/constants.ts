@@ -62,11 +62,13 @@ export const VULNERABILITY_CONTROLS: Record<DefectDojoLevel, readonly FindingFil
   code: [codeSearch, level, codebase, state],
 };
 
-/** Exposed Secrets shows both of its lists, so both scopes are controls; each narrows one of them. */
+/**
+ * Exposed Secrets shows both of its lists, so both scopes are controls; each narrows one of them. No Severity: the tiles
+ * of its two sections are its control, and a press sets it for both.
+ */
 export const SECRET_CONTROLS: readonly FindingFilterControl[] = [
   { ...namespace, tooltip: "Narrows the Runtime list." },
   { ...codebase, tooltip: "Narrows the Code list." },
-  severity,
   state,
 ];
 

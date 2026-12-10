@@ -322,6 +322,8 @@ export const imageScannerSchema = z.enum(DEFECTDOJO_LEVEL_SCAN_TYPES.image);
 
 const runtimeScopeArm = z.object({ level: z.literal("runtime"), ...scopeFilters, ...runtimeScope }).strict();
 const ciScopeArm = z.object({ level: z.enum(CODEBASE_SCAN_LEVELS), ...scopeFilters, ...ciScope }).strict();
+/** The Code arm of `ciScopeArm`, which spans Code and Image. */
+const codeScopeArm = ciScopeArm.extend({ level: z.literal("code") });
 
 /**
  * The scope of a vulnerabilities list, and nothing a person narrows it with. The tiles over the list count this scope,
@@ -333,7 +335,7 @@ export const vulnerabilitiesSummaryInputSchema = z.discriminatedUnion("level", [
 /** One page of the vulnerability findings of the platform. A tag or a DefectDojo id sent along is an error. */
 export const vulnerabilitiesInputSchema = z.discriminatedUnion("level", [
   runtimeScopeArm.extend({ ...listFilters, ...vulnerabilityFilters }),
-  ciScopeArm.extend({ level: z.literal("code"), ...listFilters, ...vulnerabilityFilters }),
+  codeScopeArm.extend({ ...listFilters, ...vulnerabilityFilters }),
   ciScopeArm.extend({
     level: z.literal("image"),
     /** Left out: the findings of both scans. */
@@ -343,10 +345,28 @@ export const vulnerabilitiesInputSchema = z.discriminatedUnion("level", [
   }),
 ]);
 
-/** One page of the secret findings of the platform, in the code or in running workloads. */
+/** One page of the secret findings of the platform, in the code or in running containers. */
 export const exposedSecretsInputSchema = z.discriminatedUnion("level", [
-  z.object({ level: z.literal("runtime"), ...scopeFilters, ...runtimeScope, ...listFilters }).strict(),
-  z.object({ level: z.literal("code"), ...scopeFilters, ...ciScope, ...listFilters }).strict(),
+  runtimeScopeArm.extend(listFilters),
+  codeScopeArm.extend(listFilters),
+]);
+
+const newestOnlyFilter = {
+  /**
+   * Reads only the newest open test of the scope, no finding count. The part says `clean` when an open test
+   * exists, `notRunning` when only closed ones do and `noScanData` when there is none; it is the date of a list that has
+   * no row, not a verdict that no finding exists.
+   */
+  newestOnly: z.boolean().optional(),
+};
+
+/**
+ * The scope of a secrets list, and nothing a person narrows it with, so a tile press asks nothing again. The list input
+ * extends the same arms, so the scope of the two cannot differ.
+ */
+export const exposedSecretsSummaryInputSchema = z.discriminatedUnion("level", [
+  runtimeScopeArm.extend(newestOnlyFilter),
+  codeScopeArm.extend(newestOnlyFilter),
 ]);
 
 export const findingPlaceSchema = z.discriminatedUnion("level", [
@@ -402,7 +422,7 @@ export const platformFindingsListSchema = z.discriminatedUnion("state", [
   }),
 ]);
 
-/** The findings of one scan type in the scope of a vulnerabilities list. */
+/** The findings of one scan type in the scope of a vulnerabilities or a secrets list. */
 export const findingsSummaryPartSchema = z.object({
   scanType: defectDojoScanTypeSchema,
   state: z.enum(RUNTIME_STATES),
