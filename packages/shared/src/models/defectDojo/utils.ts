@@ -20,6 +20,8 @@ import type {
   RuntimeContainer,
   RuntimeContainerRef,
   RuntimeEnvironment,
+  ExposedSecretsRequest,
+  ExposedSecretsSummaryRequest,
   VulnerabilitiesRequest,
   VulnerabilitiesSummaryRequest,
 } from "./types.js";
@@ -66,6 +68,14 @@ export function hasActiveFindings(counts: Readonly<SeverityCounts>): boolean {
   return DEFECTDOJO_SEVERITIES.some((severity) => counts[severity] > 0);
 }
 
+export function countSeverities(severities: Iterable<DefectDojoSeverity>): SeverityCounts {
+  const counts = { ...NO_FINDING_COUNTS };
+  for (const severity of severities) {
+    counts[severity] += 1;
+  }
+  return counts;
+}
+
 export function sumCounts(list: readonly Readonly<SeverityCounts>[]): SeverityCounts {
   const sum = { ...NO_FINDING_COUNTS };
   for (const counts of list) {
@@ -77,10 +87,13 @@ export function sumCounts(list: readonly Readonly<SeverityCounts>[]): SeverityCo
 }
 
 /**
- * The scope of a vulnerabilities list: the request without what narrows only the list (severity, search, scan, page).
- * The summary counts the scope, so its key is the same for every narrowing and a press on a tile asks it nothing.
+ * The scope of a platform list: the request without what narrows only the list (severity, search, scan, page). The
+ * summary counts the scope, so its key is the same for every narrowing and a press on a tile asks it nothing. The
+ * secrets overload comes first: its request also fits the vulnerabilities one, so the order decides the returned type.
  */
-export function summaryScopeOf(request: VulnerabilitiesRequest): VulnerabilitiesSummaryRequest {
+export function summaryScopeOf(request: ExposedSecretsRequest): ExposedSecretsSummaryRequest;
+export function summaryScopeOf(request: VulnerabilitiesRequest): VulnerabilitiesSummaryRequest;
+export function summaryScopeOf(request: VulnerabilitiesRequest | ExposedSecretsRequest): VulnerabilitiesSummaryRequest {
   const { namespace, state } = request;
 
   if (request.level === "runtime") {

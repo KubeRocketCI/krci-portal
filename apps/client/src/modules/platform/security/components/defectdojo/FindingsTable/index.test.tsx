@@ -203,6 +203,7 @@ describe("FindingsTable", () => {
       const path = within(bodyRows()[0]).getByText("/app/fixture-0.env:7");
       expect(path).toHaveClass("break-words");
       expect(path).not.toHaveClass("break-all");
+      expect(path.querySelectorAll("wbr")).toHaveLength(2);
     });
   });
 

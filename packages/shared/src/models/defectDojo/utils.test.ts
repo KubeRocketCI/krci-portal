@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   CODEBASE_SCAN_LEVELS,
   DEFECTDOJO_SEVERITIES,
@@ -7,7 +7,14 @@ import {
   type SeverityCounts,
 } from "./constants.js";
 import { runtimeContainerRefSchema } from "./schemas.js";
-import type { CodebaseScanRef, RunningEnvironmentContainer, VulnerabilitiesRequest } from "./types.js";
+import type {
+  CodebaseScanRef,
+  ExposedSecretsRequest,
+  ExposedSecretsSummaryRequest,
+  RunningEnvironmentContainer,
+  VulnerabilitiesRequest,
+  VulnerabilitiesSummaryRequest,
+} from "./types.js";
 import {
   compareOverviewNamespaces,
   hasActiveEnvironmentFindings,
@@ -24,6 +31,7 @@ import {
   runtimeContainerRef,
   runtimeStateOf,
   scanRefKey,
+  countSeverities,
   sumCounts,
   summaryScopeOf,
 } from "./utils.js";
@@ -247,6 +255,23 @@ describe("mostSevereScan", () => {
   });
 });
 
+describe("countSeverities", () => {
+  it("counts each severity once for every time it is named, and is zero for none", () => {
+    expect(countSeverities(["High", "Info", "High", "Critical"])).toEqual({
+      ...NO_FINDING_COUNTS,
+      Critical: 1,
+      High: 2,
+      Info: 1,
+    });
+    expect(countSeverities([])).toEqual(NO_FINDING_COUNTS);
+  });
+
+  it("returns a fresh object each time", () => {
+    countSeverities(["Low"]).Low = 9;
+    expect(countSeverities([]).Low).toBe(0);
+  });
+});
+
 describe("sumCounts", () => {
   it("adds the counts of each severity, and is zero for none", () => {
     expect(
@@ -458,6 +483,33 @@ describe("summaryScopeOf: the scope the tiles count", () => {
     };
 
     expect(JSON.stringify(summaryScopeOf(other))).toBe(JSON.stringify(summaryScopeOf(RUNTIME)));
+  });
+
+  it("is the scope of a secrets list too, typed as the input of the secrets summary", () => {
+    const secrets: ExposedSecretsRequest = {
+      level: "runtime",
+      namespace: "krci",
+      clusters: ["remote-cluster", "in-cluster"],
+      workloadNamespace: "demo-dev",
+      state: "falsePositive",
+      severity: "High",
+      page: 3,
+      pageSize: 10,
+    };
+
+    const scope = summaryScopeOf(secrets);
+
+    expectTypeOf(scope).toEqualTypeOf<ExposedSecretsSummaryRequest>();
+    // A vulnerabilities list of any level, not a Runtime request that a secrets list would also take.
+    const scopeOfVulnerabilities = (request: VulnerabilitiesRequest) => summaryScopeOf(request);
+    expectTypeOf(scopeOfVulnerabilities).returns.toEqualTypeOf<VulnerabilitiesSummaryRequest>();
+    expect(scope).toEqual({
+      level: "runtime",
+      namespace: "krci",
+      clusters: ["in-cluster", "remote-cluster"],
+      workloadNamespace: "demo-dev",
+      state: "falsePositive",
+    });
   });
 
   it("is a request the summary procedure accepts: no key it would refuse as unknown", () => {

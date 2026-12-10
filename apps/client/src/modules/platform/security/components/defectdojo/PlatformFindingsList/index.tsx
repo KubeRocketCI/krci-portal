@@ -31,7 +31,7 @@ export interface PlatformFindingsQuery {
   refetch: () => unknown;
 }
 
-export interface PlatformFindingsListProps {
+interface PlatformFindingsListProps {
   query: PlatformFindingsQuery;
   input: VulnerabilitiesRequest | ExposedSecretsRequest;
   columns: CodebaseScanLevel;

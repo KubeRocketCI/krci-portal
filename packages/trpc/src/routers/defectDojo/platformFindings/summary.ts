@@ -1,4 +1,5 @@
 import {
+  countSeverities,
   DEFECTDOJO_LEVEL_SCAN_TYPES,
   DEFECTDOJO_SEVERITIES,
   NO_FINDING_COUNTS,
@@ -28,6 +29,14 @@ interface Counted {
   truncated: boolean;
 }
 
+/** What `newestOnly` counts: nothing, so the part is what its newest open test says. */
+const NOT_COUNTED: Counted = { counts: NO_FINDING_COUNTS, total: 0, truncated: false };
+
+export interface SummaryOptions {
+  /** Reads the newest open test of each part and no count: the date of a list that has no row. */
+  newestOnly?: boolean;
+}
+
 /** A scan type DefectDojo holds nothing of: no figure, no date. */
 const NO_SCAN_DATA = {
   state: "noScanData",
@@ -47,11 +56,8 @@ async function countTriaged(
     return read;
   }
 
-  const counts = { ...NO_FINDING_COUNTS };
   const rows = read.data.pages.flatMap(openRows);
-  for (const { finding } of rows) {
-    counts[finding.severity] += 1;
-  }
+  const counts = countSeverities(rows.map(({ finding }) => finding.severity));
   return { state: "data", data: { counts, total: rows.length, truncated: read.data.truncated } };
 }
 
@@ -97,12 +103,30 @@ async function readEmptyPart(
   };
 }
 
+/** A part with no finding to show: what its newest open test says, over the counts that were read. */
+async function readPartWithoutFinding(
+  source: PlatformFindingsSource,
+  scope: ListScope,
+  scanType: DefectDojoScanType,
+  { counts, total, truncated }: Counted = NOT_COUNTED
+): Promise<DefectDojoResult<FindingsSummaryPart>> {
+  const empty = await readEmptyPart(source, scope, scanType);
+  return empty.state === "data"
+    ? { state: "data", data: { scanType, counts, total, truncated, ...empty.data } }
+    : empty;
+}
+
 async function readPart(
   source: PlatformFindingsSource,
   scope: ListScope,
   request: VulnerabilitiesSummaryRequest,
-  scanType: DefectDojoScanType
+  scanType: DefectDojoScanType,
+  { newestOnly = false }: SummaryOptions
 ): Promise<DefectDojoResult<FindingsSummaryPart>> {
+  if (newestOnly) {
+    return readPartWithoutFinding(source, scope, scanType);
+  }
+
   const query: DefectDojoFindingsQuery = {
     scope: { testTags: scope.testTags },
     // A Runtime scope holds its scan type in its tags; a CI scope names one.
@@ -126,10 +150,7 @@ async function readPart(
     return { state: "data", data: { scanType, state: "data", counts, total, lastUpload: null, truncated } };
   }
 
-  const empty = await readEmptyPart(source, scope, scanType);
-  return empty.state === "data"
-    ? { state: "data", data: { scanType, counts, total, truncated, ...empty.data } }
-    : empty;
+  return readPartWithoutFinding(source, scope, scanType, counted.data);
 }
 
 /**
@@ -140,12 +161,13 @@ export async function readFindingsSummary(
   source: PlatformFindingsSource,
   facts: PlatformFacts,
   request: VulnerabilitiesSummaryRequest,
-  kind: PlatformListKind
+  kind: PlatformListKind,
+  options: SummaryOptions = {}
 ): Promise<FindingsSummary> {
   const scope = scopeOf(request, facts, kind);
   const scanTypes = request.level === "runtime" ? [RUNTIME_SCAN_TYPE] : scope.scanTypes;
 
-  const parts = await Promise.all(scanTypes.map((scanType) => readPart(source, scope, request, scanType)));
+  const parts = await Promise.all(scanTypes.map((scanType) => readPart(source, scope, request, scanType, options)));
   const data: FindingsSummaryPart[] = [];
   for (const part of parts) {
     if (part.state === "notConfigured" || part.state === "unreachable") {

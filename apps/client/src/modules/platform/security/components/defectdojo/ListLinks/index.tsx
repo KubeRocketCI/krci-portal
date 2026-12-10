@@ -1,11 +1,14 @@
 import type { DefectDojoLevel } from "@my-project/shared";
-import { KeyRound } from "lucide-react";
+import { KeyRound, ShieldAlert } from "lucide-react";
 import { CellLink } from "@/core/components/Table/components/CellLink";
 import {
   PATH_EXPOSED_SECRETS_FULL,
   type Search as ExposedSecretsSearch,
 } from "@/modules/platform/security/pages/exposed-secrets/route";
-import { PATH_VULNERABILITIES_FULL } from "@/modules/platform/security/pages/vulnerabilities/route";
+import {
+  PATH_VULNERABILITIES_FULL,
+  type Search as VulnerabilitiesSearch,
+} from "@/modules/platform/security/pages/vulnerabilities/route";
 import { labelledLinkProps } from "../utils";
 
 export interface ListLinkProps<Search> {
@@ -17,7 +20,6 @@ export interface ListLinkProps<Search> {
   text?: string;
 }
 
-/** The levels that have a vulnerability list: Code findings are secrets, which have their own. */
 export type VulnerabilityLevel = Exclude<DefectDojoLevel, "code">;
 
 export interface VulnerabilityIdLinkProps {
@@ -51,6 +53,18 @@ export function ExposedSecretsLink({ clusterName, search, label, text }: ListLin
       params={{ clusterName }}
       search={search}
       icon={KeyRound}
+      {...labelledLinkProps(label, text)}
+    />
+  );
+}
+
+export function VulnerabilitiesLink({ clusterName, search, label, text }: ListLinkProps<VulnerabilitiesSearch>) {
+  return (
+    <CellLink
+      to={PATH_VULNERABILITIES_FULL}
+      params={{ clusterName }}
+      search={search}
+      icon={ShieldAlert}
       {...labelledLinkProps(label, text)}
     />
   );

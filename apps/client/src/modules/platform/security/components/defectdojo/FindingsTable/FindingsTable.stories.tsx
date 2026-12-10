@@ -16,6 +16,31 @@ async function expectNoValueCut(canvasElement: HTMLElement) {
   await expect(cut.map((element) => element.textContent)).toEqual([]);
 }
 
+/** The lines a browser drew for the text of an element: the characters that share a top, in reading order. */
+function linesOf(element: HTMLElement): string[] {
+  const lines: { top: number; text: string }[] = [];
+  const range = document.createRange();
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node.textContent ?? "";
+    for (let index = 0; index < text.length; index += 1) {
+      range.setStart(node, index);
+      range.setEnd(node, index + 1);
+      const { top, height } = range.getBoundingClientRect();
+      if (height === 0) {
+        continue;
+      }
+      const last = lines.at(-1);
+      if (last && Math.abs(last.top - top) < 2) {
+        last.text += text[index];
+      } else {
+        lines.push({ top, text: text[index] });
+      }
+    }
+  }
+  return lines.map((line) => line.text);
+}
+
 function recordedFindings(scenario: ListScenario = "runtimeDefault") {
   const { output } = recordedPage(scenario).list;
   if (output.state !== "data") {
@@ -93,5 +118,28 @@ export const LongRuleWraps: Story = {
   decorators: [narrow],
   play: async ({ canvasElement }) => {
     await expectNoValueCut(canvasElement);
+  },
+};
+
+/** A path that fills more than a line breaks after a slash, never at a hyphen or inside a word. */
+const PATHS = ["app/go-go-gin/config/app.env", "environments/appsettings/production/secrets.json"];
+
+export const PathsWrapAfterSlash: Story = {
+  args: {
+    level: "code",
+    findings: PATHS.map((filePath, index) => ({ ...longValues()[1], filePath, line: 3 + index })),
+  },
+  decorators: [narrow],
+  play: async ({ canvasElement }) => {
+    const cells = within(canvasElement)
+      .getAllByRole("cell")
+      .filter((cell) => PATHS.some((path) => cell.textContent?.startsWith(path)));
+    await expect(cells).toHaveLength(PATHS.length);
+
+    for (const cell of cells) {
+      const lines = linesOf(cell);
+      await expect(lines.length).toBeGreaterThan(1);
+      await expect(lines.slice(0, -1).filter((line) => !line.endsWith("/"))).toEqual([]);
+    }
   },
 };

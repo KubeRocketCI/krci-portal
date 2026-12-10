@@ -5,6 +5,7 @@ import {
   environmentSummaryInputSchema,
   environmentSummarySchema,
   exposedSecretsInputSchema,
+  exposedSecretsSummaryInputSchema,
   findingsScopeSchema,
   pipelineEnvironmentsInputSchema,
   pipelineEnvironmentsSchema,
@@ -362,8 +363,83 @@ describe("exposedSecretsInputSchema", () => {
     expect(exposedSecretsInputSchema.safeParse({ level: "code", namespace: "krci", ...extra }).success).toBe(false);
   });
 
-  it("refuses the Image level: the page lists secrets of the code and of running workloads", () => {
+  it("refuses the Image level: the page lists secrets of the code and of running containers", () => {
     expect(exposedSecretsInputSchema.safeParse({ level: "image", namespace: "krci" }).success).toBe(false);
+  });
+});
+
+describe("exposedSecretsSummaryInputSchema", () => {
+  const SCOPES = [
+    ["runtime, the default clusters", { level: "runtime", namespace: "krci" }],
+    [
+      "runtime, one cluster and one workload namespace",
+      {
+        level: "runtime",
+        namespace: "krci",
+        clusters: ["in-cluster"],
+        workloadNamespace: "demo",
+        state: "falsePositive",
+      },
+    ],
+    ["code, every codebase", { level: "code", namespace: "krci" }],
+    ["code, one codebase, mitigated", { level: "code", namespace: "krci", codebase: "demo-app", state: "mitigated" }],
+  ] as const;
+
+  it.each(SCOPES)("takes the scope of the list: %s", (_, scope) => {
+    expect(exposedSecretsSummaryInputSchema.parse(scope)).toMatchObject(scope);
+  });
+
+  it("asks for the active findings, and every count, when no state and no newestOnly are given", () => {
+    const parsed = exposedSecretsSummaryInputSchema.parse({ level: "code", namespace: "krci" });
+
+    expect(parsed.state).toBe("active");
+    expect(parsed.newestOnly).toBeUndefined();
+  });
+
+  it("takes newestOnly: the read of the date of a clean list, with no count", () => {
+    expect(
+      exposedSecretsSummaryInputSchema.parse({ level: "runtime", namespace: "krci", newestOnly: true })
+    ).toMatchObject({ newestOnly: true });
+    expect(
+      exposedSecretsSummaryInputSchema.safeParse({ level: "code", namespace: "krci", newestOnly: "yes" }).success
+    ).toBe(false);
+  });
+
+  it.each([
+    ["a severity", { severity: "High" }],
+    ["a page", { page: 1 }],
+    ["a page size", { pageSize: 50 }],
+    ["a search text", { search: "api key" }],
+    ["a scanner", { scanner: "Trivy Scan" }],
+    ["a tag from the browser", { tags: ["app.edp.epam.com/tenant:other"] }],
+  ])("refuses %s: a tile counts the whole scope, whatever the list shows", (_, extra) => {
+    for (const level of ["runtime", "code"]) {
+      expect(exposedSecretsSummaryInputSchema.safeParse({ level, namespace: "krci", ...extra }).success).toBe(false);
+    }
+  });
+
+  it("refuses the Image level, and the Mitigated state that Runtime has not", () => {
+    expect(exposedSecretsSummaryInputSchema.safeParse({ level: "image", namespace: "krci" }).success).toBe(false);
+    expect(
+      exposedSecretsSummaryInputSchema.safeParse({ level: "runtime", namespace: "krci", state: "mitigated" }).success
+    ).toBe(false);
+  });
+
+  // The summary and the list read one scope: a field added to the scope of one must reach the other.
+  it.each(["runtime", "code"])("the %s list is the summary scope plus its own filters", (level) => {
+    const keysOf = (schema: { options: readonly { shape: object }[] }) =>
+      Object.keys(
+        schema.options.find((arm) => (arm.shape as { level: z.ZodTypeAny }).level.safeParse(level).success)!.shape
+      ).sort();
+
+    expect(keysOf(exposedSecretsInputSchema)).toEqual(
+      [
+        ...keysOf(exposedSecretsSummaryInputSchema).filter((key) => key !== "newestOnly"),
+        "page",
+        "pageSize",
+        "severity",
+      ].sort()
+    );
   });
 });
 

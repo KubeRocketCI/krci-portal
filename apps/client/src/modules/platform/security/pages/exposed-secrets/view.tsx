@@ -22,7 +22,7 @@ export default function ExposedSecretsPageContent() {
       <PageContentWrapper
         icon={KeyRound}
         title="Exposed Secrets"
-        description="Secret findings of the platform in DefectDojo, in the code and in running workloads"
+        description="Secret findings of the platform in DefectDojo, in the code and in running containers"
       >
         <ExposedSecrets
           search={{ codePage: search.codePage, runtimePage: search.runtimePage, rowsPerPage: search.rowsPerPage }}

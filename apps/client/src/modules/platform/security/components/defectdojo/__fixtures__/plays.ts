@@ -1,8 +1,13 @@
+import type { DefectDojoSeverity } from "@my-project/shared";
 import { expect, userEvent, waitFor, within } from "storybook/test";
+import { formatCount } from "@/core/utils/format/count";
 
 type Scope = ReturnType<typeof within>;
 
 export const group = (scope: Scope, name: string): Scope => within(scope.getByRole("group", { name }));
+
+/** The accessible name of a severity tile: the severity and its count. */
+export const tileName = (severity: DefectDojoSeverity, count: number) => `${severity} ${formatCount(count)}`;
 
 export const stagePath = (namespace: string, cdPipeline: string, stage: string) =>
   `/c/in-cluster/cdpipelines/${namespace}/${cdPipeline}/stages/${stage}`;
@@ -46,8 +51,8 @@ export const barControl = (scope: Scope, label: string): HTMLElement =>
 /** The bar of Vulnerabilities: the severity is pressed on a tile, so the bar has no Severity control. */
 export const RUNTIME_BAR_LABELS = ["Search", "Level", "Namespace", "State"];
 export const PROJECT_BAR_LABELS = ["Search", "Level", "Project", "State"];
-/** The bar of Exposed Secrets, which keeps its Severity control. */
-export const SECRET_BAR_LABELS = ["Namespace", "Project", "Severity", "State"];
+/** The bar of Exposed Secrets: the tiles of its two sections are the Severity control. */
+export const SECRET_BAR_LABELS = ["Namespace", "Project", "State"];
 
 /** The State options of every level but Runtime. */
 export const ALL_STATE_LABELS = ["Active", "Mitigated", "False positive", "Out of scope", "Risk accepted"];

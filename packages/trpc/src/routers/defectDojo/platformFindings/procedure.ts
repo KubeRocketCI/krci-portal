@@ -3,7 +3,7 @@ import { createDefectDojoClient, isDefectDojoConfigured } from "../../../clients
 import type { CustomSession } from "../../../context/types.js";
 import { NO_PLATFORM_FACTS, loadPlatformFacts, type PlatformFacts } from "./facts.js";
 import { readPlatformFindings, type PlatformListKind, type PlatformListRequest } from "./list.js";
-import { readFindingsSummary } from "./summary.js";
+import { readFindingsSummary, type SummaryOptions } from "./summary.js";
 
 /** Only a Runtime scope needs the Stages of the installation: they name its clusters. */
 function platformFactsOf(
@@ -33,12 +33,13 @@ export async function readPlatformList(
 export async function readPlatformSummary(
   session: CustomSession,
   request: VulnerabilitiesSummaryRequest,
-  kind: PlatformListKind
+  kind: PlatformListKind,
+  options?: SummaryOptions
 ): Promise<FindingsSummary> {
   if (!isDefectDojoConfigured(process.env)) {
     return { state: "notConfigured" };
   }
 
   const facts = await platformFactsOf(session, request);
-  return readFindingsSummary(createDefectDojoClient(), facts, request, kind);
+  return readFindingsSummary(createDefectDojoClient(), facts, request, kind, options);
 }

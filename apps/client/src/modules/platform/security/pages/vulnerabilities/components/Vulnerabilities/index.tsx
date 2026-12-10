@@ -4,22 +4,22 @@ import { LEVEL_META } from "@/modules/platform/security/components/defectdojo/co
 import { FindingFilter } from "@/modules/platform/security/components/defectdojo/FindingFilter";
 import { VULNERABILITY_CONTROLS } from "@/modules/platform/security/components/defectdojo/FindingFilter/constants";
 import { useFindingFilter } from "@/modules/platform/security/components/defectdojo/FindingFilter/hooks/useFindingFilter";
+import { exposedSecretsSearchOf } from "@/modules/platform/security/components/defectdojo/crossLinks";
 import { ExposedSecretsLink } from "@/modules/platform/security/components/defectdojo/ListLinks";
 import { PlatformFindingsList } from "@/modules/platform/security/components/defectdojo/PlatformFindingsList";
 import { TilesSkeleton } from "@/modules/platform/security/components/defectdojo/SeverityTiles";
+import { useTileSelection } from "@/modules/platform/security/components/defectdojo/SeverityTiles/useTileSelection";
 import {
   LoadFailedState,
   NoScanDataState,
   NotConfiguredState,
   UnreachableState,
 } from "@/modules/platform/security/components/defectdojo/StateBlocks";
-import { useTileSelection } from "../../hooks/useTileSelection";
 import { useVulnerabilities } from "../../hooks/useVulnerabilities";
 import { useVulnerabilitiesInput } from "../../hooks/useVulnerabilitiesInput";
 import { useVulnerabilitiesSummary } from "../../hooks/useVulnerabilitiesSummary";
 import { listInputOf, pageState, showsList } from "../../utils/pageState";
 import type { PageSearch } from "../../utils/search";
-import { exposedSecretsSearchOf } from "../../utils/secretsLink";
 import { SummaryBlocks } from "../SummaryBlocks";
 
 const SECRETS_LINK_TEXT = "Exposed secrets in this scope";

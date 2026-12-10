@@ -5,7 +5,7 @@
 // the rows of the Environments demo / dev (with the codebase test-go-app) and demo / qa follow. The Stage clusters are
 // in-cluster and remote-cluster; demo / prod is on remote-cluster.
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { DEFECTDOJO_SEVERITIES, PLATFORM_LIST_DEFAULT_PAGE_SIZE, type DefectDojoSeverity } from "@my-project/shared";
+import { DEFECTDOJO_SEVERITIES, PLATFORM_LIST_DEFAULT_PAGE_SIZE } from "@my-project/shared";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { withAppProviders, withFailingTrpc, withPendingTrpc } from "@sb/index";
 import { formatCount } from "@/core/utils/format/count";
@@ -23,6 +23,7 @@ import {
   expectNoMatch,
   optionNames,
   pickOption,
+  tileName,
   urlSearch,
 } from "@/modules/platform/security/components/defectdojo/__fixtures__/plays";
 import { Vulnerabilities } from ".";
@@ -98,8 +99,6 @@ const recordedParts = (scenario: ListScenario) => partsOf(recordedPage(scenario)
 
 /** The tiles of the block that has this caption. */
 const tilesOf = (canvas: Scope, caption: string) => within(canvas.getByRole("group", { name: caption }));
-
-const tileName = (severity: DefectDojoSeverity, count: number) => `${severity} ${formatCount(count)}`;
 
 /** The page before its first answer: the bar is there, and nothing was asked of DefectDojo yet. */
 const seededBarOnly = () => {

@@ -1,6 +1,7 @@
 import { parseArgs } from "node:util";
 import {
   stripTrailingSlash,
+  type ExposedSecretsSummaryRequest,
   type FindingsScope,
   type FindingsSummary,
   type PlatformFindingsList,
@@ -81,20 +82,24 @@ function describeFindingsSummary(output: FindingsSummary): string {
     .join("; ");
 }
 
-export interface RecordedSummary {
-  input: VulnerabilitiesSummaryRequest;
+export interface RecordedSummary<Request = VulnerabilitiesSummaryRequest> {
+  input: Request;
   output: FindingsSummary;
 }
 
-/** Reads the summary of a scope as its procedure does and logs what it holds. */
-export async function recordPlatformSummary(
+/** Reads the summary of a scope as its procedure does (`newestOnly` of a secrets scope too) and logs what it holds. */
+export async function recordPlatformSummary<
+  Request extends VulnerabilitiesSummaryRequest | ExposedSecretsSummaryRequest,
+>(
   source: DefectDojoClient,
   facts: PlatformFacts,
   kind: PlatformListKind,
   name: string,
-  input: VulnerabilitiesSummaryRequest
-): Promise<RecordedSummary> {
-  const output = await readFindingsSummary(source, facts, input, kind);
+  input: Request
+): Promise<RecordedSummary<Request>> {
+  const output = await readFindingsSummary(source, facts, input, kind, {
+    newestOnly: "newestOnly" in input && input.newestOnly === true,
+  });
   console.log(`${name}: ${describeFindingsSummary(output)}`);
   return { input, output };
 }
