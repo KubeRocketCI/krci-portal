@@ -12,6 +12,11 @@ export const getTaskRunRecordsProcedure = protectedProcedure
       path: "/v1/pipeline-runs/{resultUid}/task-runs",
       protect: true,
       tags: ["tekton-results"],
+      deprecated: true,
+      summary: "Deprecated: use GET /v1/pipelineruns/{name}",
+      description:
+        "Deprecated: `GET /v1/pipelineruns/{name}` reads a PipelineRun with its Tasks and Steps. It takes the " +
+        "PipelineRun name, which `GET /v1/pipelineruns` gives.",
     },
   })
   .input(

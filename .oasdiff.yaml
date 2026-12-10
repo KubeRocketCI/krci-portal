@@ -1,3 +1,10 @@
 # Relative paths resolve against this file's directory.
 severity-levels: .oasdiff-levels.txt
+# Accepted ERR findings against the tag in err-ignore-base, one line each.
+# The breaking check fails when the file has lines and the base tag is another
+# tag: then remove the lines of the changes that the new tag holds, every line
+# for a tag of main, and set err-ignore-base to the new tag.
+# Lines match the message text of OASDIFF_VERSION: check them when it changes.
+# err-ignore-base: v0.10.0
+err-ignore: .oasdiff-err-ignore.txt
 allow-external-refs: false

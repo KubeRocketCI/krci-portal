@@ -92,7 +92,7 @@ jobs:
         run: pnpm test:coverage
 
   openapi-breaking:
-    name: OpenAPI Breaking Changes (report)
+    name: OpenAPI Breaking Changes
     runs-on: ubuntu-latest
     env:
       OASDIFF_VERSION: 1.42.0

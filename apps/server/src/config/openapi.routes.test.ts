@@ -142,6 +142,45 @@ describe("REST routes of the OpenAPI document", () => {
       )
     ).toEqual([]);
   });
+
+  it("marks the four Tekton Results routes that the pipelineruns routes replace as deprecated", () => {
+    const deprecated = Object.entries(readCommittedDocument().paths).flatMap(
+      ([documentPath, pathItem]) =>
+        OPERATION_METHODS.filter(
+          (method) =>
+            (pathItem[method.toLowerCase()] as { deprecated?: boolean })
+              ?.deprecated === true
+        ).map((method) => `${method} ${documentPath}`)
+    );
+
+    expect(deprecated.sort()).toEqual([
+      "GET /v1/pipeline-runs",
+      "GET /v1/pipeline-runs/{resultUid}/logs",
+      "GET /v1/pipeline-runs/{resultUid}/task-runs",
+      "GET /v1/task-runs/{resultUid}/logs",
+    ]);
+  });
+
+  it("names the replacement of each deprecated route in its summary and description", () => {
+    const replacements: Record<string, string> = {
+      "/v1/pipeline-runs": "GET /v1/pipelineruns",
+      "/v1/pipeline-runs/{resultUid}/logs": "GET /v1/pipelineruns/{name}/logs",
+      "/v1/pipeline-runs/{resultUid}/task-runs": "GET /v1/pipelineruns/{name}",
+      "/v1/task-runs/{resultUid}/logs": "GET /v1/pipelineruns/{name}/logs",
+    };
+    const paths = readCommittedDocument().paths;
+
+    for (const [documentPath, replacement] of Object.entries(replacements)) {
+      const operation = paths[documentPath]?.get as
+        { summary?: string; description?: string } | undefined;
+      expect(operation?.summary, documentPath).toBe(
+        `Deprecated: use ${replacement}`
+      );
+      expect(operation?.description, documentPath).toContain(
+        `\`${replacement}\``
+      );
+    }
+  });
 });
 
 describe("unknown paths under /rest/", () => {
