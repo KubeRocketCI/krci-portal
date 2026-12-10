@@ -1,3 +1,4 @@
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 /**
@@ -171,12 +172,25 @@ export type ParamsArgs<R extends RestErrorReason> = keyof RestErrorParams<R> ext
 
 export type PublicReason = { [R in RestErrorReason]: { reason: R; params: RestErrorParams<R> } }[RestErrorReason];
 
+export function causeReasonOf(error: unknown): unknown {
+  return error instanceof TRPCError ? (error.cause as { reason?: unknown } | undefined)?.reason : undefined;
+}
+
 export function publicCause<S extends string, R extends RestErrorReason>(
   source: S,
   reason: R,
   ...[params]: ParamsArgs<R>
 ) {
   return { source, reason, params: params ?? {} };
+}
+
+/** A 400 `invalid_input` for one field; `message` goes to the server log only. */
+export function invalidInputError(field: string, rule: string, message: string): TRPCError {
+  return new TRPCError({
+    code: "BAD_REQUEST",
+    message,
+    cause: validationCause("invalid_input", { fields: [{ field, rule }], more: 0 }),
+  });
 }
 
 /** `TRPCError` cause for a request rejected by a procedure's own checks. */

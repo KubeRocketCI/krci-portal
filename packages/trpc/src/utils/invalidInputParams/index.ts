@@ -7,6 +7,9 @@ const SAFE_PATH_SEGMENT = /^[A-Za-z0-9_./-]{1,64}$/;
 
 const SAFE_OPTION = /^[A-Za-z0-9_.-]{1,64}$/;
 
+/** The rule of a custom issue: `params.rule` of `ctx.addIssue` or `refine`. */
+const SAFE_RULE = /^[A-Za-z0-9 ,:.+_-]{1,200}$/;
+
 function fieldLabel(path: readonly unknown[]): string {
   if (path.length === 0) return "input";
   return path.map((segment) => (SAFE_PATH_SEGMENT.test(String(segment)) ? String(segment) : "?")).join(".");
@@ -58,6 +61,10 @@ function ruleOf(issue: Record<string, unknown>): string {
     }
     case "invalid_string":
       return "has a format that is not valid";
+    case "custom": {
+      const rule = (issue.params as { rule?: unknown } | undefined)?.rule;
+      return typeof rule === "string" && SAFE_RULE.test(rule) ? rule : "has a value that is not valid";
+    }
     default:
       return "has a value that is not valid";
   }

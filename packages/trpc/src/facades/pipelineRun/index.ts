@@ -6,7 +6,9 @@ import {
   FAILURE_EXCERPT_LINE_WIDTH,
   type PipelineRunRead,
 } from "../../schemas/pipelineRunObject.js";
-import { publicCause } from "../../utils/restErrorReason/index.js";
+import type { PipelineRunList } from "../../schemas/pipelineRunList.js";
+import { causeReasonOf, publicCause } from "../../utils/restErrorReason/index.js";
+import { listRuns, type PipelineRunListRequest } from "./list.js";
 import { getLiveRun, listLiveTaskRuns, type LiveStoreClient } from "./liveStore.js";
 import { LogExcerpt } from "./log.js";
 import { toPipelineRunObject, toResults, toTasks, type Origin, type TaskEntry } from "./object.js";
@@ -63,6 +65,18 @@ export class PipelineRunFacade {
       tasks: tasks.map(({ task }) => task),
       failureCause: isFailure(object.status) ? await failureCauseOf(object.status, tasks, loaded.readLog) : null,
     };
+  }
+
+  list(request: PipelineRunListRequest): Promise<PipelineRunList> {
+    return listRuns(
+      {
+        k8sClient: this.k8sClient,
+        portalUrl: this.portalUrl,
+        openHistory: (namespace, timeoutMs) => this.openHistory(namespace, timeoutMs),
+        logFault: this.logFault,
+      },
+      request
+    );
   }
 
   /** For a run that is not live. A fault of the run history gives false. */
@@ -160,9 +174,7 @@ export class PipelineRunFacade {
 }
 
 function isPermissionDenied(error: unknown): error is TRPCError {
-  return (
-    error instanceof TRPCError && (error.cause as { reason?: unknown } | undefined)?.reason === "permission_denied"
-  );
+  return error instanceof TRPCError && causeReasonOf(error) === "permission_denied";
 }
 
 /**

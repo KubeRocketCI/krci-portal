@@ -4,26 +4,20 @@ import {
   getPipelineRunStatus,
   isHistoryPipelineRun,
   isSafeCELStringContent,
-  k8sPipelineRunConfig,
-  mergeLiveAndHistoryPipelineRuns,
-  normalizeResultToPipelineRun,
-  pipelineRunLabels,
   pipelineType,
-  RECORD_TYPES,
   tektonResultAnnotations,
-  toCELStringLiteral,
   type AgentReviewRuns,
   type CodebaseRef,
-  type KubeObjectListBase,
   type MergeRequest,
   type PipelineRun,
   type ReviewRun,
   type ReviewRunHistory,
-  type TektonResult,
 } from "@my-project/shared";
-import { TRPCError } from "@trpc/server";
 import type { CustomSession } from "../../context/types.js";
-import { HttpNotConfiguredError } from "../http/index.js";
+import { liveSelectorOf, runHistoryFilterOf, type RunQuery } from "../../facades/pipelineRun/listQuery.js";
+import { listLiveRuns } from "../../facades/pipelineRun/liveStore.js";
+import { byRunName, mergeRuns } from "../../facades/pipelineRun/merge.js";
+import { RunHistory } from "../../facades/pipelineRun/runHistory.js";
 import { K8sClient } from "../k8s/index.js";
 import {
   createTektonResultsClient,
@@ -44,14 +38,6 @@ const HISTORY_TIMEOUT_MS = 5_000;
 
 /** A failed history read of one Codebase is logged at most once per interval. */
 const ERROR_LOG_INTERVAL_MS = 60_000;
-
-const byName = (a: PipelineRun, b: PipelineRun) => a.metadata.name.localeCompare(b.metadata.name);
-
-/** A Result with no `object.metadata.name` gets its uid as name and does not merge with its live run. */
-const hasRunName = (result: TektonResult) => {
-  const name = result.annotations?.[tektonResultAnnotations.objectMetadataName];
-  return typeof name === "string" && name !== "";
-};
 
 function durationMsOf(startTime: string | undefined, completionTime: string | undefined): number | null {
   if (!startTime || !completionTime) return null;
@@ -74,18 +60,16 @@ function toReviewRun(pipelineRun: PipelineRun): ReviewRun {
 }
 
 /** An unsafe branch name gets no branch clause; `groupByMergeRequest` keeps the issue branch. */
-function historyFilterOf(codebase: CodebaseRef, issueBranch: string): string {
+function historyFilterOf(query: RunQuery, issueBranch: string): string {
   return [
-    `summary.type == ${toCELStringLiteral(RECORD_TYPES.PIPELINE_RUN)}`,
-    buildAnnotationClause(tektonResultAnnotations.codebase, codebase.name),
-    buildAnnotationClause(tektonResultAnnotations.pipelineType, pipelineType.review),
+    runHistoryFilterOf(query),
     ...(isSafeCELStringContent(issueBranch)
       ? [buildAnnotationClause(tektonResultAnnotations.gitBranch, issueBranch)]
       : []),
   ].join(" && ");
 }
 
-/** `runs` newest first (`mergeLiveAndHistoryPipelineRuns`). The newest run of a change number gives the link and the target branch of its merge request. */
+/** `runs` newest first (`mergeRuns`). The newest run of a change number gives the link and the target branch of its merge request. */
 function groupByMergeRequest(runs: PipelineRun[], issueBranch: string): MergeRequest[] {
   const runsByNumber = new Map<string, PipelineRun[]>();
   for (const run of runs) {
@@ -117,57 +101,38 @@ export class TektonReviewRunSource implements ReviewRunSource {
   private readonly errorLoggedAt = new Map<string, number>();
 
   constructor(
-    private readonly k8sClientOf: (session: CustomSession) => K8sClient = (session) => new K8sClient(session),
+    private readonly k8sClientOf: (session: CustomSession) => Pick<K8sClient, "listAllResources"> = (session) =>
+      new K8sClient(session),
     private readonly historyClientOf: (namespace: string) => TektonResultsClient = (namespace) =>
       createTektonResultsClient(namespace, { timeoutMs: HISTORY_TIMEOUT_MS })
   ) {}
 
-  /** Equal creation times: live runs first, each list by name. */
   async listReviewRuns(session: CustomSession, { codebase, issueBranch }: ReviewRunQuery): Promise<AgentReviewRuns> {
-    const live = await this.listLive(session, codebase);
-    const { history, runs } = await this.listHistory(codebase, issueBranch);
+    const query: RunQuery = { project: codebase.name, type: pipelineType.review };
+    const live = await listLiveRuns(this.k8sClientOf(session), codebase.namespace, liveSelectorOf(query));
+    const { history, runs } = await this.listHistory(codebase, query, issueBranch);
 
-    return {
-      mergeRequests: groupByMergeRequest(
-        mergeLiveAndHistoryPipelineRuns(live.sort(byName), runs.sort(byName)),
-        issueBranch
-      ),
-      history,
-    };
-  }
-
-  private async listLive(session: CustomSession, codebase: CodebaseRef): Promise<PipelineRun[]> {
-    const labelSelector = [
-      `${pipelineRunLabels.codebase}=${codebase.name}`,
-      `${pipelineRunLabels.pipelineType}=${pipelineType.review}`,
-    ].join(",");
-    const list = (await this.k8sClientOf(session).listAllResources(
-      k8sPipelineRunConfig,
-      codebase.namespace,
-      labelSelector
-    )) as KubeObjectListBase<PipelineRun>;
-    return list.items ?? [];
+    return { mergeRequests: groupByMergeRequest(mergeRuns(live, runs, byRunName), issueBranch), history };
   }
 
   /** Never rejects. */
   private async listHistory(
     codebase: CodebaseRef,
+    query: RunQuery,
     issueBranch: string
   ): Promise<{ history: ReviewRunHistory; runs: PipelineRun[] }> {
     try {
-      const response = await this.historyClientOf(codebase.namespace).listResults({
-        filter: historyFilterOf(codebase, issueBranch),
-        pageSize: HISTORY_PAGE_SIZE,
-        orderBy: "create_time desc",
+      const runHistory = RunHistory.open(codebase.namespace, {
+        clientOf: (namespace) => this.historyClientOf(namespace),
+        logFault: () => {},
       });
-      const runs = (response?.results ?? [])
-        .filter(hasRunName)
-        .map((result) => normalizeResultToPipelineRun(result, codebase.namespace));
+      if (!runHistory) return { history: "notConfigured", runs: [] };
+      const { runs } = await runHistory.listRuns({
+        filter: historyFilterOf(query, issueBranch),
+        pageSize: HISTORY_PAGE_SIZE,
+      });
       return { history: "ready", runs };
     } catch (error) {
-      if (error instanceof TRPCError && error.cause instanceof HttpNotConfiguredError) {
-        return { history: "notConfigured", runs: [] };
-      }
       this.logUnreachable(codebase, error);
       return { history: "unreachable", runs: [] };
     }

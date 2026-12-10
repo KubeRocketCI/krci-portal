@@ -621,6 +621,350 @@
         }
       }
     },
+    "/v1/pipelineruns": {
+      "get": {
+        "operationId": "pipelineRun-list",
+        "summary": "Find PipelineRuns, live and archived, newest first",
+        "tags": [
+          "pipelinerun"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "namespace",
+            "description": "Default: the default namespace of the Portal.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+              "minLength": 1,
+              "maxLength": 253,
+              "description": "Default: the default namespace of the Portal."
+            }
+          },
+          {
+            "in": "query",
+            "name": "project",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+              "minLength": 1,
+              "maxLength": 63
+            }
+          },
+          {
+            "in": "query",
+            "name": "changeNumber",
+            "description": "The number of the merge request or pull request. Matches each run type. Needs `project`. The Portal does not check the number against the Git server.",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,20}$",
+              "description": "The number of the merge request or pull request. Matches each run type. Needs `project`. The Portal does not check the number against the Git server."
+            }
+          },
+          {
+            "in": "query",
+            "name": "author",
+            "description": "The Git author of the change.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 253,
+              "description": "The Git author of the change."
+            }
+          },
+          {
+            "in": "query",
+            "name": "branch",
+            "description": "The Git branch name, as the Git server names it. For a Review run, the target branch. Needs `project`.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 253,
+              "description": "The Git branch name, as the Git server names it. For a Review run, the target branch. Needs `project`."
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "description": "The pipeline type, for example `build`, `review`, `deploy`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+              "minLength": 1,
+              "maxLength": 63,
+              "description": "The pipeline type, for example `build`, `review`, `deploy`."
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "description": "`Pending`, `Running` and `Cancelling` mean in progress; the other values are end statuses.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "Pending",
+                "Running",
+                "Cancelling",
+                "Succeeded",
+                "Failed",
+                "Timeout",
+                "Cancelled",
+                "Unknown"
+              ],
+              "description": "`Pending`, `Running` and `Cancelling` mean in progress; the other values are end statuses."
+            }
+          },
+          {
+            "in": "query",
+            "name": "deployment",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+              "minLength": 1,
+              "maxLength": 63
+            }
+          },
+          {
+            "in": "query",
+            "name": "environment",
+            "description": "The Environment name in the Deployment. Needs `deployment`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+              "minLength": 1,
+              "maxLength": 63,
+              "description": "The Environment name in the Deployment. Needs `deployment`."
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "description": "The maximum number of items. Default 10.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 10,
+              "description": "The maximum number of items. Default 10."
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "description": "The `nextCursor` of the last answer, with the same filters.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8192,
+              "description": "The `nextCursor` of the last answer, with the same filters."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "namespace": {
+                            "type": "string"
+                          },
+                          "project": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "branch": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "Git branch name. For a Review run, the target Branch of the change."
+                          },
+                          "changeNumber": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "changeUrl": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "author": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "type": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "pipeline": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "Pending",
+                              "Running",
+                              "Cancelling",
+                              "Succeeded",
+                              "Failed",
+                              "Timeout",
+                              "Cancelled",
+                              "Unknown"
+                            ],
+                            "description": "`Pending`, `Running` and `Cancelling` mean in progress; the other values are end statuses."
+                          },
+                          "message": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "startTime": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "completionTime": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "commitSha": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "A full commit SHA of 40 hexadecimal characters, or null."
+                          },
+                          "origin": {
+                            "type": "string",
+                            "enum": [
+                              "live",
+                              "archived"
+                            ],
+                            "description": "`live`: the cluster copy of the run. `archived`: the run history copy. An ended run that both stores hold is `live` in a list and `archived` in a read."
+                          },
+                          "portalUrl": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "namespace",
+                          "project",
+                          "branch",
+                          "changeNumber",
+                          "changeUrl",
+                          "author",
+                          "type",
+                          "pipeline",
+                          "status",
+                          "message",
+                          "startTime",
+                          "completionTime",
+                          "commitSha",
+                          "origin",
+                          "portalUrl"
+                        ]
+                      },
+                      "description": "Live and archived PipelineRuns, one item for each name, newest first: a live run by its creation time, an archived run by the end of its first Task, so a run of an older Revision can come first. With `project`, `changeNumber` and type `review`, the run of a Revision is the item with its head SHA in `commitSha`. An empty list has two causes: the run does not exist yet, or a filter value is wrong."
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "Null at the end of the list."
+                    },
+                    "archive": {
+                      "type": "string",
+                      "enum": [
+                        "ready",
+                        "notConfigured",
+                        "unreachable"
+                      ],
+                      "description": "The state of the run history. With `notConfigured` or `unreachable`, the items are the live runs only."
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor",
+                    "archive"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_REQUEST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization not provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.FORBIDDEN"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.NOT_FOUND"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.CONFLICT"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/pipelineruns/build": {
       "post": {
         "operationId": "pipelineRun-build",
@@ -1321,7 +1665,7 @@
                         "live",
                         "archived"
                       ],
-                      "description": "`live`: the cluster has the run. `archived`: the run history has the run."
+                      "description": "`live`: the cluster copy of the run. `archived`: the run history copy. An ended run that both stores hold is `live` in a list and `archived` in a read."
                     },
                     "portalUrl": {
                       "type": "string",

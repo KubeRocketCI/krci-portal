@@ -2,6 +2,7 @@ import {
   k8sPipelineRunConfig,
   k8sTaskRunConfig,
   taskRunLabels,
+  type KubeObjectListBase,
   type PipelineRun,
   type TaskRun,
 } from "@my-project/shared";
@@ -9,7 +10,21 @@ import type { K8sClient } from "../../clients/k8s/index.js";
 import { withPipelineRunAccess } from "../../routers/pipelineRun/apiErrors.js";
 import { getResourceOrUndefined, listCompleteOrThrow } from "../../routers/pipelineRun/lookup.js";
 
-export type LiveStoreClient = Pick<K8sClient, "getResource" | "listResource">;
+export type LiveStoreClient = Pick<K8sClient, "getResource" | "listResource" | "listAllResources">;
+
+/** Each caller maps the Kubernetes error. */
+export async function listLiveRuns(
+  k8sClient: Pick<K8sClient, "listAllResources">,
+  namespace: string,
+  labelSelector: string
+): Promise<PipelineRun[]> {
+  const list = (await k8sClient.listAllResources(
+    k8sPipelineRunConfig,
+    namespace,
+    labelSelector
+  )) as KubeObjectListBase<PipelineRun>;
+  return list.items ?? [];
+}
 
 /** `undefined` when the cluster has no run of this name. A 403 gives `permission_denied` with the verb `get`. */
 export function getLiveRun(
