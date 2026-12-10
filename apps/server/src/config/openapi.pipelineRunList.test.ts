@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
-import {
-  HttpNetworkError,
-  HttpStatusError,
-  notConfiguredError,
-} from "@my-project/trpc";
+import { HttpNetworkError, notConfiguredError } from "@my-project/trpc";
 import { k8sApiError } from "@my-project/trpc/__mocks__/k8sApiError.js";
+import {
+  INTERNAL,
+  pageOf,
+  RESULT_ANNOTATIONS,
+  type Json,
+} from "./__fixtures__/pipelineRunStores.js";
 import {
   createRestTestApp,
   type RestErrorBody,
@@ -43,18 +45,8 @@ vi.mock(
   })
 );
 
-/** Text that the fakes put into each error; no response may hold it. */
-const INTERNAL = {
-  k8sBody:
-    '{"kind":"Status","message":"pipelineruns.tekton.dev is forbidden: User \\"system:serviceaccount:krci:krci-portal\\""}',
-  runHistoryUrl: "http://tekton-results-api-service.tekton-pipelines.svc:8080",
-};
-
-const RESULT_ANNOTATIONS = "results.tekton.dev/resultAnnotations";
 const SHA_OLD = "1111111111111111111111111111111111111111";
 const SHA_NEW = "2222222222222222222222222222222222222222";
-
-type Json = Record<string, unknown>;
 
 interface RunFixture {
   name: string;
@@ -226,8 +218,8 @@ interface FakeResult {
 
 /**
  * Fake run history at the Tekton Results client boundary. It applies the
- * clauses of a filter, `create_time desc` order and page tokens; a page size
- * out of 5 to 10000 or an unknown clause fails the request, as the server does.
+ * clauses of a filter, `create_time desc` order and the pages of `pageOf`;
+ * an unknown clause fails the request, as the server does.
  */
 class FakeRunHistory {
   state: "ready" | "notConfigured" | "unreachable" = "ready";
@@ -285,15 +277,6 @@ class FakeRunHistory {
             cause: new Error(`connect ECONNREFUSED ${INTERNAL.runHistoryUrl}`),
           });
         }
-        if (pageSize === undefined || pageSize < 5 || pageSize > 10000) {
-          throw new HttpStatusError({
-            service: "Tekton Results",
-            url: INTERNAL.runHistoryUrl,
-            status: 502,
-            statusText: "Bad Gateway",
-            body: INTERNAL.runHistoryUrl,
-          });
-        }
         if (
           this.failFilterContaining &&
           filter?.includes(this.failFilterContaining)
@@ -305,7 +288,7 @@ class FakeRunHistory {
         if (orderBy !== "create_time desc") {
           throw new Error(`fake run history: order ${orderBy}`);
         }
-        this.pageSizes.push(pageSize);
+        this.pageSizes.push(pageSize ?? 0);
         if (this.emptyPagesWithToken) {
           return { results: [], next_page_token: btoa("0") };
         }
@@ -316,12 +299,8 @@ class FakeRunHistory {
               Number(usOf(b.create_time) - usOf(a.create_time)) ||
               (a.uid < b.uid ? 1 : a.uid > b.uid ? -1 : 0)
           );
-        const start = pageToken ? Number(atob(pageToken)) : 0;
-        const end = start + pageSize;
-        return {
-          results: matching.slice(start, end),
-          next_page_token: end < matching.length ? btoa(String(end)) : "",
-        };
+        const { page, nextPageToken } = pageOf(matching, pageSize, pageToken);
+        return { results: page, next_page_token: nextPageToken };
       },
     };
   }

@@ -38,8 +38,17 @@ const MAX_RECORD_PAGES = 10;
 /** Names in one filter: the filter stays below `CEL_FILTER_MAX_LENGTH` with names of 253 characters. */
 const NAMES_PER_FILTER = 12;
 
-/** Gives the stored log of one TaskRun to `onChunk` in pieces; false when the run history stores none. */
-export type ReadLog = (taskRunName: string, onChunk: (text: string) => void) => Promise<boolean>;
+/**
+ * What the run history holds for the log of one TaskRun.
+ * `empty`: a Log record of zero bytes with no store error. The watcher sends no content for a log of
+ * zero bytes, so Tekton Results keeps `isStored` false on it; `GetLog` answers 404.
+ * `notStored`: each Log record failed to store or has no content to read; the read route also gives it for a
+ * log read fault.
+ * `noRecord`: no Log record; the watcher writes one when the TaskRun ends.
+ */
+export type LogPresence = "stored" | "empty" | "notStored" | "noRecord";
+
+export type ReadLog = (taskRunName: string, onChunk: (text: string) => void) => Promise<LogPresence>;
 
 export interface ArchivedRun {
   run: PipelineRun;
@@ -220,14 +229,17 @@ export class RunHistory {
   }
 
   /** Log records in creation order, each read as a stream; a part that does not end its last line gets a line feed. */
-  private async readLog(resultUid: string, taskRunName: string, onChunk: (text: string) => void): Promise<boolean> {
+  private async readLog(resultUid: string, taskRunName: string, onChunk: (text: string) => void): Promise<LogPresence> {
     const records = await this.listAll(resultUid, "create_time asc", buildTaskRunLogFilter(taskRunName));
-    const stored = decodeAll<LogRecordData>(records, RECORD_TYPES.LOG)
-      .filter(
-        ({ data }) => data.spec?.resource?.name === taskRunName && data.status?.isStored && data.status.size !== 0
-      )
+    const logs = decodeAll<LogRecordData>(records, RECORD_TYPES.LOG).filter(
+      ({ data }) => data.spec?.resource?.name === taskRunName
+    );
+    if (logs.length === 0) return "noRecord";
+    const stored = logs
+      .filter(({ data }) => data.status?.isStored && data.status.size !== 0)
       .map(({ record }) => parseRecordName(record.name))
       .filter((ids) => ids !== null);
+    const empty = logs.some(({ data }) => !data.status?.size && !data.status?.errorOnStoreMsg);
 
     let found = false;
     for (const ids of stored) {
@@ -243,7 +255,8 @@ export class RunHistory {
       found = true;
       if (last !== "" && last !== "\n") onChunk("\n");
     }
-    return found;
+    if (found) return "stored";
+    return empty ? "empty" : "notStored";
   }
 
   private async listAll(resultUid: string, orderBy: string, filter: string): Promise<TektonResultRecord[]> {

@@ -106,7 +106,8 @@ const TOKEN_FAULT_SENTENCES: Record<TokenFault, string> = {
 
 const REST_ERROR_MESSAGES: { [R in RestErrorReason]: (params: RestErrorParams<R>) => string } = {
   archive_not_configured: () =>
-    "The PipelineRun is not live, and the run history is not configured. A later call does not help.",
+    "The run history is not configured. It is the only source of logs and of PipelineRuns that are not live. " +
+    "A later call does not help.",
   archive_unreachable: () => "The run history does not answer. A later call can succeed.",
   branch_not_specified: ({ project }) =>
     `The Project ${project} has no default Branch. Give the Branch in the request.`,
