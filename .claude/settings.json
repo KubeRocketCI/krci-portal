@@ -9,8 +9,7 @@
       "Read(./.env.staging)",
       "Read(./.env.test)",
       "Read(./secrets/**)",
-      "Read(./config/credentials.json)",
-      "Read(./build)"
+      "Read(./config/credentials.json)"
     ]
   }
 }

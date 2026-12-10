@@ -1,5 +1,10 @@
 import { PipelineRun, PipelineRunPhase, PipelineRunStatusResult } from "../../types.js";
-import { isPipelineRunCancelledReason, isPipelineRunCancellingReason, pipelineRunPhase } from "../../constants.js";
+import {
+  isPipelineRunCancelledReason,
+  isPipelineRunCancellingReason,
+  PIPELINE_RUN_NO_MESSAGE,
+  pipelineRunPhase,
+} from "../../constants.js";
 import { isHistoryPipelineRun } from "../isHistoryPipelineRun/index.js";
 
 /**
@@ -14,7 +19,7 @@ import { isHistoryPipelineRun } from "../isHistoryPipelineRun/index.js";
 export const getPipelineRunStatus = (pipelineRun: PipelineRun | undefined): PipelineRunStatusResult => {
   const condition = pipelineRun?.status?.conditions?.find((c) => c.type === "Succeeded");
   const reason = condition?.reason?.toLowerCase();
-  const message = condition?.message || "No message";
+  const message = condition?.message || PIPELINE_RUN_NO_MESSAGE;
   const lastTransitionTime = condition?.lastTransitionTime;
   const startTime = pipelineRun?.status?.startTime;
   const completionTime = pipelineRun?.status?.completionTime;

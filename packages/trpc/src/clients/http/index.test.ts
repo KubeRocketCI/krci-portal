@@ -584,4 +584,32 @@ describe("createHttpService.text", () => {
     await expect(makeService().text("/logs/abc")).resolves.toBe("line one\nline two");
     expect(requestInit(fetchMock).headers).toEqual({ Accept: "text/plain" });
   });
+
+  function chunkedResponse(text: string, size: number): Response {
+    const bytes = new TextEncoder().encode(text);
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (let at = 0; at < bytes.byteLength; at += size) controller.enqueue(bytes.subarray(at, at + size));
+        controller.close();
+      },
+    });
+    return new Response(stream, { status: 200 });
+  }
+
+  it("textChunks gives the body in order as text, with characters split across byte chunks whole", async () => {
+    const fetchMock = stubFetch(chunkedResponse("ééé\nlast é line\n", 3));
+    const pieces: string[] = [];
+
+    await makeService().textChunks("/logs/abc", (text) => pieces.push(text));
+
+    expect(pieces.join("")).toBe("ééé\nlast é line\n");
+    expect(pieces.every((piece) => !piece.includes("�"))).toBe(true);
+    expect(requestInit(fetchMock).headers).toEqual({ Accept: "text/plain" });
+  });
+
+  it("textChunks gives a non-2xx answer as HttpStatusError", async () => {
+    stubFetch(new Response("missing", { status: 404, statusText: "Not Found" }));
+
+    await expect(makeService().textChunks("/logs/abc", () => {})).rejects.toBeInstanceOf(HttpStatusError);
+  });
 });

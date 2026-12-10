@@ -138,6 +138,34 @@ _Avoid_: agent (for the image)
 The Claude model an agent runs with: the dispatcher's `AGENT_MODEL`, copied into the actor template at actor create; an actor keeps the model it was created with.
 _Avoid_: profile model, LLM, model (alone)
 
+### PipelineRuns
+
+Terms shared with `krci-mcp-server/GLOSSARY.md`.
+
+**Caller**:
+The user or the ServiceAccount whose token a request of the KubeRocketCI API carries.
+_Avoid_: client, user (alone), agent
+
+**PipelineRun reference**:
+The namespace and the name that identify one PipelineRun.
+_Avoid_: run ID, run reference, result ID
+
+**Live store**:
+The cluster as a store of PipelineRuns and TaskRuns, read with the Caller token.
+_Avoid_: Kubernetes store, cluster store
+
+**Run history**:
+Tekton Results as a store of ended PipelineRuns, their TaskRuns and their logs, read with the Portal ServiceAccount. The contract keeps the word archive in `origin: archived` and the tags `archive_not_configured` and `archive_unreachable`.
+_Avoid_: archive (in code names), history store, Tekton Results (for the store)
+
+**Live PipelineRun**:
+A PipelineRun that the cluster holds: in progress, or ended a short time ago.
+_Avoid_: active run, current run, Kubernetes run
+
+**Archived PipelineRun**:
+An ended PipelineRun that only the run history holds. It can be read, but not stopped or deleted.
+_Avoid_: historical run, history record, Tekton Results run
+
 ### Security findings
 
 **Level**:

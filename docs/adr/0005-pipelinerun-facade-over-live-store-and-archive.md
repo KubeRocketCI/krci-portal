@@ -21,7 +21,8 @@ A PipelineRun is in two stores. The cluster holds a run from its start until the
 
 - The key of a run is namespace and name. A run name that exists in both stores resolves to the cluster copy.
 - A list filter has two forms: a label selector for the cluster and a CEL expression for Tekton Results. Both forms are in the facade.
-- Tekton Results reads use the portal ServiceAccount token. Before each such read the facade confirms, with the token of the caller, that the caller can list PipelineRuns in the namespace.
+- Tekton Results reads use the portal ServiceAccount token for each authenticated caller, with no namespace check: the platform has no tenants. SonarQube, Dependency-Track and DefectDojo follow the same rule.
+- Live store reads keep Kubernetes RBAC. When the cluster refuses the caller (403), the read of a run comes from Tekton Results; a run that Tekton Results does not have keeps the 403, because it can be live.
 - Without `TEKTON_RESULTS_URL` or with a failed Tekton Results read, a list gives the cluster runs and the archive state `notConfigured` or `unreachable`.
 - Step logs of a run in progress, and of an ended run that Tekton Results does not have yet, are not available through the facade.
 - The routes under `/rest/v1/pipeline-runs` and `/rest/v1/task-runs` are the raw Tekton Results surface and do not use the facade.

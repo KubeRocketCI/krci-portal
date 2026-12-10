@@ -179,6 +179,10 @@ export class TektonResultsClient {
     return this.http.text(`/parents/${this.parent}/results/${resultUid}/logs/${logUid}`);
   }
 
+  readLogContent(resultUid: string, logUid: string, onChunk: (text: string) => void): Promise<void> {
+    return this.http.textChunks(`/parents/${this.parent}/results/${resultUid}/logs/${logUid}`, onChunk);
+  }
+
   /**
    * Get aggregated summary statistics for records.
    *

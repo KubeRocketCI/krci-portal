@@ -73,8 +73,8 @@ export function getTimeRangeStartISO(timeRange: TimeRange): string {
  */
 export function decodeTektonRecordData<T = unknown>(value: string): T {
   try {
-    const decoded = atob(value);
-    return JSON.parse(decoded) as T;
+    const bytes = Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes)) as T;
   } catch {
     throw new Error("Failed to decode Tekton record data");
   }
@@ -92,24 +92,11 @@ export function decodeTektonRecordData<T = unknown>(value: string): T {
  * @returns Object with resultUid and recordUid, or null if parsing fails
  */
 export function parseRecordName(recordName: string): { resultUid: string; recordUid: string } | null {
-  const parts = recordName.split("/");
-  // Format: namespace/results/{result_uid}/records/{record_uid}
-  const resultsIndex = parts.indexOf("results");
-  const recordsIndex = parts.indexOf("records");
-
-  if (
-    resultsIndex === -1 ||
-    recordsIndex === -1 ||
-    resultsIndex + 1 >= parts.length ||
-    recordsIndex + 1 >= parts.length
-  ) {
+  const [namespace, results, resultUid, records, recordUid, ...rest] = recordName.split("/");
+  if (rest.length > 0 || !namespace || results !== "results" || !resultUid || records !== "records" || !recordUid) {
     return null;
   }
-
-  return {
-    resultUid: parts[resultsIndex + 1],
-    recordUid: parts[recordsIndex + 1],
-  };
+  return { resultUid, recordUid };
 }
 
 /**

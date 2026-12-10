@@ -30,6 +30,7 @@ import {
   TEKTON_RESULTS_SERVICE_NAME,
   type TektonResultsClient,
 } from "../tektonResults/index.js";
+import { httpUrlOf } from "../../utils/httpUrl/index.js";
 import type { ReviewRunQuery, ReviewRunSource } from "./source.js";
 
 /**
@@ -51,16 +52,6 @@ const hasRunName = (result: TektonResult) => {
   const name = result.annotations?.[tektonResultAnnotations.objectMetadataName];
   return typeof name === "string" && name !== "";
 };
-
-function httpUrlOf(value: string | undefined): string | null {
-  if (!value) return null;
-  try {
-    const { protocol } = new URL(value);
-    return protocol === "https:" || protocol === "http:" ? value : null;
-  } catch {
-    return null;
-  }
-}
 
 function durationMsOf(startTime: string | undefined, completionTime: string | undefined): number | null {
   if (!startTime || !completionTime) return null;
@@ -131,10 +122,7 @@ export class TektonReviewRunSource implements ReviewRunSource {
       createTektonResultsClient(namespace, { timeoutMs: HISTORY_TIMEOUT_MS })
   ) {}
 
-  /**
-   * Reads history only after the live list succeeds: the session's PipelineRun list permission gates the
-   * ServiceAccount read. Equal creation times: live runs first, each list by name.
-   */
+  /** Equal creation times: live runs first, each list by name. */
   async listReviewRuns(session: CustomSession, { codebase, issueBranch }: ReviewRunQuery): Promise<AgentReviewRuns> {
     const live = await this.listLive(session, codebase);
     const { history, runs } = await this.listHistory(codebase, issueBranch);

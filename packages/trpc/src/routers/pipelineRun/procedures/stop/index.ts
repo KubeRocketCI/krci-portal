@@ -1,5 +1,6 @@
 import { summarizePipelineRunStop } from "@my-project/shared";
 import { z } from "zod";
+import { PipelineRunFacade, requestFaultLog } from "../../../../facades/pipelineRun/index.js";
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
 import { stopInputSchema, stopOutputSchema } from "../../../../schemas/pipelineRunStop.js";
 import { getInitializedK8sClient } from "../../../k8s/utils/getInitializedK8sClient/index.js";
@@ -19,7 +20,9 @@ export const pipelineRunStopProcedure = protectedProcedure
   .input(stopInputSchema)
   .output(stopOutputSchema)
   .mutation(async ({ input, ctx }): Promise<z.infer<typeof stopOutputSchema>> => {
-    const results = await stopPipelineRuns(getInitializedK8sClient(ctx), input.runs);
+    const k8sClient = getInitializedK8sClient(ctx);
+    const facade = new PipelineRunFacade(k8sClient, ctx.portalUrl, requestFaultLog(ctx));
+    const results = await stopPipelineRuns(k8sClient, input.runs, (run) => facade.isInRunHistory(run));
 
     return { results, summary: summarizePipelineRunStop(results) };
   });

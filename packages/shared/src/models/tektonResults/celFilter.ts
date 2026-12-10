@@ -8,6 +8,8 @@
  * client, so it has no zod, trpc, or react imports.
  */
 
+import { RECORD_TYPES } from "./constants.js";
+
 /** Maximum accepted filter length in characters. */
 export const CEL_FILTER_MAX_LENGTH = 8192;
 
@@ -152,6 +154,11 @@ export function toCELStringLiteral(value: string): string {
     throw new Error(`value cannot be rendered as a CEL string literal: it contains ${UNSAFE_CONTENT_DESCRIPTION}`);
   }
   return `'${value}'`;
+}
+
+/** @throws Error when taskRunName is not safe per {@link isSafeCELStringContent}. */
+export function buildTaskRunLogFilter(taskRunName: string): string {
+  return `data_type == ${toCELStringLiteral(RECORD_TYPES.LOG)} && data.spec.resource.name == ${toCELStringLiteral(taskRunName)}`;
 }
 
 /**

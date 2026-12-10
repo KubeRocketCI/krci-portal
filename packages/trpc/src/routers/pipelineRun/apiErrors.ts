@@ -1,7 +1,15 @@
 import { k8sPipelineRunConfig } from "@my-project/shared";
 import { TRPCError } from "@trpc/server";
+import { getHTTPStatusCodeFromError } from "@trpc/server/http";
 import { K8sClient } from "../../clients/k8s/index.js";
-import { publicCause, type AccessVerb } from "../../utils/restErrorReason/index.js";
+import { httpStatusPhrase } from "../../utils/httpStatusPhrase/index.js";
+import {
+  publicCause,
+  restErrorMessage,
+  toRestErrorReason,
+  type AccessResource,
+  type AccessVerb,
+} from "../../utils/restErrorReason/index.js";
 import { handleK8sError } from "../k8s/utils/handleK8sError/index.js";
 
 function k8sStatusOf(error: TRPCError): number | undefined {
@@ -27,25 +35,47 @@ export function toApiError(error: unknown): unknown {
   });
 }
 
-function pipelineRunAccessDenied(verb: AccessVerb, namespace: string, message: string): TRPCError {
+/**
+ * tRPC sends the message of a 4xx error to the client; an upstream message can hold a response body or a URL.
+ * A 5xx error stays: `formatError` sends its status phrase, and `logTRPCError` logs its message.
+ * Returns `error` itself when the message stays.
+ */
+export function withPublicMessage(error: unknown): unknown {
+  if (!(error instanceof TRPCError)) return error;
+  const status = getHTTPStatusCodeFromError(error);
+  if (status >= 500) return error;
+  const cause = error.cause as { reason?: unknown; params?: unknown } | undefined;
+  const reason = toRestErrorReason(cause?.reason);
+  const message = (reason && restErrorMessage(reason, cause?.params)) ?? httpStatusPhrase(status);
+  if (message === error.message) return error;
+  return new TRPCError({ code: error.code, message, cause: error.cause });
+}
+
+function pipelineRunAccessDenied(
+  verb: AccessVerb,
+  namespace: string,
+  message: string,
+  resource?: AccessResource
+): TRPCError {
   return new TRPCError({
     code: "FORBIDDEN",
     message,
-    cause: publicCause("k8s", "permission_denied", { verb, namespace }),
+    cause: publicCause("k8s", "permission_denied", { verb, namespace, ...(resource && { resource }) }),
   });
 }
 
 export async function withPipelineRunAccess<T>(
   verb: AccessVerb,
   namespace: string,
-  call: () => Promise<T>
+  call: () => Promise<T>,
+  resource?: AccessResource
 ): Promise<T> {
   try {
     return await call();
   } catch (raw) {
     const error = raw instanceof TRPCError ? raw : handleK8sError(raw);
     if (k8sStatusOf(error) === 403) {
-      throw pipelineRunAccessDenied(verb, namespace, error.message);
+      throw pipelineRunAccessDenied(verb, namespace, error.message, resource);
     }
     throw error;
   }

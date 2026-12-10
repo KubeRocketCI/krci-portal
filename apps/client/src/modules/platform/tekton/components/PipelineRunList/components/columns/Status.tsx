@@ -2,14 +2,14 @@ import { StatusIcon } from "@/core/components/StatusIcon";
 import { Badge } from "@/core/components/ui/badge";
 import { Tooltip } from "@/core/components/ui/tooltip";
 import { getPipelineRunStatusDisplay } from "@/k8s/api/groups/Tekton/PipelineRun/utils";
-import { PipelineRun, getPipelineRunStatus, pipelineRunPhase } from "@my-project/shared";
+import { PIPELINE_RUN_NO_MESSAGE, PipelineRun, getPipelineRunStatus, pipelineRunPhase } from "@my-project/shared";
 
 export const StatusColumn = ({ pipelineRun }: { pipelineRun: PipelineRun }) => {
   const status = getPipelineRunStatus(pipelineRun);
   const statusDisplay = getPipelineRunStatusDisplay(status);
 
   const errorMessage =
-    status.phase === pipelineRunPhase.failed && status.message !== "No message" ? status.message : undefined;
+    status.phase === pipelineRunPhase.failed && status.message !== PIPELINE_RUN_NO_MESSAGE ? status.message : undefined;
 
   const badge = (
     <Badge

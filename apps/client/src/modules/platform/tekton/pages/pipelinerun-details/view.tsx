@@ -11,6 +11,7 @@ import { useCodebaseBranchWatchItem } from "@/k8s/api/groups/KRCI/CodebaseBranch
 import { getPipelineRunStatusDisplay } from "@/k8s/api/groups/Tekton/PipelineRun/utils";
 import {
   getPipelineRunStatus,
+  PIPELINE_RUN_NO_MESSAGE,
   pipelineRunPhase,
   PipelineRun,
   pipelineRunLabels,
@@ -237,7 +238,7 @@ function HeaderMetadata() {
         )}
       </div>
 
-      {pipelineRunStatus.phase === pipelineRunPhase.failed && pipelineRunStatus.message !== "No message" && (
+      {pipelineRunStatus.phase === pipelineRunPhase.failed && pipelineRunStatus.message !== PIPELINE_RUN_NO_MESSAGE && (
         <div className="flex w-full items-center gap-2">
           <AlertCircle className="text-muted-foreground size-4 shrink-0" />
           <span className="text-muted-foreground shrink-0 text-sm">Error:</span>
