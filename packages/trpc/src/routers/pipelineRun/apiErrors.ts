@@ -53,7 +53,7 @@ export function withPublicMessage(error: unknown): unknown {
 export function toPublicApiError(error: unknown, ctx: Pick<TRPCContext, "req">, logMessage: string): unknown {
   const apiError = toApiError(error);
   const publicError = withPublicMessage(apiError);
-  if (publicError !== apiError) ctx.req?.log?.info({ err: apiError }, logMessage);
+  if (publicError !== apiError) ctx.req?.log?.warn({ err: apiError }, logMessage);
   return publicError;
 }
 

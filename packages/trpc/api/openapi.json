@@ -3,7 +3,7 @@
   "info": {
     "title": "KubeRocketCI Portal API",
     "description": "Contract rule: a client ignores unknown response fields and accepts an unknown enum value in a response.",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   "servers": [
     {
@@ -968,6 +968,7 @@
     "/v1/pipelineruns/build": {
       "post": {
         "operationId": "pipelineRun-build",
+        "summary": "Start a Build run of a Project Branch",
         "tags": [
           "pipelinerun"
         ],
@@ -989,11 +990,20 @@
                     "minLength": 1,
                     "maxLength": 253
                   },
+                  "project": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+                    "minLength": 1,
+                    "maxLength": 253,
+                    "description": "Required unless the deprecated `codebase` is given."
+                  },
                   "codebase": {
                     "type": "string",
                     "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
                     "minLength": 1,
-                    "maxLength": 253
+                    "maxLength": 253,
+                    "description": "Deprecated alias of `project`. With the two fields, the values must be equal.",
+                    "deprecated": true
                   },
                   "branch": {
                     "type": "string",
@@ -1022,8 +1032,7 @@
                   }
                 },
                 "required": [
-                  "namespace",
-                  "codebase"
+                  "namespace"
                 ],
                 "additionalProperties": false
               }
@@ -1084,14 +1093,116 @@
                             "started",
                             "duration"
                           ],
-                          "additionalProperties": false
+                          "deprecated": true,
+                          "description": "Deprecated: `pipelineRun` holds the new run."
+                        },
+                        "pipelineRun": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "namespace": {
+                              "type": "string"
+                            },
+                            "project": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "branch": {
+                              "type": "string",
+                              "nullable": true,
+                              "description": "Git branch name. For a Review run, the target Branch of the change."
+                            },
+                            "changeNumber": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "changeUrl": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "author": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "type": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "pipeline": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "Pending",
+                                "Running",
+                                "Cancelling",
+                                "Succeeded",
+                                "Failed",
+                                "Timeout",
+                                "Cancelled",
+                                "Unknown"
+                              ],
+                              "description": "`Pending`, `Running` and `Cancelling` mean in progress; the other values are end statuses."
+                            },
+                            "message": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "startTime": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "completionTime": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "commitSha": {
+                              "type": "string",
+                              "nullable": true,
+                              "description": "A full commit SHA of 40 hexadecimal characters, or null."
+                            },
+                            "origin": {
+                              "type": "string",
+                              "enum": [
+                                "live",
+                                "archived"
+                              ],
+                              "description": "`live`: the cluster copy of the run. `archived`: the run history copy. An ended run that both stores hold is `live` in a list and `archived` in a read."
+                            },
+                            "portalUrl": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "namespace",
+                            "project",
+                            "branch",
+                            "changeNumber",
+                            "changeUrl",
+                            "author",
+                            "type",
+                            "pipeline",
+                            "status",
+                            "message",
+                            "startTime",
+                            "completionTime",
+                            "commitSha",
+                            "origin",
+                            "portalUrl"
+                          ]
                         }
                       },
                       "required": [
                         "kind",
-                        "row"
-                      ],
-                      "additionalProperties": false
+                        "row",
+                        "pipelineRun"
+                      ]
                     },
                     {
                       "type": "object",
@@ -1110,8 +1221,7 @@
                       "required": [
                         "kind",
                         "manifest"
-                      ],
-                      "additionalProperties": false
+                      ]
                     }
                   ]
                 }
@@ -1291,15 +1401,13 @@
                             "type",
                             "started",
                             "duration"
-                          ],
-                          "additionalProperties": false
+                          ]
                         }
                       },
                       "required": [
                         "kind",
                         "row"
-                      ],
-                      "additionalProperties": false
+                      ]
                     },
                     {
                       "type": "object",
@@ -1318,8 +1426,7 @@
                       "required": [
                         "kind",
                         "manifest"
-                      ],
-                      "additionalProperties": false
+                      ]
                     }
                   ]
                 }
@@ -1481,8 +1588,7 @@
                           "namespace",
                           "name",
                           "result"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     },
                     "summary": {
@@ -1502,15 +1608,13 @@
                         "stopping",
                         "skipped",
                         "failed"
-                      ],
-                      "additionalProperties": false
+                      ]
                     }
                   },
                   "required": [
                     "results",
                     "summary"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }

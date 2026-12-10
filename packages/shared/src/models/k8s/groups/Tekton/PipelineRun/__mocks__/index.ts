@@ -6,7 +6,7 @@ import { PipelineRun } from "../types.js";
 export const createMockPipelineRun = (overrides: {
   name: string;
   pipelineType: string;
-  status: "succeeded" | "failed" | "running" | "unknown";
+  status: "succeeded" | "failed" | "running" | "pending" | "cancelling" | "unknown";
   codebase?: string;
   branch?: string;
   pipelineName?: string;
@@ -19,15 +19,17 @@ export const createMockPipelineRun = (overrides: {
 }): PipelineRun => {
   const now = new Date();
   const startTime = overrides.startTime || new Date(now.getTime() - 300000).toISOString(); // 5 minutes ago
-  const completionTime =
-    overrides.status === "running"
-      ? undefined
-      : overrides.completionTime || new Date(now.getTime() - 60000).toISOString();
+  const inProgress = ["running", "pending", "cancelling"].includes(overrides.status);
+  const completionTime = inProgress
+    ? undefined
+    : overrides.completionTime || new Date(now.getTime() - 60000).toISOString();
 
   const statusCondition = {
     succeeded: { status: "True", reason: "Succeeded" },
     failed: { status: "False", reason: "Failed" },
     running: { status: "Unknown", reason: "Running" },
+    pending: { status: "Unknown", reason: "PipelineRunPending" },
+    cancelling: { status: "Unknown", reason: "CancelledRunFinally" },
     unknown: { status: "Unknown", reason: "Unknown" },
   }[overrides.status];
 

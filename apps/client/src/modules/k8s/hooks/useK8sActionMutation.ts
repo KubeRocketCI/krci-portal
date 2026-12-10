@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { dismissToast, showToast } from "@/core/components/Snackbar";
+import { dismissToast, showToast, type ToastOptions } from "@/core/components/Snackbar";
 import type { Severity } from "@/core/utils/severity";
 
 export interface UseK8sActionMutationOptions<TInput, TOutput> {
@@ -12,6 +12,7 @@ export interface UseK8sActionMutationOptions<TInput, TOutput> {
   };
   /** Severity of the toast for a resolved `mutationFn`. Defaults to `success`. */
   successSeverity?: (input: TInput, output: TOutput) => Severity;
+  successToastOptions?: (input: TInput, output: TOutput) => ToastOptions;
   /**
    * How a resolved `mutationFn` is reported. Defaults to `toast`.
    *
@@ -44,6 +45,7 @@ export function useK8sActionMutation<TInput, TOutput>(options: UseK8sActionMutat
           dismissToast(loadingId);
         } else {
           showToast(options.messages.success(input, output), options.successSeverity?.(input, output) ?? "success", {
+            ...options.successToastOptions?.(input, output),
             id: loadingId,
           });
         }

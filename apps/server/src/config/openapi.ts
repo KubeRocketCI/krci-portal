@@ -172,18 +172,11 @@ export function registerOpenApi(
     }
   );
 
-  // POST /rest/v1/pipelineruns/build (protected)
-  fastify.post<{ Body: RouterInput["pipelineRun"]["build"] }>(
-    "/rest/v1/pipelineruns/build",
-    async (req, res) => {
-      try {
-        const caller = await buildCaller(req, res);
-        return await caller.pipelineRun.build(req.body);
-      } catch (error) {
-        return sendRestError(error, req, res);
-      }
-    }
-  );
+  registerProcedureRoute(fastify, {
+    router: appRouter,
+    path: "pipelineRun.build",
+    buildCaller,
+  });
 
   // POST /rest/v1/pipelineruns/stop (protected)
   fastify.post<{ Body: RouterInput["pipelineRun"]["stop"] }>(

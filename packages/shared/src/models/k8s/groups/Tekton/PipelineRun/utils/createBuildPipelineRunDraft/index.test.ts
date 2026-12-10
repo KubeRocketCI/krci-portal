@@ -146,7 +146,7 @@ describe("testing createBuildPipelineRunDraft", () => {
         annotations: {
           "argocd.argoproj.io/compare-options": "IgnoreExtraneous",
           "results.tekton.dev/resultAnnotations": JSON.stringify({
-            "app.edp.epam.com/git-commit-sha": "test-codebase-branch-name",
+            "app.edp.epam.com/git-commit-sha": "",
             "app.edp.epam.com/git-branch": "test-codebase-branch-name",
             "app.edp.epam.com/git-target-branch": "test-codebase-branch-name",
             "app.edp.epam.com/git-change-number": "",
@@ -229,7 +229,7 @@ describe("testing createBuildPipelineRunDraft", () => {
         annotations: {
           "argocd.argoproj.io/compare-options": "IgnoreExtraneous",
           "results.tekton.dev/resultAnnotations": JSON.stringify({
-            "app.edp.epam.com/git-commit-sha": "test-codebase-branch-name",
+            "app.edp.epam.com/git-commit-sha": "",
             "app.edp.epam.com/git-branch": "test-codebase-branch-name",
             "app.edp.epam.com/git-target-branch": "test-codebase-branch-name",
             "app.edp.epam.com/git-change-number": "",
@@ -312,7 +312,7 @@ describe("testing createBuildPipelineRunDraft", () => {
         annotations: {
           "argocd.argoproj.io/compare-options": "IgnoreExtraneous",
           "results.tekton.dev/resultAnnotations": JSON.stringify({
-            "app.edp.epam.com/git-commit-sha": "test-codebase-branch-name",
+            "app.edp.epam.com/git-commit-sha": "",
             "app.edp.epam.com/git-branch": "test-codebase-branch-name",
             "app.edp.epam.com/git-target-branch": "test-codebase-branch-name",
             "app.edp.epam.com/git-change-number": "",
@@ -395,7 +395,7 @@ describe("testing createBuildPipelineRunDraft", () => {
         annotations: {
           "argocd.argoproj.io/compare-options": "IgnoreExtraneous",
           "results.tekton.dev/resultAnnotations": JSON.stringify({
-            "app.edp.epam.com/git-commit-sha": "test-codebase-branch-name",
+            "app.edp.epam.com/git-commit-sha": "",
             "app.edp.epam.com/git-branch": "test-codebase-branch-name",
             "app.edp.epam.com/git-target-branch": "test-codebase-branch-name",
             "app.edp.epam.com/git-change-number": "",

@@ -1,33 +1,29 @@
-import {
-  BUILD_MANAGED_PARAM_NAMES,
-  codebaseBranchStatus,
-  isPipelineRunBlocking,
-  k8sPipelineRunConfig,
-  pipelineRunLabels,
-  pipelineType,
-  type PipelineRun,
-} from "@my-project/shared";
+import { BUILD_MANAGED_PARAM_NAMES, codebaseBranchStatus } from "@my-project/shared";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { K8sClient } from "../../../../clients/k8s/index.js";
+import { createLiveRun, findBuildInProgress } from "../../../../facades/pipelineRun/liveStore.js";
+import { toPipelineRunObject } from "../../../../facades/pipelineRun/object.js";
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
-import { startOutputSchema } from "../../../../schemas/pipelineRunStartOutput.js";
+import { buildOutputSchema, type BuildOutput } from "../../../../schemas/pipelineRunStartOutput.js";
 import { tektonInputSchemas } from "../../../../schemas/tektonInput.js";
-import { ERROR_K8S_CLIENT_NOT_INITIALIZED } from "../../../k8s/errors/index.js";
-import { rethrowOrHandleK8sError } from "../../../k8s/utils/handleK8sError/index.js";
+import { getInitializedK8sClient } from "../../../k8s/utils/getInitializedK8sClient/index.js";
 import { mergeDraftParams, projectPipelineRunRow, withGenerateName } from "../../helpers.js";
-import { listCompleteOrThrow } from "../../lookup.js";
 import { resolveBuildDraft } from "../../resolveBuild.js";
 import { validationCause } from "../../../../utils/restErrorReason/index.js";
 import type { TRPCContext } from "../../../../context/types.js";
-import { assertPipelineRunAccess, toApiError, withPipelineRunAccess } from "../../apiErrors.js";
+import { assertPipelineRunAccess, toPublicApiError } from "../../apiErrors.js";
 
 const MANAGED_PARAM_NAMES: ReadonlySet<string> = new Set(BUILD_MANAGED_PARAM_NAMES);
 
-const buildInputSchema = z
+/** Each rule of a custom issue is public text: `invalidInputParams` sends it. */
+export const buildInputSchema = z
   .object({
     namespace: tektonInputSchemas.namespace,
-    codebase: tektonInputSchemas.k8sName,
+    project: tektonInputSchemas.k8sName.describe("Required unless the deprecated `codebase` is given.").optional(),
+    codebase: tektonInputSchemas.k8sName
+      .describe("Deprecated alias of `project`. With the two fields, the values must be equal.")
+      .openapi({ deprecated: true })
+      .optional(),
     branch: tektonInputSchemas.gitBranchName.optional(),
     // Read by CLI pre-validation to reject a managed --param locally.
     params: z
@@ -36,7 +32,21 @@ const buildInputSchema = z
       .optional(),
     dryRun: z.boolean().optional().default(false),
   })
-  .strict();
+  .strict()
+  .superRefine(({ project, codebase }, ctx) => {
+    if (project === undefined && codebase === undefined) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["project"], params: { rule: "is required" } });
+    } else if (project !== undefined && codebase !== undefined && project !== codebase) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["codebase"],
+        params: { rule: "must be equal to project when the two are given" },
+      });
+    }
+  })
+  .transform(({ project, codebase, ...rest }) => ({ ...rest, project: project ?? codebase ?? "" }));
+
+type BuildInput = z.output<typeof buildInputSchema>;
 
 export const pipelineRunBuildProcedure = protectedProcedure
   .meta({
@@ -45,6 +55,7 @@ export const pipelineRunBuildProcedure = protectedProcedure
       path: "/v1/pipelineruns/build",
       protect: true,
       tags: ["pipelinerun"],
+      summary: "Start a Build run of a Project Branch",
       // Statuses this procedure raises itself; K8s API failures pass through
       // handleK8sError with their own status and are not listed.
       // trpc-to-openapi's POST default omits 404 and 409.
@@ -52,18 +63,18 @@ export const pipelineRunBuildProcedure = protectedProcedure
     },
   })
   .input(buildInputSchema)
-  .output(startOutputSchema)
+  .output(buildOutputSchema)
   .mutation(async ({ input, ctx }): Promise<BuildOutput> => {
     try {
       return await build(input, ctx);
     } catch (error) {
-      throw toApiError(error);
+      throw toPublicApiError(error, ctx, "PipelineRun build refused");
     }
   });
 
-type BuildOutput = z.infer<typeof startOutputSchema>;
+async function build(input: BuildInput, ctx: TRPCContext): Promise<BuildOutput> {
+  const { namespace, project } = input;
 
-async function build(input: z.infer<typeof buildInputSchema>, ctx: TRPCContext): Promise<BuildOutput> {
   // Checked before any K8s call. These params are the project identity this
   // verb resolves; an override would build another codebase or branch with
   // no error. `pipelineRun.start` accepts raw params.
@@ -77,21 +88,17 @@ async function build(input: z.infer<typeof buildInputSchema>, ctx: TRPCContext):
     });
   }
 
-  const k8sClient = new K8sClient(ctx.session);
-
-  if (!k8sClient.KubeConfig) {
-    throw new TRPCError(ERROR_K8S_CLIENT_NOT_INITIALIZED);
-  }
+  const k8sClient = getInitializedK8sClient(ctx);
 
   // Runs before the reads: no create access gives permission_denied, not a
   // 403 of a Codebase read. Skipped on a dry run.
   if (!input.dryRun) {
-    await assertPipelineRunAccess(k8sClient, "create", input.namespace);
+    await assertPipelineRunAccess(k8sClient, "create", namespace);
   }
 
   const { draft: baseDraft, codebaseBranch } = await resolveBuildDraft(k8sClient, {
-    namespace: input.namespace,
-    codebase: input.codebase,
+    namespace,
+    codebase: project,
     branch: input.branch,
   });
 
@@ -99,7 +106,7 @@ async function build(input: z.infer<typeof buildInputSchema>, ctx: TRPCContext):
   // assigns the suffix via generateName, as the webhook TriggerTemplate and
   // `pipelineRun.start` do.
   const draft = mergeDraftParams(
-    withGenerateName(baseDraft, `build-${codebaseBranch.metadata.name}-`, input.namespace),
+    withGenerateName(baseDraft, `build-${codebaseBranch.metadata.name}-`, namespace),
     input.params
   ) as unknown as Record<string, unknown>;
 
@@ -115,47 +122,26 @@ async function build(input: z.infer<typeof buildInputSchema>, ctx: TRPCContext):
   if (codebaseBranch.status?.status !== codebaseBranchStatus.created) {
     throw new TRPCError({
       code: "CONFLICT",
-      message: `branch '${codebaseBranch.spec.branchName}' of codebase '${input.codebase}' is not ready`,
-      cause: validationCause("codebase_branch_not_ready", {
-        project: input.codebase,
-        branch: codebaseBranch.spec.branchName,
-      }),
+      message: `branch '${codebaseBranch.spec.branchName}' of codebase '${project}' is not ready`,
+      cause: validationCause("codebase_branch_not_ready", { project, branch: codebaseBranch.spec.branchName }),
     });
   }
 
-  // Any blocking build run of this branch refuses the create; the UI's Build
-  // button checks only the latest run. List-then-create: two concurrent
-  // callers can both pass. Nothing in the platform serialises builds per branch.
-  const branchRuns = await withPipelineRunAccess("list", input.namespace, () =>
-    listCompleteOrThrow<PipelineRun>(
-      k8sClient,
-      k8sPipelineRunConfig,
-      input.namespace,
-      `${pipelineRunLabels.pipelineType}=${pipelineType.build},` +
-        `${pipelineRunLabels.codebaseBranch}=${codebaseBranch.metadata.name}`
-    )
-  );
-
-  const runInProgress = branchRuns.find((run) => isPipelineRunBlocking(run));
+  const runInProgress = await findBuildInProgress(k8sClient, namespace, codebaseBranch.metadata.name);
 
   if (runInProgress) {
     throw new TRPCError({
       code: "CONFLICT",
-      message: `a build is already running for branch '${codebaseBranch.spec.branchName}' of codebase '${input.codebase}'`,
-      cause: validationCause("build_in_progress", {
-        pipelineRun: runInProgress.metadata.name,
-        namespace: input.namespace,
-      }),
+      message: `a build is already running for branch '${codebaseBranch.spec.branchName}' of codebase '${project}'`,
+      cause: validationCause("build_in_progress", { pipelineRun: runInProgress.metadata.name, namespace }),
     });
   }
 
-  // A 403 here is not a missing permission: ResourceQuota and admission webhooks also answer 403.
-  const created = (await k8sClient
-    .createResource(k8sPipelineRunConfig, input.namespace, draft)
-    .catch(rethrowOrHandleK8sError)) as PipelineRun;
+  const created = await createLiveRun(k8sClient, namespace, draft);
 
   return {
     kind: "created",
     row: projectPipelineRunRow(created),
+    pipelineRun: toPipelineRunObject(created, "live", ctx.portalUrl),
   };
 }

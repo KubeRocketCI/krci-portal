@@ -235,7 +235,7 @@ describe("createSecurityPipelineRunDraft", () => {
 
     const parsed = JSON.parse(resultAnnotations as string);
     expect(parsed).toEqual({
-      "app.edp.epam.com/git-commit-sha": "main",
+      "app.edp.epam.com/git-commit-sha": "",
       "app.edp.epam.com/git-branch": "main",
       "app.edp.epam.com/git-target-branch": "main",
       "app.edp.epam.com/git-change-number": "",

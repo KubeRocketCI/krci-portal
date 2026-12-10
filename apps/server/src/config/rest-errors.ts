@@ -122,6 +122,9 @@ function publicReason(error: TRPCError): {
  *
  * A string `cause.reason` outside `REST_ERROR_REASONS` is logged at warn:
  * register it if it is public API.
+ * An input validation 400 and an authentication 401 are logged at warn: tRPC
+ * and `protectedProcedure` raise them before the procedure, so no procedure
+ * logs them.
  */
 export function sendRestError(
   error: unknown,
@@ -132,6 +135,8 @@ export function sendRestError(
 
   if (mapped.shouldLog) {
     req.log.error({ err: error }, "request failed");
+  } else if (isRejectedBeforeProcedure(error)) {
+    req.log.warn({ err: error }, "request rejected");
   }
 
   const dropped = unregisteredCauseReason(error);
@@ -188,6 +193,15 @@ function isAbortError(error: unknown): boolean {
   );
 }
 
+function isRejectedBeforeProcedure(error: unknown): boolean {
+  if (!(error instanceof TRPCError)) return false;
+  if (error.code === "BAD_REQUEST" && zodIssues(error.cause)) return true;
+  return (
+    error.code === "UNAUTHORIZED" &&
+    causeField(error.cause, "source") === "auth"
+  );
+}
+
 /** Structural: the schema can come from another zod copy. */
 function zodIssues(cause: unknown): unknown[] | undefined {
   const issues = causeField(cause, "issues");
@@ -198,7 +212,7 @@ function zodIssues(cause: unknown): unknown[] | undefined {
 
 function causeField(
   cause: unknown,
-  key: "name" | "issues" | "reason" | "params"
+  key: "name" | "issues" | "reason" | "params" | "source"
 ): unknown {
   if (typeof cause !== "object" || cause === null) return undefined;
   return (cause as Record<string, unknown>)[key];

@@ -9,12 +9,13 @@ export interface RestErrorBody {
 }
 
 /**
- * The REST routes with the error envelope and a signed-in session.
+ * The REST routes with the error envelope and the session `sessionUser`; `null` sends no session.
  * `logLines` gets each server log line at `logLevel` or above.
  * A test file mocks the K8s and Tekton Results clients before it calls this.
  */
 export async function createRestTestApp(
-  logLevel: "info" | "warn"
+  logLevel: "info" | "warn",
+  sessionUser: unknown = mockSession.user
 ): Promise<{ app: FastifyInstance; logLines: string[] }> {
   const logLines: string[] = [];
   const app = Fastify({
@@ -29,7 +30,7 @@ export async function createRestTestApp(
   app.decorateRequest("session", null as any);
   app.addHook("onRequest", async (req) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (req as any).session = { user: structuredClone(mockSession.user) };
+    (req as any).session = { user: structuredClone(sessionUser) };
   });
   registerOpenApi(app, createRegisterOpenApiOptions());
   await app.ready();
