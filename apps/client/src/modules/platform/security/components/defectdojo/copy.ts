@@ -28,6 +28,12 @@ export function levelCaption(level: DefectDojoLevel, ...parts: readonly string[]
   return [LEVEL_META[level].label, ...parts].join(" · ");
 }
 
+/** An Environment in the copy of its own runtime findings: the "No scan data" sentence, link names and captions. */
+export const ENVIRONMENT_SUBJECT = "this Environment";
+
+/** What the runtime verdict of an Environment covers, the start of the names of its links. */
+export const ENVIRONMENT_CAPTION = levelCaption("runtime", `all containers of ${ENVIRONMENT_SUBJECT}`);
+
 /** The tooltip of the "Not running" chip, which already says that no container runs. */
 export const NOT_RUNNING_TOOLTIP = "Findings of stopped containers are not counted.";
 

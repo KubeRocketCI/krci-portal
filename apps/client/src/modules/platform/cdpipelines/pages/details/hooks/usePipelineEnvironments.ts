@@ -6,7 +6,10 @@ import { findingsQueryOptions } from "@/modules/platform/security/components/def
 export const pipelineEnvironmentsKey = (input: PipelineEnvironmentsInput) =>
   ["defectDojo", "getPipelineEnvironments", input] as const;
 
-/** The counts of each Environment of a CDPipeline. Every card of the Environments tab reads the one answer. */
+/**
+ * The runtime security of every Environment of a CDPipeline in one answer: the row of the Environments tab asks once
+ * for all its cards.
+ */
 export function usePipelineEnvironments(input: PipelineEnvironmentsInput) {
   const trpc = useTRPCClient();
 

@@ -40,11 +40,18 @@ export const Environments = () => {
   const selectedStage = filteredStages.find((s) => s.spec.name === selectedEnvironment);
 
   const isLoading = !cdPipelineWatch.isReady || isStagesLoading;
+  const input = { namespace: params.namespace, cdPipeline: params.name };
 
   if (isLoading) {
     return (
       <div className="space-y-4">
-        <HorizontalEnvironmentFlow stages={[]} selectedEnvironment={null} isLoading />
+        <HorizontalEnvironmentFlow
+          stages={[]}
+          selectedEnvironment={null}
+          input={input}
+          clusterName={params.clusterName}
+          isLoading
+        />
       </div>
     );
   }
@@ -90,7 +97,12 @@ export const Environments = () => {
 
   return (
     <div className="space-y-4">
-      <HorizontalEnvironmentFlow stages={filteredStages} selectedEnvironment={selectedEnvironment || null} />
+      <HorizontalEnvironmentFlow
+        stages={filteredStages}
+        selectedEnvironment={selectedEnvironment || null}
+        input={input}
+        clusterName={params.clusterName}
+      />
 
       {selectedStage && <EnvironmentDetailPanel stage={selectedStage} />}
     </div>

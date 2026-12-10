@@ -4,7 +4,7 @@ import {
   namespaceVulnerabilitiesTarget,
 } from "@/modules/platform/security/components/defectdojo/ListLinks/targets";
 import type { ChipLinkTarget } from "@/modules/platform/security/components/shared/chipLink";
-import { SUBJECT } from "./copy";
+import { ENVIRONMENT_SUBJECT } from "@/modules/platform/security/components/defectdojo/copy";
 
 export interface FigureLinks {
   /** The list as a whole: the title of the figure. */
@@ -25,8 +25,9 @@ interface ListPlace {
 
 function figureLinks(target: typeof namespaceVulnerabilitiesTarget, noun: string, list: ListPlace): FigureLinks {
   return {
-    all: target({ ...list, linkLabel: `all severities in ${SUBJECT}` }),
-    bySeverity: (severity) => target({ ...list, filters: { severity }, linkLabel: `${noun} in ${SUBJECT}` }),
+    all: target({ ...list, linkLabel: `all severities in ${ENVIRONMENT_SUBJECT}` }),
+    bySeverity: (severity) =>
+      target({ ...list, filters: { severity }, linkLabel: `${noun} in ${ENVIRONMENT_SUBJECT}` }),
   };
 }
 

@@ -96,3 +96,5 @@ export const STATUS_WORDS = {
   notRunning: DEFECTDOJO_STATE_TEXT.notRunning,
   clean: DEFECTDOJO_STATE_TEXT.clean,
 } as const;
+
+export const LOADING_STATUS_LABEL = "Loading security status";

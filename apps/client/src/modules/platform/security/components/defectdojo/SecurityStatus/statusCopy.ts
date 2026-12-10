@@ -11,9 +11,8 @@ import { describeCountsLine } from "../../shared/counts";
 import { DEFECTDOJO_STATE_TEXT, SECRETS_TRUNCATED_NOTE, STATUS_WORDS } from "../constants";
 import { NOT_RUNNING_TOOLTIP, noScanSentence, secretsLabel } from "../copy";
 import { uploadDate } from "../utils";
-import type { SecurityStatusValue, StatusTooltipOptions, TipLine } from "./types";
+import type { DataStatusValue, SecurityStatusValue, StatusTooltipOptions, TipLine } from "./types";
 
-type DataValue = Extract<SecurityStatusValue, { state: "data" }>;
 type NoScanDataValue = Extract<SecurityStatusValue, { state: "noScanData" }>;
 type CleanValue = Extract<SecurityStatusValue, { state: "clean" }>;
 
@@ -28,7 +27,7 @@ export function kindLine(kind: VerdictKind, body: string, where?: string): TipLi
 }
 
 /** The number of exposed secrets a status shows: 0 where there are none or no scan. */
-export function secretsCount(value: Pick<DataValue, "secrets" | "secretsTotal">): number {
+export function secretsCount(value: Pick<DataStatusValue, "secrets" | "secretsTotal">): number {
   return value.secrets ? totalOf(value.secrets) : (value.secretsTotal ?? 0);
 }
 
@@ -49,7 +48,7 @@ function cleanLines(lastUpload: string | null | undefined, showDate: boolean): T
   return showDate ? [] : [plain(`No active findings · Last upload ${date}`)];
 }
 
-function secretsLine(value: DataValue, where: string | undefined): TipLine | null {
+function secretsLine(value: DataStatusValue, where: string | undefined): TipLine | null {
   if (value.secrets === null) return kindLine("secrets", "no scan data");
   if (value.secrets) {
     const counts = describeCountsLine(value.secrets);
@@ -62,7 +61,7 @@ function nonZeroSeverities(counts: Readonly<SeverityCounts>): number {
   return DEFECTDOJO_SEVERITIES.filter((severity) => counts[severity] > 0).length;
 }
 
-function dataLines(value: DataValue, { showDate = false, whereByKind }: StatusTooltipOptions): TipLine[] {
+function dataLines(value: DataStatusValue, { showDate = false, whereByKind }: StatusTooltipOptions): TipLine[] {
   const lines: TipLine[] = [];
   if (value.counts === null) {
     lines.push(kindLine("vulnerabilities", "no scan data"));

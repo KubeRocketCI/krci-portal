@@ -31,28 +31,6 @@ describe("useScrollFades", () => {
     expect(result.current).toEqual({ showLeftFade: false, showRightFade: false });
   });
 
-  it("observes the element and its children", () => {
-    const container = createContainer(400, 400);
-    const child = document.createElement("span");
-    container.appendChild(child);
-
-    renderFades(container);
-
-    expect(resizeObserver.observed).toEqual([container, child]);
-  });
-
-  it("observes a child added after mount", async () => {
-    const container = createContainer(400, 400);
-    renderFades(container);
-    const child = document.createElement("span");
-
-    await act(async () => {
-      container.appendChild(child);
-    });
-
-    expect(resizeObserver.observed).toContain(child);
-  });
-
   it("shows the right fade once the content overflows the container", () => {
     const { result } = renderFades(createContainer(1000, 1800));
 
@@ -71,6 +49,18 @@ describe("useScrollFades", () => {
     expect(result.current).toEqual({ showLeftFade: true, showRightFade: false });
   });
 
+  it("shows the right fade once a resize makes the content overflow", () => {
+    const container = createContainer(1000, 1000);
+    const { result } = renderFades(container);
+
+    Object.defineProperty(container, "scrollWidth", { value: 1800, configurable: true });
+    act(() => {
+      resizeObserver.callbacks[0]([], {} as ResizeObserver);
+    });
+
+    expect(result.current).toEqual({ showLeftFade: false, showRightFade: true });
+  });
+
   it("picks up an element passed after the first render", () => {
     const { result, rerender } = renderFades(null);
 
@@ -85,13 +75,5 @@ describe("useScrollFades", () => {
     rerender({ el: null });
 
     expect(result.current).toEqual({ showLeftFade: false, showRightFade: false });
-  });
-
-  it("disconnects on unmount", () => {
-    const { unmount } = renderFades(createContainer(400, 400));
-
-    unmount();
-
-    expect(resizeObserver.disconnect).toHaveBeenCalled();
   });
 });

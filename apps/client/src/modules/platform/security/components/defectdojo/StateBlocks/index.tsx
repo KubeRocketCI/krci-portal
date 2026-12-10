@@ -20,7 +20,7 @@ import { EDP_OPERATOR_GUIDE } from "@/k8s/constants/docs-urls";
 import { CLEAN_BADGE_CLASSES } from "../../../constants/severity";
 import { CHIP_SIZE, CHIP_TOOLTIP_DELAY_MS, type ChipSize } from "../../shared/chip";
 import { CHIP_LINK_TEXT_CLASS } from "../../shared/chipLink";
-import { DEFECTDOJO_STATE_TEXT, NO_VALUE, STATUS_WORDS } from "../constants";
+import { DEFECTDOJO_STATE_TEXT, STATUS_WORDS } from "../constants";
 import { formatNoScanSentence } from "../copy";
 import { formatScanTime } from "../utils";
 
@@ -85,18 +85,6 @@ export function RetryIconButton({ onRetry, isRetrying, onClick, ...rest }: Retry
     >
       <RefreshCw className={cn("size-3.5", isRetrying && "animate-spin")} aria-hidden />
     </Button>
-  );
-}
-
-/** A dash in a one-line view, with the reason there is no value. */
-export function DashLine({ reason }: { reason: string }) {
-  return (
-    <div className="text-muted-foreground flex min-w-0 items-center gap-1">
-      <span className="text-xs" aria-hidden>
-        {NO_VALUE}
-      </span>
-      <TextWithTooltip text={reason} className="min-w-0 text-xs" maxLineAmount={2} />
-    </div>
   );
 }
 

@@ -2,19 +2,9 @@ import type { LucideIcon } from "lucide-react";
 import type React from "react";
 import { BadgeRoot } from "@/core/components/ui/badge";
 import { cn } from "@/core/utils/classname";
-import { getSeverityBadgeClasses, getSeverityFillClasses } from "../../../constants/severity";
-import { CHIP_SIZE, type ChipSize, type ChipTone } from "../chip";
+import { CHIP_SIZE, severityToneClass, type ChipSize, type ChipTone } from "../chip";
 import { ChipLinkAnchor } from "../ChipLinkAnchor";
 import { CHIP_LINK_CLASS, CHIP_LINK_TEXT_CLASS, chipLinkName, type ChipLinkTarget } from "../chipLink";
-
-function toneClass(severity: string, tone: ChipTone | undefined): string {
-  if (tone === "solid") {
-    const { fill, onFill } = getSeverityFillClasses(severity);
-    return cn("border border-transparent", fill, onFill);
-  }
-  const classes = getSeverityBadgeClasses(severity);
-  return tone === "soft" ? cn("border", classes.combined, classes.border) : classes.combined;
-}
 
 export interface SeverityCountBadgeProps extends Omit<React.ComponentProps<"span">, "children"> {
   /**
@@ -109,14 +99,14 @@ export function SeverityCountBadge({
   const chipClass = cn(
     "min-w-[2rem] rounded-full",
     size && CHIP_SIZE[size],
-    toneClass(severity, tone),
+    severityToneClass(severity, tone),
     CHIP_LINK_TEXT_CLASS,
     target && CHIP_LINK_CLASS,
     className
   );
   const content = (
     <>
-      {Icon ? <Icon aria-hidden /> : null}
+      {Icon ? <Icon className="size-3 shrink-0" aria-hidden /> : null}
       {label ? `${label} ` : null}
       {text}
     </>
