@@ -26,6 +26,8 @@ import {
 import { maskEnvValue } from "../env-utils";
 import { registerOpenApi } from "../openapi";
 import { registerInternalEventsRoute } from "../internalEvents";
+import { registerNoStore } from "../noStore";
+import { registerWebSocketOriginCheck } from "../webSocketOrigin";
 
 export class LocalFastifyServer {
   fastify: FastifyInstance;
@@ -125,6 +127,8 @@ export class LocalFastifyServer {
         // the original IncomingMessage
         REQS.set(req.raw, req);
       });
+      registerNoStore(trpcScope);
+      registerWebSocketOriginCheck(trpcScope, process.env.PORTAL_URL!);
 
       trpcScope.register(fastifyTRPCPlugin, {
         prefix: process.env.API_PREFIX,

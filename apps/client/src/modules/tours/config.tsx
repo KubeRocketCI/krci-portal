@@ -55,8 +55,8 @@ const GLOBAL_TOURS = {
         content: (
           <TourStepContent title="Quick Actions">
             <p>
-              Use the quick action buttons to manage namespaces, download kubeconfig, view user details, or check
-              Kubernetes cluster information.
+              Use the quick action buttons to manage namespaces, download kubeconfig, connect an AI assistant, view user
+              details, or check Kubernetes cluster information.
             </p>
           </TourStepContent>
         ),
