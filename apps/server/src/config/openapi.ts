@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import {
+  appRouter,
   buildOpenApiDocument,
   createCaller,
   createContext,
@@ -31,6 +32,7 @@ import {
   type ResolvedBranch,
   type ScaSeverity,
 } from "./sca-helpers.js";
+import { registerProcedureRoute } from "./procedureRoute.js";
 import { sendRestError } from "./rest-errors.js";
 import { TRPCError } from "@trpc/server";
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
@@ -195,6 +197,12 @@ export function registerOpenApi(
       }
     }
   );
+
+  registerProcedureRoute(fastify, {
+    router: appRouter,
+    path: "pipelineRun.get",
+    buildCaller,
+  });
 
   // ---------------------------------------------------------------------------
   // Tekton Results

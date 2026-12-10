@@ -214,6 +214,7 @@ export function withTRPCErrors(http: HttpService): HttpService {
   return {
     json: (path, opts) => http.json(path, opts).catch(rethrowAsTRPCError),
     jsonWithHeaders: (path, opts) => http.jsonWithHeaders(path, opts).catch(rethrowAsTRPCError),
+    textChunks: (path, onChunk, opts) => http.textChunks(path, onChunk, opts).catch(rethrowAsTRPCError),
     text: (path, opts) => http.text(path, opts).catch(rethrowAsTRPCError),
   };
 }
@@ -285,6 +286,8 @@ export interface HttpService {
   /** For responses whose headers carry data, such as a pagination total. */
   jsonWithHeaders<T>(path: string, opts?: JsonRequestOptions<T>): Promise<{ data: T; headers: Headers }>;
   text(path: string, opts?: RequestOptions): Promise<string>;
+  /** The body as UTF-8 text pieces in order, read as a stream; memory does not grow with the body. */
+  textChunks(path: string, onChunk: (text: string) => void, opts?: RequestOptions): Promise<void>;
 }
 
 export function createHttpService(config: HttpServiceConfig): HttpService {
@@ -359,6 +362,19 @@ export function createHttpService(config: HttpServiceConfig): HttpService {
 
     text(path: string, opts: RequestOptions = {}): Promise<string> {
       return send(path, "text/plain", opts, (response) => response.text());
+    },
+
+    textChunks(path: string, onChunk: (text: string) => void, opts: RequestOptions = {}): Promise<void> {
+      return send(path, "text/plain", opts, async (response) => {
+        if (!response.body) return;
+        const decoder = new TextDecoder();
+        for await (const bytes of response.body as unknown as AsyncIterable<Uint8Array>) {
+          const text = decoder.decode(bytes, { stream: true });
+          if (text) onChunk(text);
+        }
+        const rest = decoder.decode();
+        if (rest) onChunk(rest);
+      });
     },
   };
 }

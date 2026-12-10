@@ -150,7 +150,7 @@ describe("unknown paths under /rest/", () => {
     ["POST", "/rest/v1/definitely-not-a-route"],
     ["GET", "/rest/"],
     ["GET", "/rest/v2/pipeline-runs"],
-    ["GET", "/rest/v1/pipelineruns/stop"],
+    ["PUT", "/rest/v1/pipelineruns/stop"],
     ["DELETE", "/rest/v1/config"],
   ] as const)(
     "%s %s answers 404 with the REST envelope",

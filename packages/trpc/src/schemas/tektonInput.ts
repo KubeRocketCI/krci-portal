@@ -14,6 +14,12 @@ export const tektonInputSchemas = {
     .min(1)
     .max(253)
     .regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/, "Invalid Kubernetes resource name"),
+  /** RFC 1123 DNS subdomain, the name rule of a PipelineRun: DNS labels joined by dots, 1-253 chars */
+  k8sSubdomainName: z
+    .string()
+    .min(1)
+    .max(253)
+    .regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/, "Invalid Kubernetes resource name"),
   /** K8s namespace: same as DNS label */
   namespace: z
     .string()

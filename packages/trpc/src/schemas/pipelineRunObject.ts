@@ -1,0 +1,104 @@
+import { z } from "zod";
+
+/** In progress: `Pending`, `Running`, `Cancelling`. A client accepts an unknown value. */
+export const PIPELINE_RUN_STATUSES = [
+  "Pending",
+  "Running",
+  "Cancelling",
+  "Succeeded",
+  "Failed",
+  "Timeout",
+  "Cancelled",
+  "Unknown",
+] as const;
+
+export type PipelineRunStatus = (typeof PIPELINE_RUN_STATUSES)[number];
+
+export const pipelineRunStatusSchema = z
+  .enum(PIPELINE_RUN_STATUSES)
+  .describe("`Pending`, `Running` and `Cancelling` mean in progress; the other values are end statuses.");
+
+const time = z.string().nullable();
+
+export const pipelineRunOriginSchema = z
+  .enum(["live", "archived"])
+  .describe("`live`: the cluster has the run. `archived`: the run history has the run.");
+
+/** No `.strict()` on the response objects: a client ignores a field that it does not know. */
+export const pipelineRunObjectSchema = z.object({
+  name: z.string(),
+  namespace: z.string(),
+  project: z.string().nullable(),
+  branch: z.string().nullable().describe("Git branch name. For a Review run, the target Branch of the change."),
+  changeNumber: z.string().nullable(),
+  changeUrl: z.string().nullable(),
+  author: z.string().nullable(),
+  type: z.string().nullable(),
+  pipeline: z.string().nullable(),
+  status: pipelineRunStatusSchema,
+  message: z.string().nullable(),
+  startTime: time,
+  completionTime: time,
+  commitSha: z.string().nullable().describe("A full commit SHA of 40 hexadecimal characters, or null."),
+  origin: pipelineRunOriginSchema,
+  portalUrl: z.string().nullable(),
+});
+
+export const pipelineRunStepSchema = z.object({
+  name: z.string(),
+  status: pipelineRunStatusSchema.describe(
+    "A Step that did not run after an earlier failure is `Cancelled`; its exit code can be 1."
+  ),
+  exitCode: z.number().int().nullable(),
+  startTime: time,
+  completionTime: time,
+});
+
+export const pipelineRunTaskSchema = z.object({
+  name: z.string(),
+  status: pipelineRunStatusSchema,
+  startTime: time,
+  completionTime: time,
+  retries: z.number().int().min(0),
+  steps: z.array(pipelineRunStepSchema),
+});
+
+export const pipelineRunResultSchema = z.object({
+  name: z.string(),
+  value: z.string().describe("An array or object value is JSON text."),
+});
+
+export const FAILURE_EXCERPT_LINES = 25;
+export const FAILURE_EXCERPT_LINE_WIDTH = 500;
+
+export const pipelineRunFailureCauseSchema = z.object({
+  task: z
+    .string()
+    .describe(
+      "The Task with status `Failed` or `Timeout` that ended first. " +
+        "For a `Timeout` run with no such Task: the `Cancelled` Task that ended first."
+    ),
+  step: z.string().nullable().describe("The first Step in sequence with an exit code that is not zero."),
+  excerpt: z
+    .string()
+    .nullable()
+    .describe(
+      `The last ${FAILURE_EXCERPT_LINES} lines of the log of the failed Step, with the Step prefix and the control ` +
+        "characters removed; a line with carriage returns keeps its last state. " +
+        `A line longer than ${FAILURE_EXCERPT_LINE_WIDTH} characters is cut and ends with \`…\`. ` +
+        "With no failed Step, or no line with the prefix of the failed Step: the Task log, each line with its Step prefix. " +
+        "Null when the run is live, the run history stores no log of the Task, or the cluster still has the ended " +
+        "run and its stored log cannot be read."
+    ),
+});
+
+export const pipelineRunReadSchema = pipelineRunObjectSchema.extend({
+  results: z.array(pipelineRunResultSchema),
+  tasks: z.array(pipelineRunTaskSchema),
+  failureCause: pipelineRunFailureCauseSchema.nullable(),
+});
+
+export type PipelineRunObject = z.infer<typeof pipelineRunObjectSchema>;
+export type PipelineRunTaskObject = z.infer<typeof pipelineRunTaskSchema>;
+export type PipelineRunStepObject = z.infer<typeof pipelineRunStepSchema>;
+export type PipelineRunRead = z.infer<typeof pipelineRunReadSchema>;

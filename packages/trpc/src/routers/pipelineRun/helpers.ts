@@ -1,16 +1,14 @@
 import {
   getPipelineRunAnnotation,
-  getPipelineRunStatus,
-  isPipelineRunPendingReason,
   pipelineLabels,
   pipelineRunLabels,
-  pipelineRunPhase,
-  pipelineRunReason,
   tektonResultAnnotations,
   type Pipeline,
   type PipelineRun,
   type PipelineRunDraft,
 } from "@my-project/shared";
+import { pipelineRunStatusOf } from "../../facades/pipelineRun/status.js";
+import type { PipelineRunStatus } from "../../schemas/pipelineRunObject.js";
 import { type PipelineRunStartRow } from "../../schemas/pipelineRunStartRow.js";
 
 /** Empty start row. Used in the dry-run path (no live resource exists yet). */
@@ -188,34 +186,22 @@ export function projectPipelineRunRow(pr: PipelineRun | undefined | null): Pipel
 }
 
 /**
- * Map `getPipelineRunStatus().phase` to the row's wire `status` string.
- * This row is a public OpenAPI contract (`POST /v1/pipelineruns/start`);
- * these strings must not change.
- *
- * A live run with status Unknown and no reason maps to "Pending". The
- * controller's `MarkRunning` always attaches a reason, so this case does
- * not occur in practice.
+ * The row's wire `status` string. This row is a public OpenAPI contract
+ * (`POST /v1/pipelineruns/start`); these strings must not change.
  */
-function projectStatus(pr: PipelineRun): string {
-  const { phase, reason } = getPipelineRunStatus(pr);
+const START_ROW_STATUS: Record<PipelineRunStatus, string> = {
+  Pending: "Pending",
+  Running: "Running",
+  Cancelling: "Cancelled",
+  Succeeded: "Succeeded",
+  Failed: "Failed",
+  Timeout: "Timeout",
+  Cancelled: "Cancelled",
+  Unknown: "Pending",
+};
 
-  switch (phase) {
-    case pipelineRunPhase.succeeded:
-      return "Succeeded";
-    case pipelineRunPhase.failed:
-      return reason === pipelineRunReason.pipelineruntimeout ? "Timeout" : "Failed";
-    case pipelineRunPhase.cancelled:
-    case pipelineRunPhase.cancelling:
-      return "Cancelled";
-    case pipelineRunPhase["in-progress"]:
-      return reason === undefined || isPipelineRunPendingReason(reason) ? "Pending" : "Running";
-    case pipelineRunPhase.unknown:
-      return "Pending";
-    default: {
-      const _exhaustiveCheck: never = phase;
-      throw new Error(`Unhandled PipelineRun phase: ${_exhaustiveCheck as string}`);
-    }
-  }
+function projectStatus(pr: PipelineRun): string {
+  return START_ROW_STATUS[pipelineRunStatusOf(pr)];
 }
 
 /** Compute "Xm Ys" style duration. Empty when start or completion is missing. */

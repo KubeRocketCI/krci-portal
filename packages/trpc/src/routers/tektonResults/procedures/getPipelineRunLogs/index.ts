@@ -1,8 +1,8 @@
 import { z } from "zod";
 import {
   decodeTektonRecordData,
+  buildTaskRunLogFilter,
   parseRecordName,
-  toCELStringLiteral,
   DecodedPipelineRun,
   DecodedLogRecord,
 } from "@my-project/shared";
@@ -83,7 +83,7 @@ async function processTaskRunLogs(
 
   // List log records for this TaskRun
   const logsResponse = await client.listRecords(resultUid, {
-    filter: `data_type == 'results.tekton.dev/v1alpha3.Log' && data.spec.resource.name == ${toCELStringLiteral(taskRunName)}`,
+    filter: buildTaskRunLogFilter(taskRunName),
     pageSize: 10,
   });
 

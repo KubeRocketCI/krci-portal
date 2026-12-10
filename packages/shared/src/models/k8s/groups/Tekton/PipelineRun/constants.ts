@@ -27,6 +27,8 @@ export const pipelineRunStatus = pipelineRunStatusEnum.enum;
 /** Values for PipelineRun spec.status — used to cancel or pause a run. */
 export const pipelineRunSpecStatus = pipelineRunSpecStatusEnum.enum;
 export const pipelineRunPhase = pipelineRunPhaseEnum.enum;
+/** `message` of `getPipelineRunStatus` for a run with no condition message. */
+export const PIPELINE_RUN_NO_MESSAGE = "No message";
 export const pipelineRunStopResult = pipelineRunStopResultEnum.enum;
 export const pipelineRunStopSkipReason = pipelineRunStopSkipReasonEnum.enum;
 /** Maximum runs per `pipelineRun.stop` request. */

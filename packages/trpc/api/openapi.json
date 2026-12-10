@@ -1204,6 +1204,351 @@
         }
       }
     },
+    "/v1/pipelineruns/{name}": {
+      "get": {
+        "operationId": "pipelineRun-get",
+        "summary": "Read one PipelineRun with its Tasks, Steps, results and failure cause",
+        "tags": [
+          "pipelinerun"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$",
+              "minLength": 1,
+              "maxLength": 253
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "namespace",
+            "description": "Default: the default namespace of the Portal.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+              "minLength": 1,
+              "maxLength": 253,
+              "description": "Default: the default namespace of the Portal."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "namespace": {
+                      "type": "string"
+                    },
+                    "project": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "branch": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "Git branch name. For a Review run, the target Branch of the change."
+                    },
+                    "changeNumber": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "changeUrl": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "author": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "type": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "pipeline": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "Pending",
+                        "Running",
+                        "Cancelling",
+                        "Succeeded",
+                        "Failed",
+                        "Timeout",
+                        "Cancelled",
+                        "Unknown"
+                      ],
+                      "description": "`Pending`, `Running` and `Cancelling` mean in progress; the other values are end statuses."
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "startTime": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "completionTime": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "commitSha": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "A full commit SHA of 40 hexadecimal characters, or null."
+                    },
+                    "origin": {
+                      "type": "string",
+                      "enum": [
+                        "live",
+                        "archived"
+                      ],
+                      "description": "`live`: the cluster has the run. `archived`: the run history has the run."
+                    },
+                    "portalUrl": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string",
+                            "description": "An array or object value is JSON text."
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "value"
+                        ]
+                      }
+                    },
+                    "tasks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "Pending",
+                              "Running",
+                              "Cancelling",
+                              "Succeeded",
+                              "Failed",
+                              "Timeout",
+                              "Cancelled",
+                              "Unknown"
+                            ],
+                            "description": "`Pending`, `Running` and `Cancelling` mean in progress; the other values are end statuses."
+                          },
+                          "startTime": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "completionTime": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "retries": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "steps": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "Pending",
+                                    "Running",
+                                    "Cancelling",
+                                    "Succeeded",
+                                    "Failed",
+                                    "Timeout",
+                                    "Cancelled",
+                                    "Unknown"
+                                  ],
+                                  "description": "A Step that did not run after an earlier failure is `Cancelled`; its exit code can be 1."
+                                },
+                                "exitCode": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "startTime": {
+                                  "type": "string",
+                                  "nullable": true
+                                },
+                                "completionTime": {
+                                  "type": "string",
+                                  "nullable": true
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "status",
+                                "exitCode",
+                                "startTime",
+                                "completionTime"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "status",
+                          "startTime",
+                          "completionTime",
+                          "retries",
+                          "steps"
+                        ]
+                      }
+                    },
+                    "failureCause": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "task": {
+                          "type": "string",
+                          "description": "The Task with status `Failed` or `Timeout` that ended first. For a `Timeout` run with no such Task: the `Cancelled` Task that ended first."
+                        },
+                        "step": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "The first Step in sequence with an exit code that is not zero."
+                        },
+                        "excerpt": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "The last 25 lines of the log of the failed Step, with the Step prefix and the control characters removed; a line with carriage returns keeps its last state. A line longer than 500 characters is cut and ends with `…`. With no failed Step, or no line with the prefix of the failed Step: the Task log, each line with its Step prefix. Null when the run is live, the run history stores no log of the Task, or the cluster still has the ended run and its stored log cannot be read."
+                        }
+                      },
+                      "required": [
+                        "task",
+                        "step",
+                        "excerpt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "namespace",
+                    "project",
+                    "branch",
+                    "changeNumber",
+                    "changeUrl",
+                    "author",
+                    "type",
+                    "pipeline",
+                    "status",
+                    "message",
+                    "startTime",
+                    "completionTime",
+                    "commitSha",
+                    "origin",
+                    "portalUrl",
+                    "results",
+                    "tasks",
+                    "failureCause"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_REQUEST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization not provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.FORBIDDEN"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.NOT_FOUND"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.SERVICE_UNAVAILABLE"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/resources/get": {
       "post": {
         "operationId": "k8s-get",

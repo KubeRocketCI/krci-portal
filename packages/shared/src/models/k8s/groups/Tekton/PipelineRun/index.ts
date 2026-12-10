@@ -5,6 +5,7 @@ export {
   pipelineRunReason,
   pipelineRunSpecStatus,
   pipelineRunPhase,
+  PIPELINE_RUN_NO_MESSAGE,
   pipelineRunStopResult,
   pipelineRunStopSkipReason,
   PIPELINE_RUN_STOP_MAX_RUNS,

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseResultUidFromAnnotation, parseRecordName } from "./utils.js";
+import { decodeTektonRecordData, parseResultUidFromAnnotation, parseRecordName } from "./utils.js";
 
 describe("parseResultUidFromAnnotation", () => {
   it("should extract resultUid from a valid annotation", () => {
@@ -44,5 +44,20 @@ describe("parseRecordName", () => {
 
   it("should return null for invalid format", () => {
     expect(parseRecordName("invalid")).toBeNull();
+  });
+
+  it.each(["results", "records"])("reads the ids of a record in a namespace named %s", (namespace) => {
+    expect(parseRecordName(`${namespace}/results/abc-123/records/def-456`)).toEqual({
+      resultUid: "abc-123",
+      recordUid: "def-456",
+    });
+  });
+});
+
+describe("decodeTektonRecordData", () => {
+  it("decodes the record bytes as UTF-8", () => {
+    const value = Buffer.from(JSON.stringify({ author: "José Müller" })).toString("base64");
+
+    expect(decodeTektonRecordData(value)).toEqual({ author: "José Müller" });
   });
 });

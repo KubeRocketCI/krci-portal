@@ -65,7 +65,7 @@ export async function getResourceOrUndefined<T>(fetch: () => Promise<T>): Promis
  * case. Never returns a partial list.
  */
 export async function listCompleteOrThrow<T>(
-  k8sClient: K8sClient,
+  k8sClient: Pick<K8sClient, "listResource">,
   resourceConfig: K8sResourceConfig,
   namespace: string,
   labelSelector: string
