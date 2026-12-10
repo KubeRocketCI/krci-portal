@@ -62,8 +62,8 @@ export const pipelineRunStatusEnum = z.enum(["true", "false", "unknown"]);
 // cancelling: live run, Unknown with a cancel-family reason; finally tasks may run.
 // cancelled: False with reason Cancelled (or the pre-2019 PipelineRunCancelled).
 // succeeded: True. failed: False with any other reason.
-// unknown: no input, or an archived Tekton Results record whose summary the
-//   watcher could not map (historySource annotation).
+// unknown: no input, or an archived Tekton Results Result (historySource annotation)
+//   whose summary has status UNKNOWN and no end time (`resultStatusOf`).
 export const pipelineRunPhaseEnum = z.enum([
   "in-progress",
   "cancelling",

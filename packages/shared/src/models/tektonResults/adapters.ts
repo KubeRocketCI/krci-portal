@@ -19,7 +19,8 @@ import type {
   DecodedRecordMetadata,
   DecodedTaskRun,
   TektonResult,
-  TektonResultStatus,
+  TektonResultSummary,
+  TektonResultSummaryStatus,
 } from "./types.js";
 import { tektonResultAnnotations } from "./annotations.js";
 import { pipelineRunLabels } from "../k8s/groups/Tekton/PipelineRun/labels.js";
@@ -162,20 +163,27 @@ export function normalizeHistoryCustomRun(decoded: DecodedCustomRun): CustomRun 
 // Result → PipelineRun normalizer (lightweight summary, no JSONB decode)
 // ---------------------------------------------------------------------------
 
-// A Result in the `results` table is an ARCHIVED run — terminal by definition:
-// the unified list dedupes any live run out (live wins), so a Result that reaches
-// the UI is never actually running. When the Tekton Results watcher failed to
-// finalize `summary.status` (left UNKNOWN), the true SUCCESS/FAILURE lives only in
-// the heavyweight record blob (surfaced on the detail page). For the lightweight
-// list we render it as a neutral, terminal "Unknown" — never an active "Running"
-// spinner. getPipelineRunStatus classifies any run stamped with the historySource
-// annotation as `unknown` when its condition is Unknown, regardless of reason.
-const RESULT_STATUS_MAP: Record<TektonResultStatus, { status: string; reason?: string }> = {
+/**
+ * The watcher stores UNKNOWN for each end reason outside its lists (`CouldntGetPipeline`,
+ * `PipelineValidationFailed`, ...) and sets `end_time` only on an ended run: FAILURE.
+ * The API leaves the `status` key out for UNKNOWN. `buildResultStatusClause` selects the same Results.
+ * Tekton Results before v0.20 set no end time on a failed run: its UNKNOWN stays UNKNOWN.
+ */
+export function resultStatusOf(summary: TektonResultSummary | undefined): TektonResultSummaryStatus {
+  const status = summary?.status || "UNKNOWN";
+  return status === "UNKNOWN" && Date.parse(summary?.end_time ?? "") > 0 ? "FAILURE" : status;
+}
+
+// A Result is an archived run: it has ended. A Result that `resultStatusOf` leaves UNKNOWN gets an
+// Unknown condition with no reason; getPipelineRunStatus gives a history run with that condition the
+// phase `unknown`, not in progress. Its end status is only in the record (the details page).
+const RESULT_STATUS_MAP: Record<TektonResultSummaryStatus, { status: string; reason?: string }> = {
   SUCCESS: { status: pipelineRunStatus.true, reason: pipelineRunReason.succeeded },
   FAILURE: { status: pipelineRunStatus.false, reason: pipelineRunReason.failed },
   TIMEOUT: { status: pipelineRunStatus.false, reason: pipelineRunReason.pipelineruntimeout },
   CANCELLED: { status: pipelineRunStatus.false, reason: pipelineRunReason.cancelled },
   UNKNOWN: { status: pipelineRunStatus.unknown },
+  UNRECOGNIZED: { status: pipelineRunStatus.unknown },
 };
 
 function getResultAnnotation(result: TektonResult, key: string): string | undefined {
@@ -236,8 +244,7 @@ export function normalizeResultToPipelineRun(result: TektonResult, namespace: st
   const codebase = getResultAnnotation(result, tektonResultAnnotations.codebase);
   const pipelineType = getResultAnnotation(result, tektonResultAnnotations.pipelineType);
 
-  const summaryStatus = result.summary?.status || "UNKNOWN";
-  const statusInfo = RESULT_STATUS_MAP[summaryStatus] || RESULT_STATUS_MAP.UNKNOWN;
+  const statusInfo = RESULT_STATUS_MAP[resultStatusOf(result.summary)] || RESULT_STATUS_MAP.UNKNOWN;
 
   const { startTime, completionTime } = resolveResultTimes(result);
 

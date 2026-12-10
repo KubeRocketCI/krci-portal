@@ -24,21 +24,25 @@ describe("resolvePipelineRunStatusFilter", () => {
   test("'succeeded' selects the succeeded live phase, filters history to SUCCESS, and enables history", () => {
     const resolution = resolvePipelineRunStatusFilter("succeeded");
     expect(resolution.livePhases).toEqual(new Set([pipelineRunPhase.succeeded]));
-    expect(resolution.historyFilter).toBe("summary.status == 1");
+    expect(resolution.historyFilter).toBe("summary.status == SUCCESS");
     expect(resolution.historyEnabled).toBe(true);
   });
 
-  test("'failed' selects the failed live phase, filters history to FAILURE/TIMEOUT, and enables history", () => {
+  test("'failed' selects the failed live phase, filters history to FAILURE, ended UNKNOWN and TIMEOUT, and enables history", () => {
     const resolution = resolvePipelineRunStatusFilter("failed");
     expect(resolution.livePhases).toEqual(new Set([pipelineRunPhase.failed]));
-    expect(resolution.historyFilter).toBe("(summary.status == 2 || summary.status == 3)");
+    expect(resolution.historyFilter).toBe(
+      "(summary.status == FAILURE || " +
+        "(summary.status == UNKNOWN && summary.end_time > timestamp('1970-01-01T00:00:00Z')) || " +
+        "summary.status == TIMEOUT)"
+    );
     expect(resolution.historyEnabled).toBe(true);
   });
 
   test("'cancelled' selects the cancelled and cancelling live phases, filters history to CANCELLED, and enables history", () => {
     const resolution = resolvePipelineRunStatusFilter("cancelled");
     expect(resolution.livePhases).toEqual(new Set([pipelineRunPhase.cancelled, pipelineRunPhase.cancelling]));
-    expect(resolution.historyFilter).toBe("summary.status == 4");
+    expect(resolution.historyFilter).toBe("summary.status == CANCELLED");
     expect(resolution.historyEnabled).toBe(true);
   });
 });

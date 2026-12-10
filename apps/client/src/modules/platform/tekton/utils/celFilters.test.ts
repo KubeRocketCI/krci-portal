@@ -3,7 +3,6 @@ import {
   buildPipelineRunNameFilter,
   buildAnnotationsFilter,
   buildNameSearchFilter,
-  buildSummaryStatusClause,
   buildPipelineTypeFilter,
   buildCodebaseFilter,
   isCodebaseInLabelType,
@@ -126,16 +125,6 @@ describe("buildNameSearchFilter", () => {
 
   test("returns undefined for a CEL injection attempt", () => {
     expect(buildNameSearchFilter("x' || true || '")).toBeUndefined();
-  });
-});
-
-describe("buildSummaryStatusClause", () => {
-  test("builds a single equality clause for one int", () => {
-    expect(buildSummaryStatusClause([1])).toBe("summary.status == 1");
-  });
-
-  test("builds an OR clause in parentheses for multiple ints", () => {
-    expect(buildSummaryStatusClause([2, 3])).toBe("(summary.status == 2 || summary.status == 3)");
   });
 });
 

@@ -13,8 +13,11 @@ const nullableString = z
 export const tektonResultSummarySchema = z.object({
   record: z.string(),
   type: z.string(),
-  // `.catch` forwards-compatible: unknown enum values default to "UNKNOWN"
-  status: z.enum(["UNKNOWN", "SUCCESS", "FAILURE", "TIMEOUT", "CANCELLED"]).catch("UNKNOWN"),
+  // The API leaves the key out for UNKNOWN. A status of a newer Tekton Results is not UNKNOWN:
+  // `resultStatusOf` gives FAILURE to an ended UNKNOWN.
+  status: z
+    .enum(["UNKNOWN", "SUCCESS", "FAILURE", "TIMEOUT", "CANCELLED", "UNRECOGNIZED"])
+    .catch(({ input }) => (input == null ? "UNKNOWN" : "UNRECOGNIZED")),
   start_time: nullableString,
   end_time: nullableString,
   annotations: z.record(z.unknown()).optional(),
