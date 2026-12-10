@@ -1,5 +1,7 @@
 import type { z } from "zod";
 import type {
+  codebaseBranchFindingsInputSchema,
+  codebaseBranchFindingsSchema,
   codebaseFindingsInputSchema,
   codebaseFindingsSchema,
   codebaseLevelSchema,
@@ -68,6 +70,10 @@ export type RuntimeEnvironment = z.infer<typeof runtimeEnvironmentSchema>;
 export type RuntimeLevel = z.infer<typeof runtimeLevelSchema>;
 
 export type CodebaseFindings = z.infer<typeof codebaseFindingsSchema>;
+
+export type CodebaseBranchFindingsInput = z.input<typeof codebaseBranchFindingsInputSchema>;
+
+export type CodebaseBranchFindings = z.infer<typeof codebaseBranchFindingsSchema>;
 
 export type CodebaseSecurityLine = z.infer<typeof codebaseSecurityLineSchema>;
 

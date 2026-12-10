@@ -139,6 +139,18 @@ export const TABLE = {
     id: "branchList",
     name: "Branch List",
   },
+  SECURITY_FINDINGS_CODE: {
+    id: "securityFindingsCode",
+    name: "Security Findings, Code",
+  },
+  SECURITY_FINDINGS_IMAGE: {
+    id: "securityFindingsImage",
+    name: "Security Findings, Image",
+  },
+  SECURITY_FINDINGS_RUNTIME: {
+    id: "securityFindingsRuntime",
+    name: "Security Findings, Runtime",
+  },
   EVENT_LISTENER_LIST: {
     id: "eventListenerList",
     name: "Event Listener List",

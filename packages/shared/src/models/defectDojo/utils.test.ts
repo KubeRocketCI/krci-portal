@@ -131,7 +131,12 @@ describe("hasActiveRuntimeFindings", () => {
     triaged: 0,
     testUrl: "https://defectdojo.example.test/test/1",
   });
-  const secrets = (active: number) => ({ active, triaged: 0, testUrl: "https://defectdojo.example.test/test/2" });
+  const secrets = (active: number) => ({
+    counts: { ...NO_FINDING_COUNTS, High: active },
+    active,
+    triaged: 0,
+    testUrl: "https://defectdojo.example.test/test/2",
+  });
 
   it.each([
     ["no report", { vulnerabilities: null, secrets: null }],

@@ -47,6 +47,7 @@ export const TableHead = <DataType,>({
 }: TableHeadProps<DataType>) => {
   const selectAllState = getSelectAllState(selectableRowCount ?? 0, selectedRowCount ?? 0);
   const labelIdPrefix = React.useId();
+  const lastVisibleId = columns.findLast(isColumnVisible)?.id;
 
   const handleCheckboxChange = React.useCallback(
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -163,7 +164,7 @@ export const TableHead = <DataType,>({
               {...props}
             >
               {/*
-                `overflow-hidden` sits on the label wrapper, not on the `<th>`: the resize
+                `overflow-hidden` sits on the label wrapper, not on the `<th>`: a resize
                 handle is centred on the column boundary and overhangs it, so clipping the
                 cell would cut the handle in half.
               */}
@@ -175,7 +176,7 @@ export const TableHead = <DataType,>({
               ) : (
                 labelBox
               )}
-              {renderColumnResizer?.(id)}
+              {renderColumnResizer?.(id, id === lastVisibleId)}
             </TableHeadUI>
           ) : null;
         })}

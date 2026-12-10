@@ -1,4 +1,12 @@
-import { DEFECTDOJO_SEVERITIES, type DefectDojoSeverity, type RuntimeState, type SeverityCounts } from "./constants.js";
+import {
+  DEFECTDOJO_SEVERITIES,
+  isSecretScanType,
+  type CodebaseScanLevel,
+  type DefectDojoSeverity,
+  type RuntimeState,
+  type SeverityCounts,
+} from "./constants.js";
+import type { CodebaseScanRef } from "./types.js";
 import { hasActiveFindings, mostSevereFindingFirst } from "./utils.js";
 
 /** The severities that ask for action now. */
@@ -169,6 +177,51 @@ export function findingsVerdict<Ref = null>({ vulnerabilities, secrets }: Verdic
   else state = worst ? "data" : "clean";
 
   return { state, ...parts, worst, lastUpload: newestUpload(counted) };
+}
+
+/** A scan as the verdict of its level reads it. */
+export interface VerdictScan {
+  ref: CodebaseScanRef;
+  counts: Readonly<SeverityCounts>;
+  date: string;
+}
+
+/** Each scan as a candidate, the scan its `ref`; of equal counts the scan earlier in `inOrder`, the caller's answer. */
+export function scanCandidates<Scan extends VerdictScan>(
+  scans: readonly Scan[],
+  inOrder: readonly Scan[]
+): FindingCandidate<Scan>[] {
+  return scans.map((scan) => ({
+    name: [scan.ref.scanner, scan.ref.image].filter(Boolean).join(" "),
+    order: inOrder.indexOf(scan),
+    counts: scan.counts,
+    lastUpload: scan.date,
+    ref: scan,
+  }));
+}
+
+/**
+ * The verdict of a level of scans. Code: its vulnerabilities and, apart, its exposed secrets. Image: its most severe
+ * scan.
+ */
+export function scanLevelVerdict<Scan extends VerdictScan>(
+  scans: readonly Scan[],
+  level: CodebaseScanLevel
+): FindingsVerdict<Scan> {
+  const ofLevel = scans.filter((scan) => scan.ref.level === level);
+  if (level === "image") {
+    return findingsVerdict({ vulnerabilities: scanCandidates(ofLevel, scans) });
+  }
+  return findingsVerdict({
+    vulnerabilities: scanCandidates(
+      ofLevel.filter((scan) => !isSecretScanType(scan.ref.scanner)),
+      scans
+    ),
+    secrets: scanCandidates(
+      ofLevel.filter((scan) => isSecretScanType(scan.ref.scanner)),
+      scans
+    ),
+  });
 }
 
 /** The buckets a verdict bar draws, in its order: the five severities, then Clean. */

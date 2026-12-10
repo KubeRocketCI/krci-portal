@@ -41,9 +41,11 @@ export const codebaseFindingsInputSchema = z.object({
   name: k8sResourceNameSchema,
 });
 
+export const codebaseScanLevelSchema = z.enum(CODEBASE_SCAN_LEVELS);
+
 /** Typed identity of one scan: the server resolves its DefectDojo test from it. Sent back as received. */
 export const codebaseScanRefSchema = z.object({
-  level: z.enum(CODEBASE_SCAN_LEVELS),
+  level: codebaseScanLevelSchema,
   branch: z.string().min(1).max(255),
   scanner: z.string().min(1).max(100),
   /** The scanned image of an image scan; `null` for a code scan. */
@@ -90,7 +92,7 @@ export const codebaseScanSchema = z.object({
 export const codebaseLevelSchema = z.object({
   /** `noScanData`: no scan of the level. `clean`: scans without an active finding. */
   state: z.enum(["noScanData", "clean", "data"]),
-  /** Scans of the level: the default branch first, the own image before third-party images. */
+  /** Scans of the default branch at the level: the own image before third-party images. */
   scans: z.array(codebaseScanSchema),
   /** Last upload of the level's scans. `null` without scans. */
   lastUpload: z.string().nullable(),
@@ -104,7 +106,8 @@ const runtimeVulnerabilitiesSchema = z.object({
 });
 
 const runtimeSecretsSchema = z.object({
-  /** Active findings of the ExposedSecretReport test. Never added to the severity counts. */
+  /** Active findings of the ExposedSecretReport test by severity. Never added to the vulnerabilities. */
+  counts: findingSeverityCountsSchema,
   active: count,
   triaged: count,
   testUrl: z.string(),
@@ -157,7 +160,34 @@ export const codebaseFindingsSchema = z.discriminatedUnion("state", [
   z.object({ state: z.literal("unreachable") }),
   z.object({
     state: z.literal("data"),
+    /** `spec.defaultBranch` of the Codebase, as written; `null`: no CodebaseBranch has it, so Code and Image have no scan. */
+    defaultBranch: z.string().nullable(),
+    /**
+     * Names of the CodebaseBranches other than the default one, sorted; their scans come from
+     * `getCodebaseBranchFindings`.
+     */
+    otherBranches: z.array(z.string()),
+    /** Code and Image hold the scans of the default branch only. */
     levels: z.object({ code: codebaseLevelSchema, image: codebaseLevelSchema, runtime: runtimeLevelSchema }),
+  }),
+]);
+
+/** One page of the other branches of a codebase at a level. Strict: a branch or a page size sent along is an error. */
+export const codebaseBranchFindingsInputSchema = codebaseFindingsInputSchema
+  .extend({
+    level: codebaseScanLevelSchema,
+    page: z.number().int().min(0).max(SCAN_FINDINGS_MAX_PAGE),
+  })
+  .strict();
+
+export const codebaseBranchFindingsSchema = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("notConfigured") }),
+  z.object({ state: z.literal("unreachable") }),
+  z.object({
+    state: z.literal("data"),
+    /** The branches of the page, by name, each with its scans of the level; none for a branch without one. */
+    branches: z.array(z.object({ branch: z.string(), scans: z.array(codebaseScanSchema) })),
+    hasMore: z.boolean(),
   }),
 ]);
 
@@ -321,7 +351,7 @@ export const defectDojoScanTypeSchema = z.enum(DEFECTDOJO_SCAN_TYPES);
 export const imageScannerSchema = z.enum(DEFECTDOJO_LEVEL_SCAN_TYPES.image);
 
 const runtimeScopeArm = z.object({ level: z.literal("runtime"), ...scopeFilters, ...runtimeScope }).strict();
-const ciScopeArm = z.object({ level: z.enum(CODEBASE_SCAN_LEVELS), ...scopeFilters, ...ciScope }).strict();
+const ciScopeArm = z.object({ level: codebaseScanLevelSchema, ...scopeFilters, ...ciScope }).strict();
 /** The Code arm of `ciScopeArm`, which spans Code and Image. */
 const codeScopeArm = ciScopeArm.extend({ level: z.literal("code") });
 
@@ -386,7 +416,7 @@ export const findingPlaceSchema = z.discriminatedUnion("level", [
     codebase: z.string().nullable(),
   }),
   z.object({
-    level: z.enum(CODEBASE_SCAN_LEVELS),
+    level: codebaseScanLevelSchema,
     codebase: z.string(),
     branch: z.string(),
     /** The scanned image of an image scan; `null` for a code scan. */

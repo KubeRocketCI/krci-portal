@@ -1,3 +1,4 @@
+export { getCodebaseBranchFindingsProcedure as getCodebaseBranchFindings } from "./getCodebaseBranchFindings/index.js";
 export { getCodebaseFindingsProcedure as getCodebaseFindings } from "./getCodebaseFindings/index.js";
 export { getCodebaseSecurityLineProcedure as getCodebaseSecurityLine } from "./getCodebaseSecurityLine/index.js";
 export { getConnectionProcedure as getConnection } from "./getConnection/index.js";

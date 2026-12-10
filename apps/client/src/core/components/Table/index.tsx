@@ -71,6 +71,7 @@ const TableShell = <DataType,>(props: TableShellProps<DataType>) => {
     slots,
     settings,
     outlined = true,
+    minWidth = TABLE_WIDTH_DEFAULTS.TABLE_MIN_WIDTH,
     containerProps,
     clientPager,
   } = props;
@@ -261,12 +262,13 @@ const TableShell = <DataType,>(props: TableShellProps<DataType>) => {
     columns,
     showExpandColumn: !!expandable,
     showSelectionColumn: shouldShowSelectionColumn,
+    minTableWidth: minWidth,
   });
 
   const renderColumnResizer = React.useCallback(
-    (columnId: string) => {
+    (columnId: string, atEnd: boolean) => {
       const resizerProps = resize.getResizerProps(columnId);
-      return resizerProps && <ColumnResizer {...resizerProps} />;
+      return resizerProps && <ColumnResizer {...resizerProps} atEnd={atEnd} />;
     },
     [resize]
   );
@@ -356,7 +358,7 @@ const TableShell = <DataType,>(props: TableShellProps<DataType>) => {
             </div>
           )}
           <div className="border-border w-full overflow-hidden rounded-md border">
-            <TableUI style={{ minWidth: TABLE_WIDTH_DEFAULTS.TABLE_MIN_WIDTH }}>
+            <TableUI style={{ minWidth }}>
               <TableColgroup
                 columns={columns}
                 getColProps={resize.getColProps}

@@ -1,5 +1,10 @@
 import escapeRegExp from "lodash/escapeRegExp";
-import type { NamespacePlace, RuntimeEnvironment, ScanFinding } from "@my-project/shared";
+import {
+  FINDING_SEARCH_MAX_LENGTH,
+  type NamespacePlace,
+  type RuntimeEnvironment,
+  type ScanFinding,
+} from "@my-project/shared";
 import { FINDING_STATE_LABELS, NO_VALUE } from "./constants";
 
 /** "Fix available", with the version where the scanner fills it. */
@@ -28,6 +33,24 @@ export function getFindingStates(
   if (finding.mitigated && !finding.falsePositive && !finding.outOfScope) states.push(FINDING_STATE_LABELS.mitigated);
   if (finding.underReview) states.push("Under review");
   return states;
+}
+
+/**
+ * An id of the finding that opens a list holding it: the Vulnerabilities list opens on Active and its Search matches
+ * the title (contains, any case) and takes at most `FINDING_SEARCH_MAX_LENGTH` characters.
+ */
+export function isLinkableVulnerabilityId(finding: Pick<ScanFinding, "active" | "title">, id: string): boolean {
+  const trimmed = id.trim();
+  return (
+    finding.active &&
+    trimmed !== "" &&
+    trimmed.length <= FINDING_SEARCH_MAX_LENGTH &&
+    finding.title.toLowerCase().includes(trimmed.toLowerCase())
+  );
+}
+
+export function findingName({ vulnerabilityIds, title }: Pick<ScanFinding, "vulnerabilityIds" | "title">): string {
+  return vulnerabilityIds.length > 0 ? vulnerabilityIds.join(", ") : title;
 }
 
 /** The file of a finding with its line, where the scanner gives them. */
@@ -89,6 +112,14 @@ export function placeLabel({ cluster, namespace }: NamespacePlace): string {
 
 export function environmentLabel({ cdPipeline, stage }: Pick<RuntimeEnvironment, "cdPipeline" | "stage">): string {
   return `${cdPipeline} / ${stage}`;
+}
+
+/** The two name one Environment: the same Deployment and the same Environment of it. */
+export function isSameEnvironment(
+  a: Pick<RuntimeEnvironment, "cdPipeline" | "stage">,
+  b: Pick<RuntimeEnvironment, "cdPipeline" | "stage">
+): boolean {
+  return a.cdPipeline === b.cdPipeline && a.stage === b.stage;
 }
 
 export function labelledLinkProps(label: string, text?: string) {

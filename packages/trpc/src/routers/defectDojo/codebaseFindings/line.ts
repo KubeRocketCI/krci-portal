@@ -10,10 +10,15 @@ import {
   type StageRef,
 } from "@my-project/shared";
 import { outageOf } from "../../../clients/defectDojo/index.js";
-import { countActive, countAll, readEnvironmentContainers, readScans, type EnvironmentContainers } from "./compose.js";
+import {
+  countActive,
+  countAll,
+  readDefaultBranchScans,
+  readEnvironmentContainers,
+  type EnvironmentContainers,
+} from "./compose.js";
 import type { CodebaseFacts } from "./facts.js";
 import { runtimeReportTests } from "./runtime.js";
-import { ciTestTags } from "./scans.js";
 import type { CodebaseFindingsSource } from "./source.js";
 
 type ActiveCountOf = ReadonlyMap<number, SeverityCounts | null>;
@@ -79,9 +84,8 @@ export async function composeCodebaseSecurityLine(
   facts: CodebaseFacts
 ): Promise<CodebaseSecurityLine> {
   try {
-    const { defaultBranch } = facts;
     const [scans, environmentContainers] = await Promise.all([
-      defaultBranch === null ? [] : readScans(source, facts, { tags: ciTestTags(facts), branchTag: defaultBranch }),
+      readDefaultBranchScans(source, facts),
       readEnvironmentContainers(source, facts),
     ]);
     const reports = runtimeReports(environmentContainers);

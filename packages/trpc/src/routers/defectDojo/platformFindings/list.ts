@@ -3,6 +3,7 @@ import {
   defectDojoScanTypeSchema,
   SECRET_SCAN_TYPES,
   TRIAGED_RUNTIME_SCAN_LIMIT,
+  isSecretScanType,
   hasFindingFilter,
   type CodebaseScanLevel,
   type ExposedSecretsRequest,
@@ -36,7 +37,7 @@ export interface PlatformListKind {
 export const VULNERABILITY_LIST: PlatformListKind = {
   reportKind: "vulnerabilityreport",
   scanTypes: {
-    code: DEFECTDOJO_LEVEL_SCAN_TYPES.code.filter((scanType) => !SECRET_SCAN_TYPES.includes(scanType)),
+    code: DEFECTDOJO_LEVEL_SCAN_TYPES.code.filter((scanType) => !isSecretScanType(scanType)),
     image: DEFECTDOJO_LEVEL_SCAN_TYPES.image,
   },
 };

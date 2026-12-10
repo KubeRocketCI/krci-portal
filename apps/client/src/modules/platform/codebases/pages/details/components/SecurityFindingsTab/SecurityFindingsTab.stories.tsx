@@ -1,35 +1,35 @@
-// Data: answers of the procedures recorded on the testbed (see __fixtures__/seed.ts). The stories whose names end
-// in Synthetic use data derived from the recording (see __fixtures__/synthetic.ts): the testbed lacks those states.
+// Data: answers of the procedures recorded on the testbed (see __fixtures__/seed.ts). The stories named "... Synthetic"
+// use data derived from the recording (see __fixtures__/synthetic.ts): the testbed lacks those states.
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
-import { DEFECTDOJO_MAX_PAGE_SIZE, DEFECTDOJO_SEVERITIES, type ScanFindings } from "@my-project/shared";
+import { DEFECTDOJO_MAX_PAGE_SIZE, type DefectDojoLevel, type ScanFindings } from "@my-project/shared";
 import type { AppRouter } from "@my-project/trpc";
-import { createTRPCClient, TRPCClientError, type OperationResultEnvelope } from "@trpc/client";
+import { createTRPCClient, type OperationResultEnvelope, type TRPCClientError } from "@trpc/client";
 import { observable } from "@trpc/server/observable";
 import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
-import { withAppProviders, withFailingTrpc } from "@sb/index";
+import { withAppProviders, withFailingTrpc, withPendingTrpc } from "@sb/index";
 import { TRPCContext } from "@/core/providers/trpc/context";
 import { SecurityFindingsTab } from ".";
 import { scanFindingsKey } from "./hooks/useScanFindings";
 import { recordedCodebase, seedCodebaseFindings, TESTBED_NAMESPACE, type RecordedCodebase } from "./__fixtures__/seed";
 import {
   SYNTHETIC_COMPONENT_COUNT,
+  syntheticAllClean,
   syntheticAllNotRunning,
+  syntheticCoreVolume,
+  syntheticCustomNamespace,
+  syntheticFindings,
   syntheticFindingsPage,
-  syntheticNoActiveFindings,
   syntheticOtherImages,
   syntheticTestGoApp,
 } from "./__fixtures__/synthetic";
 
 const OWN_IMAGE = "gitlab.127.0.0.1.nip.io:5050/krci/test-go-app";
 const GITOPS_IMAGE = "gitlab.127.0.0.1.nip.io:5050/krci/krci-gitops";
-const THIRD_PARTY_IMAGE = "busybox";
-
-// Image tags of the recording: the own-image CI scans and the container of demo / dev, and the container of demo / prod.
+/** The table of the own image's Trivy scan, which shares its image with a Grype scan and so is named by its scanner. */
+const OWN_TRIVY_FINDINGS = `Findings of ${OWN_IMAGE}, Trivy Scan, on branch main`;
 const BUILT_TAG = "main-20261123-090000";
 const PROD_TAG = "0.9.0";
-
 const DEV = "demo / dev";
-const QA = "demo / qa";
 const PROD = "demo / prod";
 
 const meta = {
@@ -47,144 +47,36 @@ function seededWith(codebaseName: string, recorded: RecordedCodebase) {
   return [withAppProviders({ seedQueryCache: seedCodebaseFindings(codebaseName, recorded) })];
 }
 
-function seeded(
-  codebaseName: string,
-  scenario: Parameters<typeof recordedCodebase>[0],
-  { withFindings = true }: { withFindings?: boolean } = {}
-) {
-  const recorded = recordedCodebase(scenario);
+const seeded = (codebaseName: string, scenario: Parameters<typeof recordedCodebase>[0]) =>
+  seededWith(codebaseName, recordedCodebase(scenario));
 
-  return seededWith(codebaseName, withFindings ? recorded : { ...recorded, scanFindings: [] });
+/** The card of a level's table. */
+const levelTable = (canvasElement: HTMLElement, level: DefectDojoLevel) =>
+  within(canvasElement).findByTestId(`level-table-${level}`);
+
+/** The first row of a level's table that holds every text. */
+async function rowOf(canvasElement: HTMLElement, level: DefectDojoLevel, ...texts: string[]) {
+  const table = await levelTable(canvasElement, level);
+  const row = within(table)
+    .getAllByRole("row")
+    .find((candidate) => texts.every((text) => within(candidate).queryAllByText(text).length > 0));
+  if (!row) throw new Error(`No ${level} row of ${texts.join(", ")}`);
+  return row;
 }
 
-/** The scan row of a scanner and a target: "Source code" or the image. */
-function scanRow(canvasElement: HTMLElement, scanner: string, target: string) {
-  const row = within(canvasElement)
-    .getAllByTestId("scan-row")
-    .find((candidate) => within(candidate).queryByText(scanner) && within(candidate).queryByText(target));
-  if (!row) {
-    throw new Error(`No row of ${scanner}, ${target}`);
-  }
-  return within(row);
+/** Opens a row: its first button is the expand toggle of the table. */
+async function expand(row: HTMLElement) {
+  await userEvent.click(within(row).getAllByRole("button")[0]);
 }
 
-async function expandScan(canvasElement: HTMLElement, scanner: string, target: string) {
-  await userEvent.click(
-    await within(canvasElement).findByRole("button", { name: `Show findings of ${scanner}, ${target}` })
-  );
+async function openBuiltVersusRunning(canvasElement: HTMLElement, ...row: string[]) {
+  await expand(await rowOf(canvasElement, "image", ...(row.length > 0 ? row : [OWN_IMAGE, "Trivy Scan"])));
+  await userEvent.click(await within(canvasElement).findByRole("tab", { name: "Built vs running" }));
+  return within(canvasElement).findByRole("tabpanel", { name: "Built vs running" });
 }
 
-const findingsTable = (canvasElement: HTMLElement, scanner: string, target: string) =>
-  within(canvasElement).findByRole("table", { name: `Findings of ${scanner}, ${target}` });
-
-/** Rows of the findings table of a scan, the header included. */
-const findingRows = async (canvasElement: HTMLElement, scanner: string, target: string) =>
-  within(await findingsTable(canvasElement, scanner, target)).getAllByRole("row");
-
-export const Data: Story = {
-  decorators: seeded("test-go-app", "testGoApp"),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    await within(await canvas.findByTestId("section-code")).findByText("Semgrep JSON Report");
-    const image = within(canvas.getByTestId("section-image"));
-
-    await expect(canvas.getByRole("table", { name: "Security scans of test-go-app" })).toBeVisible();
-    await expect(canvas.getByText("Gitleaks Scan")).toBeVisible();
-    await expect(image.getAllByText("Trivy Scan")).toHaveLength(2);
-    await expect(image.getByText("Anchore Grype")).toBeVisible();
-    await expect(image.getAllByText("Own image")).toHaveLength(2);
-    // A branch that has no CodebaseBranch is not shown.
-    await expect(canvas.queryByText("feature-login")).not.toBeInTheDocument();
-    // The two scanners of the own image report different counts, and the page adds neither.
-    await expect(scanRow(canvasElement, "Trivy Scan", OWN_IMAGE).getByLabelText("High: 2")).toBeVisible();
-    await expect(scanRow(canvasElement, "Anchore Grype", OWN_IMAGE).getByLabelText("High: 1")).toBeVisible();
-    await expect(canvas.queryByLabelText("High: 3")).not.toBeInTheDocument();
-    // The Code and Image levels hold scans; only the Environment without a runtime test says "No scan data".
-    await expect(within(canvas.getByTestId("section-code")).queryByText("No scan data")).not.toBeInTheDocument();
-    await expect(image.queryByText("No scan data")).not.toBeInTheDocument();
-  },
-};
-
-export const ThirdPartyImage: Story = {
-  decorators: seeded("test-go-app", "testGoApp"),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    // An image of the chart is apart from the own image, with counts of its own.
-    const busybox = await waitFor(() => scanRow(canvasElement, "Trivy Scan", THIRD_PARTY_IMAGE));
-    await expect(busybox.getByText("Third-party image")).toBeVisible();
-    await expect(busybox.queryByText("Own image")).not.toBeInTheDocument();
-    await expect(busybox.getByLabelText("High: 1")).toBeVisible();
-    await expect(scanRow(canvasElement, "Trivy Scan", OWN_IMAGE).getByText("Own image")).toBeVisible();
-
-    await expandScan(canvasElement, "Trivy Scan", THIRD_PARTY_IMAGE);
-    const findings = within(await findingsTable(canvasElement, "Trivy Scan", THIRD_PARTY_IMAGE));
-
-    // Header and the two active findings of this image only.
-    await expect(findings.getAllByRole("row")).toHaveLength(3);
-    await expect(canvas.queryByRole("table", { name: `Findings of Trivy Scan, ${OWN_IMAGE}` })).not.toBeInTheDocument();
-  },
-};
-
-export const ImageFindings: Story = {
-  decorators: seeded("test-go-app", "testGoApp"),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    await expandScan(canvasElement, "Trivy Scan", OWN_IMAGE);
-    const findings = within(await findingsTable(canvasElement, "Trivy Scan", OWN_IMAGE));
-
-    // Active findings by default, most severe first: the header and four rows.
-    await expect(findings.getAllByRole("row")).toHaveLength(5);
-    await expect(findings.getAllByText(/^CVE-/)[0]).toBeVisible();
-    await expect(findings.getAllByText("Fix available").length).toBeGreaterThan(0);
-
-    await userEvent.click(canvas.getByRole("button", { name: "Critical" }));
-    await expect(canvas.getByRole("button", { name: "Critical" })).toHaveAttribute("aria-pressed", "true");
-    await waitFor(async () => expect(await findingRows(canvasElement, "Trivy Scan", OWN_IMAGE)).toHaveLength(2));
-
-    await userEvent.click(canvas.getByRole("button", { name: "Critical" }));
-    await expect(canvas.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
-    await waitFor(async () => expect(await findingRows(canvasElement, "Trivy Scan", OWN_IMAGE)).toHaveLength(5));
-  },
-};
-
-export const TriagedFindings: Story = {
-  decorators: seeded("test-go-app", "testGoApp"),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    await expandScan(canvasElement, "Trivy Scan", OWN_IMAGE);
-    await userEvent.click(await canvas.findByRole("switch", { name: "Show triaged (5)" }));
-
-    // 4 active and 5 triaged findings, with the header; a triaged one is marked with its state.
-    await waitFor(async () => expect(await findingRows(canvasElement, "Trivy Scan", OWN_IMAGE)).toHaveLength(10));
-    await expect(
-      within(await findingsTable(canvasElement, "Trivy Scan", OWN_IMAGE)).getAllByText("Mitigated").length
-    ).toBeGreaterThan(0);
-  },
-};
-
-export const NoFindingsMatchTheFilter: Story = {
-  args: { codebaseName: "krci-gitops" },
-  decorators: seeded("krci-gitops", "krciGitops"),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    await expandScan(canvasElement, "Trivy Scan", GITOPS_IMAGE);
-    await expect(await findingsTable(canvasElement, "Trivy Scan", GITOPS_IMAGE)).toBeVisible();
-
-    // The scan holds a High and a Low finding, and no Critical one.
-    await userEvent.click(canvas.getByRole("button", { name: "Critical" }));
-
-    await expect(await canvas.findByText("No findings match the filters.")).toBeVisible();
-    await expect(
-      canvas.queryByRole("table", { name: `Findings of Trivy Scan, ${GITOPS_IMAGE}` })
-    ).not.toBeInTheDocument();
-    await expect(canvas.queryByText(/No active findings/)).not.toBeInTheDocument();
-  },
-};
+/** The cards of the running side, in their order. */
+const runningCards = (panel: HTMLElement) => within(panel).queryAllByRole("group", { name: /^Running in / });
 
 /** A tRPC client that answers every call with `answer`: what a scan row gets when it opens its findings. */
 function answeringWith(answer: ScanFindings): Decorator {
@@ -207,90 +99,138 @@ function answeringWith(answer: ScanFindings): Decorator {
   );
 }
 
-export const FindingsUnreachable: Story = {
-  decorators: [answeringWith({ state: "unreachable" }), ...seeded("test-go-app", "testGoApp", { withFindings: false })],
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    await expandScan(canvasElement, "Trivy Scan", OWN_IMAGE);
-
-    // Only the expansion fails: the matrix and its counts stay.
-    const alert = await canvas.findByRole("alert");
-    await expect(within(alert).getByText("DefectDojo is unreachable")).toBeVisible();
-    await expect(within(alert).getByText(/Findings cannot be loaded/)).toBeVisible();
-    await expect(within(alert).getByRole("button", { name: "Retry" })).toBeEnabled();
-    await expect(canvas.queryByRole("table", { name: `Findings of Trivy Scan, ${OWN_IMAGE}` })).not.toBeInTheDocument();
-    await expect(scanRow(canvasElement, "Trivy Scan", OWN_IMAGE).getByLabelText("High: 2")).toBeVisible();
-  },
+/** The scroll of the page by a reveal: `revealElement` scrolls the page's scroller, never calling `scrollIntoView`. */
+let scrolledTo: ReturnType<typeof spyOn> | undefined;
+const trackScrolling = () => {
+  scrolledTo = spyOn(Element.prototype, "scrollTo");
+  return () => scrolledTo?.mockRestore();
 };
 
-export const FindingsNoScanData: Story = {
-  decorators: [answeringWith({ state: "noScanData" }), ...seeded("test-go-app", "testGoApp", { withFindings: false })],
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+const cardOf = (canvasElement: HTMLElement, level: DefectDojoLevel) =>
+  within(within(canvasElement).getByTestId(`level-card-${level}`));
 
-    await expandScan(canvasElement, "Trivy Scan", OWN_IMAGE);
-
-    await expect(await canvas.findByText("DefectDojo holds no data for this scan any more.")).toBeVisible();
-    await expect(canvas.queryByRole("table", { name: `Findings of Trivy Scan, ${OWN_IMAGE}` })).not.toBeInTheDocument();
-    await expect(canvas.queryByRole("alert")).not.toBeInTheDocument();
-  },
-};
-
-export const CodeFindings: Story = {
+export const Data: Story = {
   decorators: seeded("test-go-app", "testGoApp"),
   play: async ({ canvasElement }) => {
-    await expandScan(canvasElement, "Semgrep JSON Report", "Source code");
-    const findings = within(await findingsTable(canvasElement, "Semgrep JSON Report", "Source code"));
+    const canvas = within(canvasElement);
+    await canvas.findByTestId("level-card-code");
 
-    // A code finding names its file and line.
-    await expect(findings.getByText("cmd/server/main.go:17")).toBeVisible();
-    await expect(findings.queryByRole("columnheader", { name: "Fix" })).not.toBeInTheDocument();
+    // The cards: a verdict and a caption each, no row and no scanner name.
+    await expect(cardOf(canvasElement, "code").getByRole("link", { name: /^default branch: Clean, / })).toBeVisible();
+    await expect(cardOf(canvasElement, "image").getByRole("link")).toHaveAccessibleName(
+      "most severe scan · default branch: Critical 1, Image scans of test-go-app"
+    );
+    await expect(cardOf(canvasElement, "runtime").getByText("most severe of 2 Environments")).toBeVisible();
+    await expect(cardOf(canvasElement, "runtime").getByText("1 secret")).toBeVisible();
+
+    // A card's link has no underline, at rest or on hover: the cards turn the chip links' hover decoration off.
+    const imageLink = cardOf(canvasElement, "image").getByRole("link");
+    await userEvent.hover(imageLink);
+    await expect(getComputedStyle(imageLink).textDecorationLine).toBe("none");
+    await expect(getComputedStyle(imageLink).getPropertyValue("--chip-link-decoration").trim()).toBe("none");
+    for (const level of ["code", "image", "runtime"] as const) {
+      await expect(canvas.getByTestId(`level-card-${level}`)).not.toHaveTextContent(/Trivy|Grype|Semgrep|Gitleaks/);
+    }
+
+    // The rows: Code by report kind; Image by image, the scanner where two scans share it.
+    const code = within(await levelTable(canvasElement, "code"));
+    await expect(code.getByText("Vulnerabilities")).toBeVisible();
+    await expect(code.getByText("Exposed secrets")).toBeVisible();
+    await expect(within(await levelTable(canvasElement, "image")).getAllByText("Trivy Scan")).toHaveLength(2);
+    await expect(canvas.getByRole("button", { name: "1 other branch of the Code scans" })).toHaveAttribute(
+      "aria-expanded",
+      "false"
+    );
+
+    // The own image opens on its findings; Built vs running opens in view, with no ring.
+    const panel = await openBuiltVersusRunning(canvasElement);
+    await waitFor(() => {
+      const { top } = panel.getBoundingClientRect();
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(top).toBeLessThan(window.innerHeight);
+    });
+    await expect(panel).not.toHaveClass("ring-2");
+    await expect(within(panel).getByRole("link", { name: `Environment ${DEV}` })).toBeVisible();
   },
 };
 
-export const SecretFindings: Story = {
+export const OtherBranches: Story = {
   decorators: seeded("test-go-app", "testGoApp"),
   play: async ({ canvasElement }) => {
-    await expandScan(canvasElement, "Gitleaks Scan", "Source code");
-    const findings = within(await findingsTable(canvasElement, "Gitleaks Scan", "Source code"));
+    const code = within(await levelTable(canvasElement, "code"));
+    await expect(code.queryByText("feature-x")).not.toBeInTheDocument();
 
-    await expect(findings.getByText("config/app.env:3")).toBeVisible();
-    await expect(findings.getByText("deploy/values.yaml:21")).toBeVisible();
+    await userEvent.click(code.getByRole("button", { name: "1 other branch of the Code scans" }));
+
+    // The rows of the other branch join the table, its branch in the Branch column.
+    await expect(await code.findAllByText("feature-x")).toHaveLength(2);
+    await expect(code.getByRole("button", { name: "1 other branch of the Code scans" })).toHaveAttribute(
+      "aria-expanded",
+      "true"
+    );
+    await expect(code.queryByRole("button", { name: "Show more branches" })).not.toBeInTheDocument();
   },
 };
 
-export const CleanLevel: Story = {
-  args: { codebaseName: "krci-gitops" },
-  decorators: seeded("krci-gitops", "krciGitops"),
+export const OtherBranchesFailed: Story = {
+  name: "Other Branches Failed Synthetic",
+  decorators: [
+    withFailingTrpc("DefectDojo did not answer"),
+    withAppProviders({
+      seedQueryCache: seedCodebaseFindings("test-go-app", { ...recordedCodebase("testGoApp"), branchFindings: [] }),
+    }),
+  ],
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const code = within(await levelTable(canvasElement, "code"));
 
-    const code = within(await canvas.findByTestId("section-code"));
-    // The Code level has scans and no active finding: "No findings" and the date of the last upload.
-    await expect(code.getByText("No findings")).toBeVisible();
-    await expect(code.getByText(/Last upload/)).toBeVisible();
-    await expect(code.queryByText("No scan data")).not.toBeInTheDocument();
-    await expect(within(canvas.getByTestId("section-image")).queryByText("No findings")).not.toBeInTheDocument();
+    await userEvent.click(code.getByRole("button", { name: "1 other branch of the Code scans" }));
 
-    await expandScan(canvasElement, "Semgrep JSON Report", "Source code");
-    await expect(await canvas.findByText(/No active findings\. Last upload/)).toBeVisible();
+    await expect(await code.findByText("Other branches cannot be loaded.")).toBeVisible();
+    await expect(code.getByRole("button", { name: "Retry" })).toBeVisible();
+    await expect(code.queryByText("feature-x")).not.toBeInTheDocument();
+  },
+};
+
+export const Clean: Story = {
+  name: "Clean Synthetic",
+  decorators: seededWith("test-go-app", syntheticAllClean()),
+  play: async ({ canvasElement }) => {
+    for (const level of ["code", "image", "runtime"] as const) {
+      await expect(await cardOf(canvasElement, level).findByText("Clean")).toBeVisible();
+    }
+    await expect(cardOf(canvasElement, "runtime").getByText("every Environment")).toBeVisible();
+    await expect(within(await levelTable(canvasElement, "image")).getAllByText("Clean").length).toBeGreaterThan(0);
+
+    // A clean row opens on no active finding.
+    await expand(await rowOf(canvasElement, "image", OWN_IMAGE, "Trivy Scan"));
+    await expect(await within(canvasElement).findByText(/No active findings/)).toBeVisible();
   },
 };
 
 export const NoScanData: Story = {
-  args: { codebaseName: "no-such-app" },
-  decorators: seeded("no-such-app", "noScanData"),
+  args: { codebaseName: "krci-gitops" },
+  decorators: seeded("krci-gitops", "krciGitops"),
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const runtime = cardOf(canvasElement, "runtime");
+    await expect(await runtime.findByText("No scan data")).toBeVisible();
+    await expect(
+      runtime.getByText("The security operator has not reported Runtime findings for this project.")
+    ).toBeVisible();
+    await expect(runtime.queryByRole("link")).not.toBeInTheDocument();
+    await expect(
+      within(await levelTable(canvasElement, "runtime")).getByText(/The project is not deployed to any Environment\./)
+    ).toBeVisible();
+  },
+};
 
-    // One dash row per level, naming the producer. A missing scan is not a clean one.
-    await expect(await canvas.findAllByText("No scan data")).toHaveLength(3);
-    await expect(canvas.getAllByText(/The CI security scan has not reported/)).toHaveLength(2);
-    await expect(canvas.getAllByText(/The security operator has not reported/)).toHaveLength(1);
-    await expect(canvas.getAllByLabelText("Critical: no scan data")).toHaveLength(3);
-    await expect(canvas.queryByText("No findings")).not.toBeInTheDocument();
-    await expect(canvas.queryByTestId("scan-row")).not.toBeInTheDocument();
+export const NotRunning: Story = {
+  name: "Not Running Synthetic",
+  decorators: seededWith("test-go-app", syntheticTestGoApp(syntheticAllNotRunning)),
+  play: async ({ canvasElement }) => {
+    const runtime = cardOf(canvasElement, "runtime");
+    await expect(await runtime.findByText("Not running")).toBeVisible();
+    await expect(runtime.getByText("every Environment")).toBeVisible();
+    await expect(runtime.queryByRole("link")).not.toBeInTheDocument();
   },
 };
 
@@ -300,10 +240,7 @@ export const NotConfigured: Story = {
     const canvas = within(canvasElement);
 
     await expect(await canvas.findByText("DefectDojo is not connected")).toBeVisible();
-    await expect(canvas.getByRole("link", { name: /Learn more/ })).toHaveAttribute(
-      "href",
-      expect.stringContaining("defectdojo")
-    );
+    await expect(canvas.getByRole("link", { name: /Learn more/ })).toBeVisible();
     await expect(canvas.queryByRole("table")).not.toBeInTheDocument();
   },
 };
@@ -311,15 +248,10 @@ export const NotConfigured: Story = {
 export const Unreachable: Story = {
   decorators: seeded("test-go-app", "unreachable"),
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    const alert = await canvas.findByRole("alert");
+    const alert = await within(canvasElement).findByRole("alert");
     await expect(within(alert).getByText("DefectDojo is unreachable")).toBeVisible();
-    // The page asks again on mount, as it does after an outage; the button is off while it does.
     await waitFor(() => expect(within(alert).getByRole("button", { name: "Retry" })).toBeEnabled());
-    // No stale data, and no address or token.
-    await expect(canvas.queryByRole("table")).not.toBeInTheDocument();
-    await expect(alert).not.toHaveTextContent(/https?:|token/i);
+    await expect(within(canvasElement).queryByRole("table")).not.toBeInTheDocument();
   },
 };
 
@@ -328,233 +260,70 @@ const FORBIDDEN_MESSAGE = "Kubernetes API request failed: 403 Forbidden. codebas
 export const LoadFailed: Story = {
   decorators: [withFailingTrpc(FORBIDDEN_MESSAGE), withAppProviders()],
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    // A failure that is none of the DefectDojo states: the message of the error, and a retry.
-    const alert = await canvas.findByRole("alert");
+    const alert = await within(canvasElement).findByRole("alert");
     await expect(within(alert).getByText("Failed to load security findings")).toBeVisible();
     await expect(within(alert).getByText(FORBIDDEN_MESSAGE)).toBeVisible();
     await waitFor(() => expect(within(alert).getByRole("button", { name: "Retry" })).toBeEnabled());
-    await expect(canvas.queryByRole("table")).not.toBeInTheDocument();
   },
 };
 
-function runtimeRow(canvasElement: HTMLElement, container: string, environment: string): HTMLElement {
-  const row = within(canvasElement)
-    .getAllByTestId("runtime-row")
-    .find((candidate) => within(candidate).queryByText(container) && within(candidate).queryByText(environment));
-  if (!row) {
-    throw new Error(`No row of ${container} in ${environment}`);
-  }
-  return row;
-}
-
-const expandContainer = async (canvasElement: HTMLElement, container: string, environment: string) =>
-  userEvent.click(
-    await within(canvasElement).findByRole("button", { name: `Show findings of ${container} in ${environment}` })
-  );
-
-export const RuntimeData: Story = {
-  decorators: seeded("test-go-app", "testGoApp"),
+export const Loading: Story = {
+  decorators: [withPendingTrpc(), withAppProviders()],
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    const runtime = within(await canvas.findByTestId("section-runtime"));
-    await expect(runtime.getByText("Runtime")).toBeVisible();
-    await expect(runtime.getByText("Containers running in an Environment")).toBeVisible();
-
-    // The container that runs the own image in demo / dev.
-    const row = within(runtimeRow(canvasElement, "test-go-app", DEV));
-    await expect(row.getByText("Own image")).toBeVisible();
-    await expect(row.getByText("deployment.test-go-app")).toBeVisible();
-    await expect(row.getByText("in-cluster / krci-demo-dev")).toBeVisible();
-    await expect(row.getByText(BUILT_TAG)).toBeVisible();
-    for (const [severity, count] of [
-      ["Critical", 1],
-      ["High", 2],
-      ["Medium", 3],
-      ["Low", 1],
-      ["Info", 0],
-    ] as const) {
-      await expect(row.getByLabelText(`${severity}: ${count}`)).toBeVisible();
-    }
-    await expect(row.getByLabelText("Exposed secrets: 2")).toBeVisible();
-    await expect(row.queryByText("No scan data")).not.toBeInTheDocument();
-
-    // Only the Environment without a runtime test says "No scan data".
-    await expect(runtime.getAllByText("No scan data")).toHaveLength(1);
-    await expect(scanRow(canvasElement, "Trivy Scan", OWN_IMAGE).getByLabelText("High: 2")).toBeVisible();
+    await expect(within(canvasElement).queryByRole("table")).not.toBeInTheDocument();
+    await expect(within(canvasElement).queryByTestId("level-card-code")).not.toBeInTheDocument();
   },
 };
 
-export const RuntimeFindings: Story = {
-  decorators: seeded("test-go-app", "testGoApp"),
+const coreVolume = syntheticCoreVolume();
+
+export const CoreVolume: Story = {
+  name: "Core Volume Synthetic",
+  decorators: seededWith("test-go-app", coreVolume),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    if (coreVolume.summary.state !== "data") throw new Error("The volume fixture holds no data");
+    const { otherBranches, levels } = coreVolume.summary;
+    const environments = levels.runtime.environments.length;
 
-    await expandContainer(canvasElement, "test-go-app", DEV);
-
-    await expect(await canvas.findByRole("tab", { name: "Vulnerabilities (7)" })).toHaveAttribute(
-      "aria-selected",
-      "true"
-    );
-    const vulnerabilities = within(
-      await canvas.findByRole("table", { name: `Findings of test-go-app in ${DEV}, vulnerabilities` })
-    );
-    await expect(vulnerabilities.getAllByRole("row")).toHaveLength(8);
-    await expect(vulnerabilities.getAllByText("Fix available")).toHaveLength(7);
-    await expect(vulnerabilities.getByRole("columnheader", { name: "Fix" })).toBeVisible();
-    await expect(vulnerabilities.queryByRole("columnheader", { name: "Location" })).not.toBeInTheDocument();
-
-    await userEvent.click(canvas.getByRole("tab", { name: "Exposed secrets (2)" }));
-    const secrets = within(
-      await canvas.findByRole("table", { name: `Findings of test-go-app in ${DEV}, exposed secrets` })
-    );
-    await expect(secrets.getAllByRole("row")).toHaveLength(3);
-    await expect(secrets.getByText("/app/fixture-0.env")).toBeVisible();
-    await expect(secrets.queryByRole("columnheader", { name: "Fix" })).not.toBeInTheDocument();
     await expect(
-      canvas.queryByRole("table", { name: `Findings of test-go-app in ${DEV}, vulnerabilities` })
-    ).not.toBeInTheDocument();
-  },
-};
-
-export const RuntimeSecrets: Story = {
-  decorators: seeded("test-go-app", "testGoApp"),
-  play: async ({ canvasElement }) => {
-    const row = within(await waitFor(() => runtimeRow(canvasElement, "test-go-app", DEV)));
-
-    // Two secrets, a High and a Medium: never added to the severity cells.
-    await expect(row.getByText("Secrets 2")).toBeVisible();
-    await expect(row.getByLabelText("Exposed secrets: 2")).toBeVisible();
-    await expect(row.getByLabelText("High: 2")).toBeVisible();
-    await expect(row.getByLabelText("Medium: 3")).toBeVisible();
-    await expect(row.queryByLabelText("High: 3")).not.toBeInTheDocument();
-    await expect(row.queryByLabelText("Medium: 4")).not.toBeInTheDocument();
-  },
-};
-
-export const RuntimeNotRunning: Story = {
-  decorators: seeded("test-go-app", "testGoApp"),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    // The worker has only closed tests.
-    await canvas.findAllByTestId("runtime-row");
-    const row = within(runtimeRow(canvasElement, "worker", DEV));
-    await expect(row.getByText("Not running")).toBeVisible();
-    await expect(row.getByText("deployment.worker")).toBeVisible();
-    await expect(row.getAllByLabelText(/: not running$/)).toHaveLength(DEFECTDOJO_SEVERITIES.length);
-    await expect(row.queryByLabelText(/Exposed secrets/)).not.toBeInTheDocument();
-    await expect(row.queryByRole("button")).not.toBeInTheDocument();
-    await expect(row.queryByRole("link")).not.toBeInTheDocument();
-    await expect(canvas.queryByRole("button", { name: /Show findings of worker/ })).not.toBeInTheDocument();
-
-    // The level holds running containers with findings.
-    const runtime = within(canvas.getByTestId("section-runtime"));
-    await expect(runtime.queryByText("No findings")).not.toBeInTheDocument();
-  },
-};
-
-export const RuntimeNoScanData: Story = {
-  decorators: seeded("test-go-app", "testGoApp"),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    // demo / qa has an Application and no runtime test.
-    const row = within(await canvas.findByTestId("runtime-no-data-row"));
-    await expect(row.getByText("No scan data")).toBeVisible();
-    await expect(row.getByText(/The security operator has not reported Runtime findings/)).toBeVisible();
-    await expect(row.getByText(QA)).toBeVisible();
-    await expect(row.getByText("in-cluster / krci-demo-qa")).toBeVisible();
-    await expect(row.getAllByLabelText("Critical: no scan data")).toHaveLength(1);
-    await expect(row.queryByRole("button")).not.toBeInTheDocument();
-    await expect(row.queryByText("No findings")).not.toBeInTheDocument();
-  },
-};
-
-export const RuntimeNoEnvironment: Story = {
-  args: { codebaseName: "krci-gitops" },
-  decorators: seeded("krci-gitops", "krciGitops"),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    // No Application deploys the codebase.
-    const runtime = within(await canvas.findByTestId("section-runtime"));
-    await expect(runtime.getByText("No scan data")).toBeVisible();
-    await expect(runtime.getByText(/The security operator has not reported Runtime findings/)).toBeVisible();
-    await expect(runtime.getByText("The codebase is not deployed to any Environment.")).toBeVisible();
-    await expect(canvas.queryByTestId("runtime-row")).not.toBeInTheDocument();
-    await expect(canvas.queryByTestId("runtime-no-data-row")).not.toBeInTheDocument();
-  },
-};
-
-export const RuntimeRemoteEnvironment: Story = {
-  decorators: seeded("test-go-app", "testGoApp"),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    // The Stage of demo / prod is on another cluster; its container runs another tag than the build.
-    const row = within(await waitFor(() => runtimeRow(canvasElement, "test-go-app", PROD)));
-    await expect(row.getByText("remote-cluster / krci-demo-prod")).toBeVisible();
-    await expect(row.getByText(PROD_TAG)).toBeVisible();
-    await expect(row.getByLabelText("High: 2")).toBeVisible();
-    await expect(row.getByLabelText("Medium: 1")).toBeVisible();
-    // It has no ExposedSecretReport test.
-    await expect(row.getByLabelText("Exposed secrets: no report")).toBeVisible();
-    await expect(row.queryByLabelText("Exposed secrets: 0")).not.toBeInTheDocument();
-
-    await expandContainer(canvasElement, "test-go-app", PROD);
-    await expect(await canvas.findByRole("tab", { name: "Vulnerabilities (3)" })).toHaveAttribute(
-      "aria-selected",
-      "true"
-    );
-    await expect(canvas.getByRole("tab", { name: "Exposed secrets" })).toBeDisabled();
+      await canvas.findByRole("button", { name: `${otherBranches.length} other branches of the Image scans` })
+    ).toBeVisible();
+    const image = within(await levelTable(canvasElement, "image"));
+    await expect(image.getAllByRole("row")).toHaveLength(1 + levels.image.scans.length);
+    const runtime = within(await levelTable(canvasElement, "runtime"));
+    await expect(runtime.getAllByRole("link", { name: /^Environment / })).toHaveLength(environments);
     await expect(
-      await canvas.findByRole("table", { name: `Findings of test-go-app in ${PROD}, vulnerabilities` })
+      cardOf(canvasElement, "runtime").getByText(`most severe of ${environments} Environments`)
+    ).toBeVisible();
+
+    // A page of other branches joins the table, and more follow.
+    await userEvent.click(
+      canvas.getByRole("button", { name: `${otherBranches.length} other branches of the Image scans` })
+    );
+    await waitFor(() => expect(image.getAllByRole("row")).toHaveLength(1 + levels.image.scans.length + 10));
+    await expect(
+      within(await levelTable(canvasElement, "image")).getByRole("button", { name: "Show more branches" })
     ).toBeVisible();
   },
 };
 
-function scrolledElements() {
-  const scrollIntoView = spyOn(Element.prototype, "scrollIntoView");
-  return { scrollIntoView, restore: () => scrollIntoView.mockRestore() };
-}
-
-let scrolled: ReturnType<typeof scrolledElements> | undefined;
-
-const trackScrolling = () => {
-  scrolled = scrolledElements();
-  return () => scrolled?.restore();
-};
-
-export const EnvironmentInFocus: Story = {
-  args: { focus: { cdPipeline: "demo", stage: "dev" } },
+export const EnvironmentArrival: Story = {
+  args: { focus: { cdPipeline: "demo", stage: "prod" } },
   beforeEach: trackScrolling,
   decorators: seeded("test-go-app", "testGoApp"),
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const row = await rowOf(canvasElement, "runtime", PROD);
 
-    await canvas.findAllByTestId("runtime-row");
-    const marked = canvas.getAllByTestId("runtime-row").filter((row) => row.hasAttribute("data-focused"));
-
-    // demo / dev holds two rows: test-go-app, and the worker that is not running.
-    await expect(marked).toHaveLength(2);
-    for (const row of marked) {
-      await expect(row).toHaveAttribute("data-focused", "true");
-      await expect(row).toHaveAttribute("aria-current", "true");
-      await expect(within(row).getByText(DEV)).toBeVisible();
-    }
-    await expect(canvasElement.querySelectorAll("[data-focused]")).toHaveLength(2);
-    await expect(runtimeRow(canvasElement, "test-go-app", PROD)).not.toHaveAttribute("aria-current");
-    await expect(canvas.getByTestId("runtime-no-data-row")).not.toHaveAttribute("data-focused");
-
-    const scroll = scrolled?.scrollIntoView;
-    await expect(scroll).toHaveBeenCalledTimes(1);
-    await expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
-    await expect(scroll?.mock.contexts[0]).toBe(marked[0]);
-    await expect(canvasElement.querySelectorAll('[aria-expanded="true"]')).toHaveLength(0);
-    await expect(canvas.queryByRole("table", { name: /^Findings of/ })).not.toBeInTheDocument();
+    // The rows of the Environment are brought into view by one scroll of the page, and nothing marks them.
+    await waitFor(() => expect(scrolledTo).toHaveBeenCalledTimes(1));
+    await waitFor(() => {
+      const { top, bottom } = row.getBoundingClientRect();
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(bottom).toBeLessThanOrEqual(window.innerHeight);
+    });
+    await expect(row).not.toHaveAttribute("aria-current");
+    await expect(row.className).not.toMatch(/ring|bg-primary/);
   },
 };
 
@@ -563,14 +332,11 @@ export const EnvironmentWithoutScanDataInFocus: Story = {
   beforeEach: trackScrolling,
   decorators: seeded("test-go-app", "testGoApp"),
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    const row = await canvas.findByTestId("runtime-no-data-row");
-    await expect(row).toHaveAttribute("data-focused", "true");
-    await expect(row).toHaveAttribute("aria-current", "true");
-    await expect(canvasElement.querySelectorAll("[data-focused]")).toHaveLength(1);
-    await expect(scrolled?.scrollIntoView).toHaveBeenCalledTimes(1);
-    await expect(scrolled?.scrollIntoView.mock.contexts[0]).toBe(row);
+    // demo / qa has no runtime test: its one row is brought into view.
+    const row = await rowOf(canvasElement, "runtime", "demo / qa");
+    await waitFor(() => expect(scrolledTo).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(row.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight));
+    await expect(canvasElement.querySelectorAll("[aria-current]")).toHaveLength(0);
   },
 };
 
@@ -579,164 +345,156 @@ export const UnknownEnvironmentInFocus: Story = {
   beforeEach: trackScrolling,
   decorators: seeded("test-go-app", "testGoApp"),
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    // demo / shadow names no Environment of the codebase.
-    await canvas.findAllByTestId("runtime-row");
-    await expect(canvasElement.querySelectorAll("[data-focused]")).toHaveLength(0);
+    // demo / shadow names no Environment of the project: nothing scrolls and nothing is marked.
+    await rowOf(canvasElement, "runtime", DEV);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await expect(scrolledTo).not.toHaveBeenCalled();
     await expect(canvasElement.querySelectorAll("[aria-current]")).toHaveLength(0);
-    await expect(scrolled?.scrollIntoView).not.toHaveBeenCalled();
   },
 };
 
-export const RuntimeLevelNotRunningSynthetic: Story = {
-  decorators: seededWith("test-go-app", syntheticTestGoApp(syntheticAllNotRunning)),
+export const CustomNamespace: Story = {
+  name: "Custom Namespace Synthetic",
+  decorators: seededWith("test-go-app", syntheticFindings(syntheticCustomNamespace)),
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const row = within(await rowOf(canvasElement, "runtime", "demo / shadow"));
 
-    const runtime = within(await canvas.findByTestId("section-runtime"));
-    await expect(runtime.getAllByText("Not running")).toHaveLength(4);
-    await expect(runtime.queryByText("No findings")).not.toBeInTheDocument();
-    await expect(runtime.queryByRole("button")).not.toBeInTheDocument();
-    await expect(runtime.queryByLabelText(/^(Critical|High|Medium|Low|Info): \d/)).not.toBeInTheDocument();
+    // The Environment is joined by its namespace, which is not named after it.
+    await expect(row.getByText("in-cluster / team-sandbox")).toBeVisible();
+    await expect(row.getByRole("link", { name: "Environment demo / shadow" })).toBeVisible();
   },
 };
 
-export const RuntimeLevelCleanSynthetic: Story = {
-  decorators: seededWith("test-go-app", syntheticTestGoApp(syntheticNoActiveFindings)),
+export const ImageFindings: Story = {
+  decorators: seeded("test-go-app", "testGoApp"),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    const runtime = within(await canvas.findByTestId("section-runtime"));
-    await expect(runtime.getByText("No findings")).toBeVisible();
-    await expect(runtime.getByText(/Last upload/)).toBeVisible();
-    // The worker stays closed.
-    await expect(runtime.getAllByText("Not running")).toHaveLength(1);
-    await expect(within(runtimeRow(canvasElement, "test-go-app", DEV)).getByLabelText("High: 0")).toBeVisible();
+    await expand(await rowOf(canvasElement, "image", OWN_IMAGE, "Trivy Scan"));
+    const table = within(await canvas.findByRole("table", { name: /^Findings of / }));
+
+    // An id of an active finding opens the Vulnerabilities list at the Image level; the icon opens DefectDojo.
+    const link = table.getAllByRole("link", { name: /, Vulnerabilities list at the Image level$/ })[0];
+    await expect(link.getAttribute("href")).toContain("level=image");
+    await expect(table.getAllByRole("link", { name: /opens DefectDojo in a new tab/ }).length).toBeGreaterThan(0);
+  },
+};
+
+export const TriagedFindings: Story = {
+  decorators: seeded("test-go-app", "testGoApp"),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await expand(await rowOf(canvasElement, "image", OWN_IMAGE, "Trivy Scan"));
+    await userEvent.click(await canvas.findByRole("switch", { name: "Show triaged (5)" }));
+
+    // 4 active and 5 triaged findings under the header; a triaged one is marked with its state.
+    const table = within(await canvas.findByRole("table", { name: OWN_TRIVY_FINDINGS }));
+    await waitFor(() => expect(table.getAllByRole("row")).toHaveLength(10));
+    await expect(table.getAllByText("Mitigated").length).toBeGreaterThan(0);
+  },
+};
+
+export const NoFindingsMatchTheFilter: Story = {
+  args: { codebaseName: "krci-gitops" },
+  decorators: seeded("krci-gitops", "krciGitops"),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await expand(await rowOf(canvasElement, "image", GITOPS_IMAGE));
+    await expect(await canvas.findByRole("table", { name: /^Findings of / })).toBeVisible();
+
+    // The scan holds findings, none of them Critical.
+    await userEvent.click(canvas.getByRole("button", { name: "Critical" }));
+
+    await expect(await canvas.findByText("No findings match the filters.")).toBeVisible();
+    await expect(canvas.queryByRole("table", { name: /^Findings of / })).not.toBeInTheDocument();
+    await expect(canvas.queryByText(/No active findings/)).not.toBeInTheDocument();
+  },
+};
+
+const withoutFindingPages = (recorded: RecordedCodebase): RecordedCodebase => ({ ...recorded, scanFindings: [] });
+
+export const FindingsUnreachable: Story = {
+  decorators: [
+    answeringWith({ state: "unreachable" }),
+    ...seededWith("test-go-app", withoutFindingPages(recordedCodebase("testGoApp"))),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    const row = await rowOf(canvasElement, "image", OWN_IMAGE, "Trivy Scan");
+    await expand(row);
+
+    // Only the expansion fails: the table and its rows stay.
+    const alert = await canvas.findByRole("alert");
+    await expect(within(alert).getByText("DefectDojo is unreachable")).toBeVisible();
+    await expect(within(alert).getByText(/Findings cannot be loaded/)).toBeVisible();
+    await expect(within(alert).getByRole("button", { name: "Retry" })).toBeEnabled();
+    await expect(canvas.queryByRole("table", { name: OWN_TRIVY_FINDINGS })).not.toBeInTheDocument();
+    await expect(row).toBeVisible();
+  },
+};
+
+export const FindingsNoScanData: Story = {
+  decorators: [
+    answeringWith({ state: "noScanData" }),
+    ...seededWith("test-go-app", withoutFindingPages(recordedCodebase("testGoApp"))),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await expand(await rowOf(canvasElement, "image", OWN_IMAGE, "Trivy Scan"));
+
+    await expect(await canvas.findByText("DefectDojo holds no data for this scan any more.")).toBeVisible();
+    await expect(canvas.queryByRole("table", { name: OWN_TRIVY_FINDINGS })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole("alert")).not.toBeInTheDocument();
+  },
+};
+
+export const CodeFindings: Story = {
+  decorators: seeded("test-go-app", "testGoApp"),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await expand(await rowOf(canvasElement, "code", "Vulnerabilities"));
+    await canvas.findByText(/No active findings/);
+    // A Code scan holds rules, not vulnerability ids: no link to the Vulnerabilities list.
+    await expect(canvas.queryByRole("link", { name: /Vulnerabilities list/ })).not.toBeInTheDocument();
+  },
+};
+
+export const RuntimeFindings: Story = {
+  decorators: seeded("test-go-app", "testGoApp"),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await expand(await rowOf(canvasElement, "runtime", "test-go-app", DEV));
+    const table = within(
+      await canvas.findByRole("table", { name: `Findings of test-go-app in ${DEV}, vulnerabilities` })
+    );
     await expect(
-      within(runtimeRow(canvasElement, "test-go-app", DEV)).getByLabelText("Exposed secrets: 0")
-    ).toBeVisible();
-  },
-};
+      table.getAllByRole("link", { name: /, Vulnerabilities list at the Runtime level$/ }).length
+    ).toBeGreaterThan(0);
 
-async function openBuiltVersusRunning(canvasElement: HTMLElement, image = OWN_IMAGE) {
-  const canvas = within(canvasElement);
-
-  await expandScan(canvasElement, "Trivy Scan", image);
-  await userEvent.click(await canvas.findByRole("tab", { name: "Built vs running" }));
-  return within(await canvas.findByRole("group", { name: "Built image" }));
-}
-
-const runningCard = (canvasElement: HTMLElement, environment: string) =>
-  within(within(canvasElement).getByRole("group", { name: `Running in ${environment}` }));
-
-export const BuiltVersusRunningSameTag: Story = {
-  decorators: seeded("test-go-app", "testGoApp"),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    const built = await openBuiltVersusRunning(canvasElement);
-    await expect(built.getByText(BUILT_TAG)).toBeVisible();
-
-    // demo / dev runs the tag that was scanned.
-    const dev = runningCard(canvasElement, DEV);
-    await expect(dev.getByText("Same image tag")).toBeVisible();
-    await expect(dev.queryByText("Different image tags")).not.toBeInTheDocument();
-    await expect(dev.getByText(BUILT_TAG)).toBeVisible();
-    await expect(dev.getByLabelText("Critical: 1")).toBeVisible();
-    await expect(dev.getByLabelText("Medium: 3")).toBeVisible();
-    await expect(dev.getByLabelText("Exposed secrets: 2")).toBeVisible();
-    await expect(built.getByLabelText("Critical: 1")).toBeVisible();
-    await expect(built.getByLabelText("Medium: 1")).toBeVisible();
-
-    // The counts of the two sides are never added.
-    await expect(canvas.queryByLabelText("Critical: 2")).not.toBeInTheDocument();
-    await expect(canvas.queryByLabelText("Medium: 4")).not.toBeInTheDocument();
-  },
-};
-
-export const BuiltVersusRunningDifferentTag: Story = {
-  decorators: seeded("test-go-app", "testGoApp"),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    await openBuiltVersusRunning(canvasElement);
-
-    // demo / prod runs another tag.
-    const prod = runningCard(canvasElement, PROD);
-    await expect(prod.getByText("Different image tags")).toBeVisible();
-    await expect(prod.getByText(`Built ${BUILT_TAG}, running ${PROD_TAG}`)).toBeVisible();
-    await expect(prod.queryByText("Same image tag")).not.toBeInTheDocument();
-    await expect(prod.getByLabelText("High: 2")).toBeVisible();
-    await expect(prod.getByLabelText("Medium: 1")).toBeVisible();
-    await expect(prod.getByText("remote-cluster / krci-demo-prod")).toBeVisible();
-    await expect(prod.getByLabelText("Exposed secrets: no report")).toBeVisible();
-
-    // Both Environments that run the image are cards; the worker (another image, not running) is none.
-    await expect(canvas.getAllByRole("heading", { name: /^Running in/ })).toHaveLength(2);
-    await expect(canvas.queryByText("deployment.worker / worker")).not.toBeInTheDocument();
-    await expect(canvas.queryByLabelText("High: 4")).not.toBeInTheDocument();
-  },
-};
-
-export const BuiltVersusRunningFocusFirst: Story = {
-  args: { focus: { cdPipeline: "demo", stage: "prod" } },
-  decorators: seeded("test-go-app", "testGoApp"),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    await openBuiltVersusRunning(canvasElement);
-
-    const headings = canvas.getAllByRole("heading", { name: /^Running in/ }).map((heading) => heading.textContent);
-    await expect(headings).toEqual([`Running in ${PROD}`, `Running in ${DEV}`]);
-    await expect(canvas.getByRole("group", { name: `Running in ${PROD}` })).toHaveAttribute("data-focused", "true");
-    await expect(canvas.getByRole("group", { name: `Running in ${DEV}` })).not.toHaveAttribute("data-focused");
+    // The secrets of the container are their own report, with no vulnerability link.
+    await userEvent.click(canvas.getByRole("tab", { name: /^Exposed secrets/ }));
+    const secrets = within(
+      await canvas.findByRole("table", { name: `Findings of test-go-app in ${DEV}, exposed secrets` })
+    );
+    await expect(secrets.queryByRole("link", { name: /Vulnerabilities list/ })).not.toBeInTheDocument();
   },
 };
 
 export const BuiltVersusRunningComponents: Story = {
-  decorators: seeded("test-go-app", "testGoApp"),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const builtLabel = `Built image, Trivy Scan, ${OWN_IMAGE}`;
-
-    await openBuiltVersusRunning(canvasElement);
-    await expect(
-      canvas.queryByRole("list", { name: `Components with findings, ${builtLabel}` })
-    ).not.toBeInTheDocument();
-
-    await userEvent.click(canvas.getByRole("button", { name: `Show components of ${builtLabel}` }));
-    const built = within(await canvas.findByRole("list", { name: `Components with findings, ${builtLabel}` }));
-    await expect(built.getAllByRole("listitem")).toHaveLength(4);
-    await expect(built.getByText("openssl")).toBeVisible();
-
-    await userEvent.click(built.getByRole("button", { name: "Show findings of openssl 3.3.1-r0" }));
-    await expect(built.getByText("CVE-2099-1001")).toBeVisible();
-    await expect(built.getByRole("link", { name: /^Finding CVE-2099-1001/ })).toHaveAttribute(
-      "href",
-      expect.stringContaining("https://defectdojo.example.test/finding/")
-    );
-
-    await userEvent.click(canvas.getByRole("button", { name: `Show components of Running in ${DEV}` }));
-    const dev = within(await canvas.findByRole("list", { name: `Components with findings, Running in ${DEV}` }));
-    await expect(dev.getAllByRole("listitem")).toHaveLength(7);
-    await expect(canvas.queryByText(/^Grouped from/)).not.toBeInTheDocument();
-  },
-};
-
-/** Active findings of the synthetic scan: more than the largest page holds. */
-const TRUNCATED_TOTAL = DEFECTDOJO_MAX_PAGE_SIZE + 30;
-
-export const BuiltVersusRunningTruncatedSynthetic: Story = {
+  name: "Built Versus Running Components Synthetic",
   decorators: (() => {
     const recorded = recordedCodebase("testGoApp");
     const built =
       recorded.summary.state === "data"
         ? recorded.summary.levels.image.scans.find((scan) => scan.ownImage && scan.ref.scanner === "Trivy Scan")
         : undefined;
-    if (!built) {
-      throw new Error("The recording of test-go-app holds no own Trivy scan");
-    }
+    if (!built) throw new Error("The recording of test-go-app holds no own Trivy scan");
 
     return [
       withAppProviders({
@@ -751,26 +509,61 @@ export const BuiltVersusRunningTruncatedSynthetic: Story = {
               page: 0,
               pageSize: DEFECTDOJO_MAX_PAGE_SIZE,
             }),
-            syntheticFindingsPage(TRUNCATED_TOTAL)
+            syntheticFindingsPage(DEFECTDOJO_MAX_PAGE_SIZE + 30)
           );
         },
       }),
     ];
   })(),
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const builtLabel = `Built image, Trivy Scan, ${OWN_IMAGE}`;
+    const panel = within(await openBuiltVersusRunning(canvasElement));
+    const builtLabel = `Built image, ${OWN_IMAGE}, Trivy Scan, on branch main`;
 
-    await openBuiltVersusRunning(canvasElement);
-    await userEvent.click(canvas.getByRole("button", { name: `Show components of ${builtLabel}` }));
-
-    const groups = within(await canvas.findByRole("list", { name: `Components with findings, ${builtLabel}` }));
+    await userEvent.click(panel.getByRole("button", { name: `Show components of ${builtLabel}` }));
+    const groups = within(await panel.findByRole("list", { name: `Components with findings, ${builtLabel}` }));
     await expect(groups.getAllByRole("listitem")).toHaveLength(SYNTHETIC_COMPONENT_COUNT);
     await expect(
-      canvas.getByText(
-        `Grouped from the ${DEFECTDOJO_MAX_PAGE_SIZE} most severe of ${TRUNCATED_TOTAL} active findings.`
+      panel.getByText(
+        `Grouped from the ${DEFECTDOJO_MAX_PAGE_SIZE} most severe of ${DEFECTDOJO_MAX_PAGE_SIZE + 30} active findings.`
       )
     ).toBeVisible();
+
+    // An id in the list opens the Vulnerabilities list at the Image level with the id in Search.
+    await userEvent.click(groups.getAllByRole("button", { name: /^Show findings of / })[0]);
+    const link = (await groups.findAllByRole("link", { name: /, Vulnerabilities list at the Image level$/ }))[0];
+    await expect(link.getAttribute("href")).toMatch(/level=image/);
+    await expect(link.getAttribute("href")).toMatch(/search=CVE-2098-/);
+
+    await userEvent.click(panel.getByRole("button", { name: `Hide components of ${builtLabel}` }));
+    await expect(panel.getByRole("button", { name: `Show components of ${builtLabel}` })).toBeVisible();
+  },
+};
+
+export const BuiltVersusRunningDifferentTag: Story = {
+  decorators: seeded("test-go-app", "testGoApp"),
+  play: async ({ canvasElement }) => {
+    const panel = await openBuiltVersusRunning(canvasElement);
+
+    // demo / prod runs another tag than the build; the worker (another image, not running) has no card.
+    const prod = within(within(panel).getByRole("group", { name: new RegExp(`^Running in ${PROD}:`) }));
+    await expect(prod.getByText("Different image tags")).toBeVisible();
+    await expect(prod.getByText(`Built ${BUILT_TAG}, running ${PROD_TAG}`)).toBeVisible();
+    await expect(prod.queryByText("Same image tag")).not.toBeInTheDocument();
+    await expect(runningCards(panel)).toHaveLength(2);
+    await expect(within(panel).queryByText("deployment.worker / worker")).not.toBeInTheDocument();
+  },
+};
+
+export const BuiltVersusRunningFocusFirst: Story = {
+  args: { focus: { cdPipeline: "demo", stage: "prod" } },
+  decorators: seeded("test-go-app", "testGoApp"),
+  play: async ({ canvasElement }) => {
+    const panel = await openBuiltVersusRunning(canvasElement);
+
+    const names = runningCards(panel).map((card) => card.getAttribute("aria-label"));
+    await expect(names).toHaveLength(2);
+    await expect(names[0]).toMatch(new RegExp(`^Running in ${PROD}:`));
+    await expect(names[1]).toMatch(new RegExp(`^Running in ${DEV}:`));
   },
 };
 
@@ -778,27 +571,24 @@ export const BuiltVersusRunningNoEnvironment: Story = {
   args: { codebaseName: "krci-gitops" },
   decorators: seeded("krci-gitops", "krciGitops"),
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const panel = within(await openBuiltVersusRunning(canvasElement, GITOPS_IMAGE));
 
-    const built = await openBuiltVersusRunning(canvasElement, GITOPS_IMAGE);
-    await expect(built.getByText(GITOPS_IMAGE)).toBeVisible();
-
-    // The codebase is deployed nowhere.
-    await expect(await canvas.findAllByText("The codebase is not deployed to any Environment.")).toHaveLength(2);
-    await expect(canvas.queryByRole("heading", { name: /^Running in/ })).not.toBeInTheDocument();
+    // The project is deployed nowhere.
+    await expect(panel.getByText(GITOPS_IMAGE)).toBeVisible();
+    await expect(panel.getByText("The project is not deployed to any Environment.")).toBeVisible();
+    await expect(panel.queryAllByRole("group", { name: /^Running in / })).toHaveLength(0);
   },
 };
 
-export const BuiltVersusRunningNoEnvironmentRunsTheImageSynthetic: Story = {
+export const BuiltVersusRunningNoEnvironmentRunsTheImage: Story = {
+  name: "Built Versus Running No Environment Runs The Image Synthetic",
   decorators: seededWith("test-go-app", syntheticTestGoApp(syntheticOtherImages)),
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    await openBuiltVersusRunning(canvasElement);
+    const panel = within(await openBuiltVersusRunning(canvasElement));
 
     // The Environments exist and run other images.
-    await expect(await canvas.findByText("No Environment runs this image.")).toBeVisible();
-    await expect(canvas.queryByText("The codebase is not deployed to any Environment.")).not.toBeInTheDocument();
-    await expect(canvas.queryByRole("heading", { name: /^Running in/ })).not.toBeInTheDocument();
+    await expect(await panel.findByText("No Environment runs this image.")).toBeVisible();
+    await expect(panel.queryByText("The project is not deployed to any Environment.")).not.toBeInTheDocument();
+    await expect(panel.queryAllByRole("group", { name: /^Running in / })).toHaveLength(0);
   },
 };

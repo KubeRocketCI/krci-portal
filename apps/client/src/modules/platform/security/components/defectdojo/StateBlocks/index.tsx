@@ -22,7 +22,6 @@ import { CHIP_SIZE, CHIP_TOOLTIP_DELAY_MS, type ChipSize } from "../../shared/ch
 import { CHIP_LINK_TEXT_CLASS } from "../../shared/chipLink";
 import { DEFECTDOJO_STATE_TEXT, STATUS_WORDS } from "../constants";
 import { formatNoScanSentence } from "../copy";
-import { formatScanTime } from "../utils";
 
 /** The portal server has no DefectDojo URL or token. One block for the whole view. */
 export function NotConfiguredState() {
@@ -93,10 +92,10 @@ export interface FailedLineProps extends Pick<RetryIconButtonProps, "onRetry" | 
   retryClassName?: string;
 }
 
-/** A failure in a one-line view, with its Retry. */
+/** A failure in a one-line view, with its Retry. Its small text takes a red that keeps 4.5:1 on a card in both themes. */
 export function FailedLine({ reason, onRetry, isRetrying, retryClassName }: FailedLineProps) {
   return (
-    <div className="text-destructive flex min-w-0 items-center gap-1">
+    <div className="flex min-w-0 items-center gap-1 text-red-600 dark:text-red-400">
       <TextWithTooltip text={reason} className="min-w-0 text-xs" maxLineAmount={2} />
       <RetryIconButton onRetry={onRetry} isRetrying={isRetrying} className={retryClassName} />
     </div>
@@ -144,7 +143,7 @@ export function LoadFailedState({ message, onRetry, isRetrying = false }: LoadFa
   );
 }
 
-export interface NoScanDataStateProps {
+interface NoScanDataStateProps {
   /** What writes the data to DefectDojo, for example "CI security scan". */
   producer: string;
   /** What has no data, for example "Code findings". */
@@ -245,13 +244,4 @@ export function NoFindingsBadge({
   className?: string;
 }) {
   return <StatusChip state="clean" label={label} className={className} />;
-}
-
-export function CleanLevelState({ lastUpload }: { lastUpload: string | null }) {
-  return (
-    <>
-      <NoFindingsBadge />
-      <span className="text-muted-foreground">Last upload {formatScanTime(lastUpload)}</span>
-    </>
-  );
 }

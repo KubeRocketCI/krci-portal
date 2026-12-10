@@ -71,6 +71,17 @@ export function orderBranches(names: Iterable<string>, defaultBranch: string | n
 }
 
 /**
+ * The branches of the codebase other than its default branch, in the order of `branches`; all of them when
+ * `defaultBranch` is `null`.
+ */
+export function otherBranchesOf({
+  branches,
+  defaultBranch,
+}: Pick<CodebaseFacts, "branches" | "defaultBranch">): string[] {
+  return branches.filter((branch) => branch !== defaultBranch);
+}
+
+/**
  * The Applications that name a Stage by their `pipeline` and `stage` labels. Of two Applications of one Stage the
  * first by name counts. An Application without a Stage and a Stage without an Application are no Environments.
  */
@@ -100,11 +111,13 @@ function joinEnvironments(applications: Application[], stages: Stage[]): Codebas
   return [...joined.values()].sort((a, b) => compareStages(a.stage, b.stage)).map(({ environment }) => environment);
 }
 
-export async function readCodebaseFacts(
+export type CodebaseBranchFacts = Omit<CodebaseFacts, "environments">;
+
+async function readBranchFacts(
   reader: FindingsKubeReader,
   { namespace, name }: CodebaseFindingsInput
-): Promise<CodebaseFacts> {
-  const [codebase, branches, imageStreams, applications, stages] = await Promise.all([
+): Promise<CodebaseBranchFacts> {
+  const [codebase, branches, imageStreams] = await Promise.all([
     reader.getResource(k8sCodebaseConfig, name, namespace),
     reader.listResource(
       k8sCodebaseBranchConfig,
@@ -112,13 +125,6 @@ export async function readCodebaseFacts(
       createLabelSelectorString({ [codebaseBranchLabels.codebase]: name })
     ),
     reader.listResource(k8sCodebaseImageStreamConfig, namespace),
-    listIfReadable(
-      reader,
-      k8sApplicationConfig,
-      namespace,
-      createLabelSelectorString({ [applicationLabels.appName]: name })
-    ),
-    listIfReadable(reader, k8sStageConfig, namespace),
   ]);
 
   const { defaultBranch } = codebaseSchema.parse(codebase).spec;
@@ -132,6 +138,26 @@ export async function readCodebaseFacts(
     ownImageNames: parseAll(codebaseImageStreamSchema, imageStreams.items)
       .filter((imageStream) => imageStream.spec.codebase === name)
       .map((imageStream) => imageStream.spec.imageName),
+  };
+}
+
+export async function readCodebaseFacts(
+  reader: FindingsKubeReader,
+  input: CodebaseFindingsInput
+): Promise<CodebaseFacts> {
+  const [facts, applications, stages] = await Promise.all([
+    readBranchFacts(reader, input),
+    listIfReadable(
+      reader,
+      k8sApplicationConfig,
+      input.namespace,
+      createLabelSelectorString({ [applicationLabels.appName]: input.name })
+    ),
+    listIfReadable(reader, k8sStageConfig, input.namespace),
+  ]);
+
+  return {
+    ...facts,
     environments: joinEnvironments(
       parseAll(applicationSchema, applications.items),
       parseAll(stageSchema, stages.items)
@@ -145,4 +171,11 @@ export async function readCodebaseFacts(
  */
 export function loadCodebaseFacts(session: CustomSession, input: CodebaseFindingsInput): Promise<CodebaseFacts> {
   return readAsUser(session, (reader) => readCodebaseFacts(reader, input));
+}
+
+export function loadCodebaseBranchFacts(
+  session: CustomSession,
+  input: CodebaseFindingsInput
+): Promise<CodebaseBranchFacts> {
+  return readAsUser(session, (reader) => readBranchFacts(reader, input));
 }

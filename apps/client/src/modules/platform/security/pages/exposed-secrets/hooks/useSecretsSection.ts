@@ -27,7 +27,7 @@ export function useSecretsSection(input: ExposedSecretsRequest | null) {
   const scope = input && summaryScopeOf(input);
   const key = scope && JSON.stringify(scope);
   const [kept, setKept] = useState<{ key: string; part: FindingsSummaryPart } | null>(null);
-  const keptPart = kept && kept.key === key ? kept.part : undefined;
+  const keptPart = kept?.key === key ? kept.part : undefined;
 
   const listInput = input?.severity !== undefined && hasNoTiles(keptPart) ? null : input;
   const list = useExposedSecrets(listInput);

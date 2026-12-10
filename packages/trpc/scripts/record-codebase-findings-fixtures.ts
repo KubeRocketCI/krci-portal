@@ -2,7 +2,8 @@
  * Records the Storybook data of the codebase "Security Findings" tab from the testbed.
  *
  * Writes apps/client/src/modules/platform/codebases/pages/details/components/SecurityFindingsTab/__fixtures__/testbed.json:
- * the answers of `defectDojo.getCodebaseFindings` and `defectDojo.getScanFindings`, composed by the server code
+ * the answers of `defectDojo.getCodebaseFindings`, `defectDojo.getCodebaseBranchFindings` and
+ * `defectDojo.getScanFindings`, composed by the server code
  * against the live DefectDojo of the testbed and the Codebase, CodebaseBranch, CodebaseImageStream, Stage and
  * Application objects of the namespace krci (a `kubectl get -o json` dump, read through the same code the
  * procedures use).
@@ -13,8 +14,11 @@
  * https://defectdojo.example.test in every link.
  * The script fails when the output holds the token or the address it read from.
  *
+ * Pages of other branches recorded: every page at Code and at Image of a codebase that has other branches.
+ *
  * Findings pages recorded, as the tab asks for them:
- * - every scan of a codebase and every running container report (vulnerabilities and secrets): the first page;
+ * - every scan of a codebase, of its default branch and of its other branches, and every running container report
+ *   (vulnerabilities and secrets): the first page;
  * - test-go-app also: the largest page of findings (`DEFECTDOJO_MAX_PAGE_SIZE`) that "Built vs running" groups by
  *   component, for the own-image CI scans and for the running VulnerabilityReports; for the own Trivy scan the
  *   Critical filter and the triaged findings; krci-gitops: the Critical filter of the own Trivy scan.
@@ -30,9 +34,12 @@
  */
 import { resolve } from "node:path";
 import {
+  CODEBASE_SCAN_LEVELS,
   DEFECTDOJO_MAX_PAGE_SIZE,
   runtimeContainerRef,
   scanFindingsInputSchema,
+  type CodebaseBranchFindings,
+  type CodebaseBranchFindingsInput,
   type CodebaseFindings,
   type CodebaseScan,
   type ScanFindings,
@@ -41,6 +48,7 @@ import {
 } from "@my-project/shared";
 import { ANSWER_ORIGIN } from "../src/clients/defectDojo/__fixtures__/answers.js";
 import { DefectDojoClient } from "../src/clients/defectDojo/index.js";
+import { composeCodebaseBranchFindings } from "../src/routers/defectDojo/codebaseFindings/branches.js";
 import { composeCodebaseFindings, readScanFindings } from "../src/routers/defectDojo/codebaseFindings/compose.js";
 import { readCodebaseFacts, type CodebaseFacts } from "../src/routers/defectDojo/codebaseFindings/facts.js";
 import { outageClients, readRecorderSettings } from "./lib/defectDojoRecorder.js";
@@ -64,8 +72,15 @@ interface RecordedScanFindings {
   output: ScanFindings;
 }
 
+/** One page of other branches that the tab can open, with the input that asks for it. */
+interface RecordedBranchFindings {
+  input: CodebaseBranchFindingsInput;
+  output: CodebaseBranchFindings;
+}
+
 interface RecordedCodebase {
   summary: CodebaseFindings;
+  branchFindings: RecordedBranchFindings[];
   scanFindings: RecordedScanFindings[];
 }
 
@@ -89,6 +104,7 @@ interface CodebasePages {
 
 function openedScansOf(
   summary: CodebaseFindings,
+  branchFindings: readonly RecordedBranchFindings[],
   { ciPages = () => [], drillDown = false }: CodebasePages
 ): OpenedScan[] {
   if (summary.state !== "data") {
@@ -96,10 +112,17 @@ function openedScansOf(
   }
 
   const { code, image, runtime } = summary.levels;
-  const ciScans = [...code.scans, ...image.scans].map((scan) => ({
-    ref: scan.ref,
-    pages: [{}, ...ciPages(scan), ...(drillDown && scan.ownImage ? [DRILL_DOWN_PAGE] : [])],
-  }));
+  const branchScans = branchFindings.flatMap(({ output }) =>
+    output.state === "data" ? output.branches.flatMap(({ scans }) => scans) : []
+  );
+  const ciScans = [
+    ...[...code.scans, ...image.scans].map((scan) => ({
+      ref: scan.ref,
+      pages: [{}, ...ciPages(scan), ...(drillDown && scan.ownImage ? [DRILL_DOWN_PAGE] : [])],
+    })),
+    // A scan of another branch opens on its first page: "Built vs running" groups the default branch's own image.
+    ...branchScans.map((scan) => ({ ref: scan.ref, pages: [{}] })),
+  ];
 
   const containerReports = runtime.environments.flatMap((environment) =>
     environment.containers.flatMap((container): OpenedScan[] => {
@@ -138,7 +161,25 @@ async function recordScanFindings(facts: CodebaseFacts, input: ScanFindingsInput
   return { input, output };
 }
 
-/** The summary of a codebase and the pages of findings that its rows open. */
+/** Every page of the other branches of a codebase at Code and at Image. */
+async function recordBranchFindings(facts: CodebaseFacts): Promise<RecordedBranchFindings[]> {
+  const recorded: RecordedBranchFindings[] = [];
+  for (const level of CODEBASE_SCAN_LEVELS) {
+    for (let page = 0; ; page += 1) {
+      const input = { namespace: NAMESPACE, name: facts.name, level, page };
+      const output = await composeCodebaseBranchFindings(defectDojo, facts, input);
+      const branches = output.state === "data" ? ` ${output.branches.length} branches` : "";
+      console.log(`${facts.name} other branches, ${level} page ${page}: ${output.state}${branches}`);
+      recorded.push({ input, output });
+      if (output.state !== "data" || !output.hasMore) {
+        break;
+      }
+    }
+  }
+  return recorded;
+}
+
+/** The summary of a codebase, its pages of other branches and the pages of findings that its rows open. */
 async function recordCodebase(name: string, pages: CodebasePages = {}): Promise<RecordedCodebase> {
   const facts = await readCodebaseFacts(reader, { namespace: NAMESPACE, name });
   const summary = await composeCodebaseFindings(defectDojo, facts);
@@ -153,13 +194,15 @@ async function recordCodebase(name: string, pages: CodebasePages = {}): Promise<
     console.log(`${name}: ${summary.state}`);
   }
 
+  const branchFindings =
+    summary.state === "data" && summary.otherBranches.length > 0 ? await recordBranchFindings(facts) : [];
   const scanFindings: RecordedScanFindings[] = [];
-  for (const { ref, pages: refPages } of openedScansOf(summary, pages)) {
+  for (const { ref, pages: refPages } of openedScansOf(summary, branchFindings, pages)) {
     for (const page of refPages) {
       scanFindings.push(await recordScanFindings(facts, { namespace: NAMESPACE, name, scan: ref, ...page }));
     }
   }
-  return { summary, scanFindings };
+  return { summary, branchFindings, scanFindings };
 }
 
 const ownImageTrivy = (scan: CodebaseScan) => scan.ownImage && scan.ref.scanner === "Trivy Scan";
@@ -173,17 +216,6 @@ const krciGitops = await recordCodebase("krci-gitops", {
   ciPages: (scan) => (ownImageTrivy(scan) ? [{ severity: "Critical" }] : []),
 });
 
-// A codebase whose codebase tag DefectDojo does not hold: the answer names none of its facts.
-const noScanData = await composeCodebaseFindings(defectDojo, {
-  name: "no-such-app",
-  namespace: NAMESPACE,
-  defaultBranch: "main",
-  branches: ["main"],
-  ownImageNames: [],
-  environments: [],
-});
-console.log(`no-such-app: ${noScanData.state}`);
-
 const facts = await readCodebaseFacts(reader, { namespace: NAMESPACE, name: "test-go-app" });
 const outage = outageClients();
 const notConfigured = await composeCodebaseFindings(outage.notConfigured, facts);
@@ -193,9 +225,8 @@ console.log(`not configured: ${notConfigured.state}, unreachable: ${unreachable.
 const recorded = {
   testGoApp,
   krciGitops,
-  noScanData: { summary: noScanData, scanFindings: [] },
-  notConfigured: { summary: notConfigured, scanFindings: [] },
-  unreachable: { summary: unreachable, scanFindings: [] },
+  notConfigured: { summary: notConfigured, branchFindings: [], scanFindings: [] },
+  unreachable: { summary: unreachable, branchFindings: [], scanFindings: [] },
 };
 
 await writeFixtureJson(OUTPUT, recorded, [token, url]);

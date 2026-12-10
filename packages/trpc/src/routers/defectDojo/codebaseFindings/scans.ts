@@ -6,7 +6,7 @@ import {
   type DefectDojoTest,
   type DefectDojoTestsFilter,
 } from "../../../clients/defectDojo/index.js";
-import type { CodebaseFacts } from "./facts.js";
+import type { CodebaseBranchFacts, CodebaseFacts } from "./facts.js";
 import { TAG_KEY, formatTag, tagValue } from "./tags.js";
 
 /** Tags that select the CI tests of a codebase: its name and the namespace of its Codebase object. */
@@ -120,10 +120,10 @@ export function compareScans(branches: readonly string[]) {
 }
 
 /**
- * The scans of a codebase from its CI tests: the scans of a branch that has a CodebaseBranch, the default branch
- * first, as `compareScans` orders them.
+ * The scans of a codebase from its CI tests: the newest scan of each target on each branch of `facts.branches`, as
+ * `compareScans` orders them; a test of any other branch is left out.
  */
-export function buildScans(facts: CodebaseFacts, tests: readonly DefectDojoTest[]): ScanEntry[] {
+export function buildScans(facts: CodebaseBranchFacts, tests: readonly DefectDojoTest[]): ScanEntry[] {
   const isOwnImage = createOwnImageMatcher(facts);
 
   return newestScans(tests.filter((test) => facts.branches.includes(test.branchTag)))

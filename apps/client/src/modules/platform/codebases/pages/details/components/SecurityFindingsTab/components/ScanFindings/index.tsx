@@ -13,11 +13,12 @@ import { cn } from "@/core/utils/classname";
 import { DefectDojoLink } from "@/modules/platform/security/components/defectdojo/DefectDojoLink";
 import { FindingsTable } from "@/modules/platform/security/components/defectdojo/FindingsTable";
 import { SeverityFilter } from "@/modules/platform/security/components/defectdojo/SeverityFilter";
+import { DEFECTDOJO_STATE_TEXT } from "@/modules/platform/security/components/defectdojo/constants";
 import { NoFindingsBadge, UnreachableState } from "@/modules/platform/security/components/defectdojo/StateBlocks";
 import { findingsFailed, formatScanTime } from "@/modules/platform/security/components/defectdojo/utils";
 import { FINDINGS_PAGE_SIZES, NO_SCAN_DATA_MESSAGE } from "../../constants";
 import { useScanFindings } from "../../hooks/useScanFindings";
-import { findingsLayout } from "../../utils";
+import { findingsTableLevel } from "../../utils";
 
 /** What the findings of a scan need to know of it. A `CodebaseScan` fits; so does one report of a container. */
 export interface FindingsOwner {
@@ -98,7 +99,7 @@ export function ScanFindings({ codebase, scan, title }: ScanFindingsProps) {
         <div className="text-muted-foreground flex items-center gap-2 p-3 text-sm">
           {severity === undefined && !showTriaged ? (
             <>
-              <NoFindingsBadge />
+              <NoFindingsBadge label={DEFECTDOJO_STATE_TEXT.clean} />
               No active findings. Last upload {formatScanTime(scan.date)}.
             </>
           ) : (
@@ -108,7 +109,11 @@ export function ScanFindings({ codebase, scan, title }: ScanFindingsProps) {
       )}
       {result?.state === "data" && result.total > 0 && (
         <div className={cn("space-y-2", query.isPlaceholderData && "opacity-60")} aria-busy={query.isPlaceholderData}>
-          <FindingsTable findings={result.findings} level={findingsLayout(scan.ref)} caption={`Findings of ${title}`} />
+          <FindingsTable
+            findings={result.findings}
+            caption={`Findings of ${title}`}
+            {...findingsTableLevel(scan.ref)}
+          />
           {result.total > SCAN_FINDINGS_DEFAULT_PAGE_SIZE && (
             <TablePagination
               totalCount={result.total}

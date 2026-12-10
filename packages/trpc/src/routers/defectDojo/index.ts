@@ -1,5 +1,6 @@
 import { t } from "../../trpc.js";
 import {
+  getCodebaseBranchFindings,
   getCodebaseFindings,
   getCodebaseSecurityLine,
   getConnection,
@@ -16,6 +17,7 @@ import {
 } from "./procedures/index.js";
 
 export const defectDojoRouter = t.router({
+  getCodebaseBranchFindings,
   getCodebaseFindings,
   getCodebaseSecurityLine,
   getConnection,
