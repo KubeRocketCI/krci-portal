@@ -1,5 +1,6 @@
 import * as React from "react";
 import { readHorizontalScrollState } from "@/core/utils/horizontal-scroll";
+import { useOnScrollLayoutChange } from "./use-on-scroll-layout-change";
 
 /**
  * Fades for a horizontally scrollable `element`. Pass `null` while it is not mounted.
@@ -10,41 +11,13 @@ export function useScrollFades(element: HTMLElement | null) {
   const [showLeftFade, setShowLeftFade] = React.useState(false);
   const [showRightFade, setShowRightFade] = React.useState(false);
 
-  React.useEffect(() => {
-    if (!element) {
-      setShowLeftFade(false);
-      setShowRightFade(false);
-      return;
-    }
-
-    const updateFades = () => {
-      const { canScrollLeft, canScrollRight } = readHorizontalScrollState(element);
-      setShowLeftFade(canScrollLeft);
-      setShowRightFade(canScrollRight);
-    };
-
-    const resizeObserver = new ResizeObserver(updateFades);
-    const observeElementAndChildren = () => {
-      resizeObserver.disconnect();
-      resizeObserver.observe(element);
-      Array.from(element.children).forEach((child) => resizeObserver.observe(child));
-    };
-    const mutationObserver = new MutationObserver(() => {
-      observeElementAndChildren();
-      updateFades();
-    });
-
-    updateFades();
-    observeElementAndChildren();
-    mutationObserver.observe(element, { childList: true });
-    element.addEventListener("scroll", updateFades, { passive: true });
-
-    return () => {
-      element.removeEventListener("scroll", updateFades);
-      mutationObserver.disconnect();
-      resizeObserver.disconnect();
-    };
+  const updateFades = React.useCallback(() => {
+    const state = element ? readHorizontalScrollState(element) : null;
+    setShowLeftFade(state?.canScrollLeft ?? false);
+    setShowRightFade(state?.canScrollRight ?? false);
   }, [element]);
+
+  useOnScrollLayoutChange(element, updateFades);
 
   return { showLeftFade, showRightFade };
 }

@@ -25,6 +25,8 @@ export type SecurityStatusValue =
       lastUpload?: string | null;
     };
 
+export type DataStatusValue = Extract<SecurityStatusValue, { state: "data" }>;
+
 /** A line of a security tooltip. The counts lines start with the icon of their kind. */
 export interface TipLine {
   kind: VerdictKind | "plain";

@@ -1,39 +1,20 @@
 import { needsAttention, worstOf } from "@my-project/shared";
-import { KeyRound, ShieldAlert } from "lucide-react";
+import { ShieldAlert } from "lucide-react";
 import { OptionalTooltip, Tooltip } from "@/core/components/ui/tooltip";
 import { cn } from "@/core/utils/classname";
 import { CHIP_SIZE, CHIP_TOOLTIP_DELAY_MS, type ChipSize } from "../../shared/chip";
 import { CHIP_LINK_CLASS, CHIP_LINK_TEXT_CLASS, chipLinkName, type ChipLinkTarget } from "../../shared/chipLink";
 import { ChipLinkAnchor } from "../../shared/ChipLinkAnchor";
 import { SeverityCountBadge } from "../../shared/SeverityCountBadge";
-import { STATUS_WORDS } from "../constants";
+import { LOADING_STATUS_LABEL, STATUS_WORDS } from "../constants";
 import { SecretsChip } from "../SecretsChip";
 import { RetryIconButton, StatusChip } from "../StateBlocks";
 import { uploadDate } from "../utils";
+import { linesTooltip } from "./linesTooltip";
 import { normalizeStatus, secretsCount, statusTooltipLines, statusVisibleText } from "./statusCopy";
-import type { SecurityStatusValue, StatusTooltipOptions, TipLine } from "./types";
+import type { SecurityStatusValue, StatusTooltipOptions } from "./types";
 
-const LINE_ICON = { vulnerabilities: ShieldAlert, secrets: KeyRound } as const;
-
-/**
- * The body of a security tooltip: the lines of `statusTooltipLines` in the tooltip's own color, each counts line with
- * the icon of its kind. For a surface that wraps its own link and tooltip around a verdict.
- */
-export function StatusTooltipContent({ lines }: { lines: readonly TipLine[] }) {
-  return (
-    <div className="space-y-0.5 text-xs">
-      {lines.map((line, index) => {
-        const Icon = line.kind === "plain" ? null : LINE_ICON[line.kind];
-        return (
-          <p key={`${index}:${line.text}`} className="flex items-start gap-1.5">
-            {Icon ? <Icon className="mt-px size-3 shrink-0" aria-hidden /> : null}
-            <span>{line.text}</span>
-          </p>
-        );
-      })}
-    </div>
-  );
-}
+export { StatusTooltipContent } from "./StatusTooltipContent";
 
 export interface SecurityStatusProps extends Pick<
   StatusTooltipOptions,
@@ -86,17 +67,15 @@ export function SecurityStatus({
     return (
       <span
         role="status"
-        aria-label="Loading security status"
+        aria-label={LOADING_STATUS_LABEL}
         className={cn("bg-muted inline-flex w-24 shrink-0 animate-pulse rounded-full", CHIP_SIZE[size], className)}
       />
     );
   }
 
-  const tipFor = (printsDate: boolean) => {
-    if (tooltip === false) return undefined;
-    const lines = statusTooltipLines(value, { level, subject, showDate: printsDate, extraLines, whereByKind });
-    return lines.length > 0 ? <StatusTooltipContent lines={lines} /> : undefined;
-  };
+  const tipFor = (printsDate: boolean) =>
+    tooltip !== false &&
+    linesTooltip(statusTooltipLines(value, { level, subject, showDate: printsDate, extraLines, whereByKind }));
 
   if (value.state !== "data" && value.state !== "clean") {
     const retryable = value.state === "unreachable" || value.state === "loadFailed";

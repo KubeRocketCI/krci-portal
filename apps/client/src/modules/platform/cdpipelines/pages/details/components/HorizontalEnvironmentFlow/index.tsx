@@ -1,16 +1,30 @@
-import React from "react";
-import { Stage } from "@my-project/shared";
+import { Fragment, useState, type ComponentType, type MouseEvent } from "react";
+import type { PipelineEnvironmentsInput, Stage } from "@my-project/shared";
 import { Skeleton } from "@/core/components/ui/skeleton";
-import { PipelineEnvironmentCard } from "../PipelineEnvironmentCard";
-import { EnvironmentSecuritySkeleton } from "../PipelineEnvironmentCard/components/EnvironmentSecurity";
+import { cn } from "@/core/utils/classname";
+import { REVEAL_SCROLL_MARGIN_CLASS } from "@/core/utils/reveal";
+import { EnvironmentSecurity, EnvironmentSecuritySkeleton } from "../EnvironmentSecurity";
 import { HorizontalFlowConnector } from "../HorizontalFlowConnector";
+import { PipelineEnvironmentCard, type PipelineEnvironmentCardProps } from "../PipelineEnvironmentCard";
+import { SECURITY_SLOT_CLASS } from "../PipelineEnvironmentCard/constants";
+import { EdgeCueButton } from "./components/EdgeCueButton";
+import { OutageLine } from "./components/OutageLine";
+import type { EdgeCue } from "./edgeCues";
+import { revealCueTarget, useEdgeCues } from "./hooks/useEdgeCues";
+import { useEnvironmentsSecurity } from "./hooks/useEnvironmentsSecurity";
 
 const SKELETON_CARD_COUNT = 4;
+
+/**
+ * The slot of a card: it never shrinks below its basis, below which the row scrolls sideways; every slot grows by the
+ * same share of the width the connectors leave, up to its max width, so that two Environments do not make two huge cards.
+ */
+const CARD_SLOT_CLASS = "flex shrink-0 grow basis-52 max-w-xl items-stretch rounded-2xl";
 
 function EnvironmentCardSkeleton() {
   return (
     <div
-      className="border-border bg-card relative flex h-auto w-52 flex-shrink-0 flex-col items-start rounded-2xl border-2 p-4"
+      className="border-border bg-card relative flex h-auto min-w-0 flex-1 flex-col items-start rounded-2xl border-2 p-4"
       aria-hidden
     >
       <div className="absolute top-5 right-5">
@@ -27,7 +41,9 @@ function EnvironmentCardSkeleton() {
       <div className="border-border mt-3 flex w-full border-t pt-3">
         <Skeleton className="h-3 w-28" />
       </div>
-      <EnvironmentSecuritySkeleton />
+      <div className={SECURITY_SLOT_CLASS}>
+        <EnvironmentSecuritySkeleton />
+      </div>
     </div>
   );
 }
@@ -46,27 +62,45 @@ function FlowConnectorSkeleton({ isFirst = false }: { isFirst?: boolean }) {
 }
 
 interface HorizontalEnvironmentFlowProps {
-  stages: Stage[];
+  stages: readonly Stage[];
   selectedEnvironment: string | null;
+  /** The Deployment, whose one answer holds the security of every Environment of the row. */
+  input: PipelineEnvironmentsInput;
+  /** The cluster of the Environment pages the blocks open. */
+  clusterName: string;
   isLoading?: boolean;
+  /** The card around the security block: the live card on the page, a card of fixed data in a story. */
+  Card?: ComponentType<PipelineEnvironmentCardProps>;
 }
 
+/**
+ * The row of Environment cards, each with its security block. A state of the whole answer shows once above the row.
+ * While an Environment that is not fully in view holds a Critical or High vulnerability, a cue at that edge of the
+ * row says so and brings it into view.
+ */
 export function HorizontalEnvironmentFlow({
   stages,
   selectedEnvironment,
+  input,
+  clusterName,
   isLoading = false,
+  Card = PipelineEnvironmentCard,
 }: HorizontalEnvironmentFlowProps) {
+  const { security, onRetry, isRetrying } = useEnvironmentsSecurity(input);
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
+  const cues = useEdgeCues(scroller, security.attention);
+
   if (isLoading) {
     return (
       <div className="overflow-x-auto pb-2" data-tour="deployment-env-flow">
         <div className="flex items-stretch gap-0">
           {Array.from({ length: SKELETON_CARD_COUNT }).map((_, index) => (
-            <React.Fragment key={`skeleton-${index}`}>
+            <Fragment key={`skeleton-${index}`}>
               <FlowConnectorSkeleton isFirst={index === 0} />
-              <div className="relative flex items-center">
+              <div className={CARD_SLOT_CLASS}>
                 <EnvironmentCardSkeleton />
               </div>
-            </React.Fragment>
+            </Fragment>
           ))}
         </div>
       </div>
@@ -77,20 +111,47 @@ export function HorizontalEnvironmentFlow({
     return null;
   }
 
-  return (
-    <div className="overflow-x-auto pb-2" data-tour="deployment-env-flow">
-      <div className="flex items-stretch gap-0">
-        {stages.map((stage, index) => {
-          const isSelected = stage.spec.name === selectedEnvironment;
-          const isFirst = index === 0;
+  const reveal = (cue: EdgeCue, event: MouseEvent<HTMLButtonElement>) => {
+    if (scroller) revealCueTarget(scroller, cue, event);
+  };
 
-          return (
-            <div key={stage.metadata.name} className="flex items-center">
-              <HorizontalFlowConnector triggerType={stage.spec.triggerType} isFirst={isFirst} />
-              <PipelineEnvironmentCard stage={stage} isSelected={isSelected} />
-            </div>
-          );
-        })}
+  const securityOf = (stage: string) =>
+    security.outage ? null : (
+      <EnvironmentSecurity
+        status={security.statusOf(stage)}
+        params={{ ...input, clusterName, stage }}
+        scaleMax={security.scaleMax}
+      />
+    );
+
+  return (
+    <div>
+      {security.outage ? <OutageLine status={security.outage} onRetry={onRetry} isRetrying={isRetrying} /> : null}
+      {/* The padding gives the ring of a revealed card room inside the scroller, which clips; the negative margin
+          takes it back. The scroller is the flex row itself, so its end padding is part of its scroll range. The end
+          takes 2 px more: the scroll range is snapped to whole pixels, and 4 px left the 4 px ring 0.14 px short.
+          `isolate` keeps the z-index of the cues inside the row, under the fixed page header. */}
+      <div className="relative isolate -ms-1 -me-1.5 -mt-1">
+        {cues.left ? <EdgeCueButton cue={cues.left} onReveal={reveal} /> : null}
+        <div
+          ref={setScroller}
+          className="flex items-stretch overflow-x-auto ps-1 pe-1.5 pt-1 pb-2"
+          data-tour="deployment-env-flow"
+        >
+          {stages.map((stage, index) => (
+            <Fragment key={stage.metadata.name}>
+              <HorizontalFlowConnector triggerType={stage.spec.triggerType} isFirst={index === 0} />
+              <div data-environment={stage.spec.name} className={cn(CARD_SLOT_CLASS, REVEAL_SCROLL_MARGIN_CLASS)}>
+                <Card
+                  stage={stage}
+                  isSelected={stage.spec.name === selectedEnvironment}
+                  security={securityOf(stage.spec.name)}
+                />
+              </div>
+            </Fragment>
+          ))}
+        </div>
+        {cues.right ? <EdgeCueButton cue={cues.right} onReveal={reveal} /> : null}
       </div>
     </div>
   );

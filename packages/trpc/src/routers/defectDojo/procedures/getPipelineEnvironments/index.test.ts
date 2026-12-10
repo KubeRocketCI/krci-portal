@@ -15,6 +15,7 @@ import {
   createFakeDefectDojo,
   findingsOptions,
   givenCluster,
+  makeApplication,
   makeFindingsOf,
   makeNamespaceProduct,
   makeProductRuntimeTest,
@@ -221,6 +222,32 @@ describe("defectDojo.getPipelineEnvironments", () => {
       expect(shadow).toEqual({ stage: "shadow", runtime: dev.runtime });
       expect(testsRead).toHaveBeenCalledTimes(1);
       expect(countsRead).toHaveBeenCalledTimes(1);
+    });
+
+    it("reads an Environment by its Stage namespace when that namespace is not named after the Deployment and the Environment", async () => {
+      const namespace = "team-sandbox";
+      const product = makeNamespaceProduct(8, "in-cluster", namespace);
+      givenCluster([makeStage({ namespace }), makeApplication()]);
+      const defectDojo = givenTests([
+        [makeProductRuntimeTest(product, { id: 10 }), ["High"]],
+        [makeProductRuntimeTest(product, { id: 11, reportKind: "exposedsecretreport" }), ["Low"]],
+        // The namespace the names would build holds findings of its own: they are not the Environment's.
+        [makeProductRuntimeTest(DEV, { id: 12 }), ["Critical"]],
+      ]);
+      const listTests = vi.spyOn(defectDojo, "listTests");
+
+      expect(await getData()).toEqual([
+        {
+          stage: "dev",
+          runtime: expect.objectContaining({
+            state: "data",
+            url: product.url,
+            vulnerabilities: countsOf({ High: 1 }),
+            secrets: countsOf({ Low: 1 }),
+          }),
+        },
+      ]);
+      expect(listTests).toHaveBeenCalledWith({ tags: ["k8s-cluster:in-cluster", `k8s-namespace:${namespace}`] });
     });
   });
 

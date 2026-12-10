@@ -14,14 +14,18 @@ import {
   SECRETS_TRUNCATED_NOTE,
   STATUS_WORDS,
 } from "@/modules/platform/security/components/defectdojo/constants";
-import { levelCaption } from "@/modules/platform/security/components/defectdojo/copy";
+import {
+  ENVIRONMENT_CAPTION,
+  ENVIRONMENT_SUBJECT,
+  levelCaption,
+} from "@/modules/platform/security/components/defectdojo/copy";
 import { DefectDojoLink } from "@/modules/platform/security/components/defectdojo/DefectDojoLink";
 import { SecurityStatus, StatusTooltipContent } from "@/modules/platform/security/components/defectdojo/SecurityStatus";
+import { linesTooltip } from "@/modules/platform/security/components/defectdojo/SecurityStatus/linesTooltip";
 import {
   kindLine,
   statusTooltipLines,
 } from "@/modules/platform/security/components/defectdojo/SecurityStatus/statusCopy";
-import type { TipLine } from "@/modules/platform/security/components/defectdojo/SecurityStatus/types";
 import { placeLabel } from "@/modules/platform/security/components/defectdojo/utils";
 import { ChipLinkAnchor } from "@/modules/platform/security/components/shared/ChipLinkAnchor";
 import {
@@ -32,13 +36,11 @@ import {
 } from "@/modules/platform/security/components/shared/chipLink";
 import { describeCountsLine } from "@/modules/platform/security/components/shared/counts";
 import { SeverityBar } from "@/modules/platform/security/components/shared/SeverityBar";
-import { SUBJECT } from "./copy";
 import { environmentLinks } from "./environmentLinks";
 import { describeEnvironment } from "./environmentView";
 
-const CAPTION = levelCaption("runtime", `all containers of ${SUBJECT}`);
-const VULNERABILITIES_CAPTION = levelCaption("runtime", `vulnerabilities of all containers of ${SUBJECT}`);
-const SECRETS_CAPTION = levelCaption("runtime", `exposed secrets in all containers of ${SUBJECT}`);
+const VULNERABILITIES_CAPTION = levelCaption("runtime", `vulnerabilities of all containers of ${ENVIRONMENT_SUBJECT}`);
+const SECRETS_CAPTION = levelCaption("runtime", `exposed secrets in all containers of ${ENVIRONMENT_SUBJECT}`);
 
 function Note({ children }: { children: ReactNode }) {
   return <p className="text-muted-foreground text-xs">{children}</p>;
@@ -48,9 +50,6 @@ const NONE = <Note>None</Note>;
 const NO_SCAN_DATA = <Note>{DEFECTDOJO_STATE_TEXT.noScanData}</Note>;
 
 type RuntimeData = Extract<EnvironmentSummaryData["runtime"], { state: "data" }>;
-
-const barTooltip = (lines: readonly TipLine[]): ReactNode =>
-  lines.length > 0 ? <StatusTooltipContent lines={lines} /> : false;
 
 function Figure({ title, link, children }: { title: string; link: ChipLinkTarget; children: ReactNode }) {
   return (
@@ -92,7 +91,7 @@ function FindingsBars({ runtime, summary, clusterName }: FindingsBarsProps) {
     { state: "data", counts: vulnerabilities, lastUpload },
     {
       level: "runtime",
-      subject: SUBJECT,
+      subject: ENVIRONMENT_SUBJECT,
       extraLines: notRunning > 0 ? [{ kind: "plain", text: `${STATUS_WORDS.notRunning}: ${notRunning}` }] : undefined,
     }
   );
@@ -118,7 +117,7 @@ function FindingsBars({ runtime, summary, clusterName }: FindingsBarsProps) {
             counts={vulnerabilities}
             caption={VULNERABILITIES_CAPTION}
             linkFor={links.vulnerabilities.bySeverity}
-            tooltip={barTooltip(vulnerabilitiesTip)}
+            tooltip={linesTooltip(vulnerabilitiesTip)}
           />
         </Figure>
         <Figure title="Exposed secrets" link={links.secrets.all}>
@@ -157,9 +156,9 @@ export function EnvironmentSecurity({ environment, clusterName }: EnvironmentSec
           {status ? (
             <SecurityStatus
               value={status}
-              caption={CAPTION}
+              caption={ENVIRONMENT_CAPTION}
               level="runtime"
-              subject={SUBJECT}
+              subject={ENVIRONMENT_SUBJECT}
               size="md"
               showDate
               // The sentence beside the chip says what its tooltip would.
