@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { HttpNetworkError, notConfiguredError } from "@my-project/trpc";
 import { k8sApiError } from "@my-project/trpc/__mocks__/k8sApiError.js";
+import { matchesSelector } from "./__fixtures__/labelSelector.js";
 import {
   INTERNAL,
   pageOf,
@@ -108,14 +109,6 @@ function pipelineRunObject(run: RunFixture): Json {
       ...(run.completionTime ? { completionTime: run.completionTime } : {}),
     },
   };
-}
-
-function matchesSelector(labels: Record<string, string>, selector?: string) {
-  if (!selector) return true;
-  return selector.split(",").every((term) => {
-    const [key, value] = term.split("=");
-    return labels[key] === value;
-  });
 }
 
 interface BranchFixture {

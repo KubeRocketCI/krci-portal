@@ -528,6 +528,18 @@ describe("pipelineRun.build", () => {
 
       expect(k8s.createResource).not.toHaveBeenCalled();
     });
+
+    it("the tRPC client gets the public build_in_progress message with the PipelineRun and its namespace", async () => {
+      const running = makeBranchRun("running");
+      primeK8sClient({ pipelineRuns: [running] });
+
+      const caller = createCaller(mockContext);
+      await expect(caller.pipelineRun.build(buildInput({ branch: BRANCH }))).rejects.toMatchObject({
+        message:
+          `A build of this Branch is in progress: the PipelineRun ${running.metadata.name} in the namespace ${NAMESPACE}. ` +
+          "Start a new build after this PipelineRun ends.",
+      });
+    });
   });
 
   describe("fail-closed lists", () => {

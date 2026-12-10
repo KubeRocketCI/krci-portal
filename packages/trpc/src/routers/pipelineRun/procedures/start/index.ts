@@ -1,18 +1,16 @@
 import {
   createPipelineRunDraftFromPipeline,
   k8sPipelineConfig,
-  k8sPipelineRunConfig,
   k8sTriggerTemplateConfig,
   type Pipeline,
-  type PipelineRun,
   type TriggerTemplate,
 } from "@my-project/shared";
 import { startOutputSchema } from "../../../../schemas/pipelineRunStartOutput.js";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { K8sClient } from "../../../../clients/k8s/index.js";
+import { createLiveRun } from "../../../../facades/pipelineRun/liveStore.js";
 import { ERROR_K8S_CLIENT_NOT_INITIALIZED } from "../../../k8s/errors/index.js";
-import { handleK8sError } from "../../../k8s/utils/handleK8sError/index.js";
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
 import { tektonInputSchemas } from "../../../../schemas/tektonInput.js";
 import { getTriggerTemplateLabel, prepareStartDraft, projectPipelineRunRow } from "../../helpers.js";
@@ -96,12 +94,7 @@ export const pipelineRunStartProcedure = protectedProcedure
       };
     }
 
-    let created: PipelineRun;
-    try {
-      created = (await k8sClient.createResource(k8sPipelineRunConfig, input.namespace, draft)) as PipelineRun;
-    } catch (error) {
-      throw handleK8sError(error);
-    }
+    const created = await createLiveRun(k8sClient, input.namespace, draft);
 
     return {
       kind: "created",

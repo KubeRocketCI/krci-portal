@@ -259,4 +259,78 @@ describe("generated document", () => {
 
     expect(paramsSchema["x-krci-managed-params"]).toEqual([...BUILD_MANAGED_PARAM_NAMES]);
   });
+
+  it("has the contract version 1.1.0", () => {
+    expect(buildOpenApiDocument(EMPTY_FRAGMENT).info.version).toBe("1.1.0");
+  });
+
+  it("takes project in the build request and keeps codebase as a deprecated alias, neither required", () => {
+    const schema = buildOperation(generate()).requestBody.content["application/json"].schema as {
+      properties: Record<string, Record<string, unknown>>;
+      required?: string[];
+    };
+
+    expect(schema.properties.project).toMatchObject({ type: "string" });
+    expect(schema.properties.codebase).toMatchObject({ type: "string", deprecated: true });
+    expect(schema.required).toEqual(["namespace"]);
+  });
+
+  type Schema = Record<string, unknown>;
+
+  const createdBuildSchema = (doc: ReturnType<typeof generate>) => {
+    const response = doc.paths?.["/v1/pipelineruns/build"]?.post?.responses?.["200"] as {
+      content: Record<string, { schema: { oneOf?: Schema[]; anyOf?: Schema[] } }>;
+    };
+    const { schema } = response.content["application/json"];
+    return (schema.oneOf ?? schema.anyOf ?? []).find(
+      (member) => (member.properties as Record<string, { enum?: string[] }>).kind.enum?.[0] === "created"
+    ) as { properties: Record<string, Schema>; required: string[] };
+  };
+
+  it("answers the deprecated row and the PipelineRun object on a created build", () => {
+    const created = createdBuildSchema(generate());
+
+    expect(created.properties.row).toMatchObject({ deprecated: true });
+    expect(Object.keys(created.properties.row.properties as Schema)).toEqual([
+      "name",
+      "status",
+      "project",
+      "pr",
+      "author",
+      "type",
+      "started",
+      "duration",
+    ]);
+    expect(Object.keys(created.properties.pipelineRun.properties as Schema)).toEqual([
+      "name",
+      "namespace",
+      "project",
+      "branch",
+      "changeNumber",
+      "changeUrl",
+      "author",
+      "type",
+      "pipeline",
+      "status",
+      "message",
+      "startTime",
+      "completionTime",
+      "commitSha",
+      "origin",
+      "portalUrl",
+    ]);
+    expect(created.required).toEqual(expect.arrayContaining(["kind", "row", "pipelineRun"]));
+  });
+
+  function closedObjects(value: unknown, at: string): string[] {
+    if (typeof value !== "object" || value === null) return [];
+    const own = (value as Schema).additionalProperties === false ? [at] : [];
+    return own.concat(Object.entries(value as Schema).flatMap(([key, child]) => closedObjects(child, `${at}/${key}`)));
+  }
+
+  it.each(["build", "start", "stop"])("the %s response has no closed object", (operation) => {
+    const response = generate().paths?.[`/v1/pipelineruns/${operation}`]?.post?.responses?.["200"];
+
+    expect(closedObjects(response, operation)).toEqual([]);
+  });
 });

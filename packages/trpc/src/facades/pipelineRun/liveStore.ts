@@ -1,12 +1,16 @@
 import {
+  isPipelineRunBlocking,
   k8sPipelineRunConfig,
   k8sTaskRunConfig,
+  pipelineRunLabels,
+  pipelineType,
   taskRunLabels,
   type KubeObjectListBase,
   type PipelineRun,
   type TaskRun,
 } from "@my-project/shared";
 import type { K8sClient } from "../../clients/k8s/index.js";
+import { rethrowOrHandleK8sError } from "../../routers/k8s/utils/handleK8sError/index.js";
 import { withPipelineRunAccess } from "../../routers/pipelineRun/apiErrors.js";
 import { getResourceOrUndefined, listCompleteOrThrow } from "../../routers/pipelineRun/lookup.js";
 
@@ -37,6 +41,37 @@ export function getLiveRun(
       async () => (await k8sClient.getResource(k8sPipelineRunConfig, name, namespace)) as PipelineRun
     )
   );
+}
+
+/**
+ * A Build run of the Branch resource `codebaseBranchName` that is in progress or cancelling, else `undefined`.
+ * List-then-create: two concurrent callers can both pass. Nothing in the platform serialises builds per Branch.
+ */
+export async function findBuildInProgress(
+  k8sClient: Pick<K8sClient, "listResource">,
+  namespace: string,
+  codebaseBranchName: string
+): Promise<PipelineRun | undefined> {
+  const runs = await withPipelineRunAccess("list", namespace, () =>
+    listCompleteOrThrow<PipelineRun>(
+      k8sClient,
+      k8sPipelineRunConfig,
+      namespace,
+      `${pipelineRunLabels.pipelineType}=${pipelineType.build},${pipelineRunLabels.codebaseBranch}=${codebaseBranchName}`
+    )
+  );
+  return runs.find((run) => isPipelineRunBlocking(run));
+}
+
+/** A 403 here is not a missing permission: ResourceQuota and admission webhooks also answer 403. */
+export async function createLiveRun(
+  k8sClient: Pick<K8sClient, "createResource">,
+  namespace: string,
+  draft: object
+): Promise<PipelineRun> {
+  return (await k8sClient
+    .createResource(k8sPipelineRunConfig, namespace, draft)
+    .catch(rethrowOrHandleK8sError)) as PipelineRun;
 }
 
 /**

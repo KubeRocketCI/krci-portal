@@ -146,6 +146,37 @@ describe("useK8sActionMutation", () => {
     expect(showToast).toHaveBeenCalledWith("foo partly done", "warning", expect.objectContaining({ id: "toast-id" }));
   });
 
+  it("adds successToastOptions of the output to the success toast", async () => {
+    const { result } = renderHook(
+      () =>
+        useK8sActionMutation<{ name: string }, { created: string }>({
+          mutationKey: "test",
+          mutationFn: async () => ({ created: "run-x7k2q" }),
+          messages: {
+            loading: ({ name }) => `Doing ${name}…`,
+            success: (_, { created }) => `${created} created`,
+            error: ({ name }) => `${name} failed`,
+          },
+          successToastOptions: (_, { created }) => ({
+            duration: 8000,
+            externalLink: { url: `https://portal.example.com/${created}`, text: "Open" },
+          }),
+          invalidationKeys: () => [],
+        }),
+      { wrapper: makeWrapper(queryClient) }
+    );
+
+    await act(async () => {
+      await result.current.mutateAsync({ name: "foo" });
+    });
+
+    expect(showToast).toHaveBeenCalledWith("run-x7k2q created", "success", {
+      duration: 8000,
+      externalLink: { url: "https://portal.example.com/run-x7k2q", text: "Open" },
+      id: "toast-id",
+    });
+  });
+
   it("dismisses the loading toast without a success toast when report is none", async () => {
     const { result } = renderHook(
       () =>

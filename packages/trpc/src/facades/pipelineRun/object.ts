@@ -22,7 +22,7 @@ const FULL_COMMIT_SHA = /^[0-9a-f]{40}$/;
 
 export type Origin = PipelineRunObject["origin"];
 
-/** The Portal writes the branch name under the commit SHA key: such a value is null. */
+/** A value that is not a full commit SHA, such as a branch name, is null. */
 function commitShaOf(run: PipelineRun): string | null {
   const value = getPipelineRunAnnotation(run, tektonResultAnnotations.gitCommitSha)?.toLowerCase();
   return value !== undefined && FULL_COMMIT_SHA.test(value) ? value : null;

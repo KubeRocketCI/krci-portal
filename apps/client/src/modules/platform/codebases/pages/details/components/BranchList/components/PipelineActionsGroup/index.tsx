@@ -33,6 +33,8 @@ import {
 } from "@/core/components/ui/dropdown-menu";
 import { Button } from "@/core/components/ui/button";
 import { useGitLabPipelineTrigger } from "@/k8s/api/integrations/gitlab/hooks/useGitLabPipelineTrigger";
+import { useClusterStore } from "@/k8s/store";
+import { useBuildPipelineRun } from "@/modules/platform/tekton/hooks/useBuildPipelineRun";
 import { GitLabBuildWithParamsDialog } from "@/modules/platform/codebases/dialogs/GitLabBuildWithParams";
 
 export function PipelineActionsGroup({
@@ -55,6 +57,8 @@ export function PipelineActionsGroup({
   const securityTriggerTemplate = securityTriggerTemplateWatch.query.data;
 
   const { triggerCreatePipelineRun } = usePipelineRunCRUD();
+  const { build: startBuild, isPending: isBuildStarting } = useBuildPipelineRun();
+  const defaultNamespace = useClusterStore((state) => state.defaultNamespace);
   const openEditorDialog = useDialogOpener(EditorYAML);
   const openGitLabParamsDialog = useDialogOpener(GitLabBuildWithParamsDialog);
 
@@ -169,16 +173,16 @@ export function PipelineActionsGroup({
 
   // Build handlers
   const onTektonBuildClick = React.useCallback(async () => {
-    if (!buildPipelineRunData) {
+    if (!codebase) {
       return;
     }
 
-    await triggerCreatePipelineRun({
-      data: {
-        pipelineRun: buildPipelineRunData,
-      },
+    await startBuild({
+      namespace: codebaseBranch.metadata.namespace || defaultNamespace,
+      project: codebase.metadata.name,
+      branch: codebaseBranch.spec.branchName,
     });
-  }, [buildPipelineRunData, triggerCreatePipelineRun]);
+  }, [startBuild, codebase, codebaseBranch, defaultNamespace]);
 
   const onGitLabBuildClick = React.useCallback(() => {
     if (!codebase) {
@@ -271,14 +275,6 @@ export function PipelineActionsGroup({
 
   const securityPipelineConfigured = !!codebaseBranch?.spec?.pipelines?.security;
 
-  // Disabled states
-  const buildButtonDisabled =
-    !pipelineRunPermissions.data.create.allowed ||
-    latestBuildIsRunning ||
-    !codebaseBranchStatusIsOk ||
-    (isGitLabCI && isGitLabLoading) ||
-    (isTektonCI && !buildPipelineRunData);
-
   const securityButtonDisabled =
     !pipelineRunPermissions.data.create.allowed ||
     latestSecurityIsRunning ||
@@ -286,10 +282,22 @@ export function PipelineActionsGroup({
     !securityPipelineConfigured ||
     (isTektonCI && !securityPipelineRunData);
 
-  // Tooltips
-  const buildButtonTooltip = (() => {
+  // A permission reason can be "": only `undefined` allows the action.
+  const buildBlockReason = (() => {
     if (!pipelineRunPermissions.data.create.allowed) {
       return pipelineRunPermissions.data.create.reason;
+    }
+
+    if (!codebaseBranchStatusIsOk) {
+      return `Codebase branch status is ${codebaseBranch?.status?.status}`;
+    }
+
+    return undefined;
+  })();
+
+  const buildWithParamsBlockReason = (() => {
+    if (buildBlockReason !== undefined) {
+      return buildBlockReason;
     }
 
     if (isGitLabCI && isGitLabLoading) {
@@ -300,10 +308,6 @@ export function PipelineActionsGroup({
       return "Latest build PipelineRun is running";
     }
 
-    if (!codebaseBranchStatusIsOk) {
-      return `Codebase branch status is ${codebaseBranch?.status?.status}`;
-    }
-
     if (isTektonCI && !buildPipelineRunData) {
       // A settled-but-empty TriggerTemplate watch is misconfiguration, not slow load;
       // "loading" would leave the button disabled behind a promise never kept.
@@ -312,11 +316,30 @@ export function PipelineActionsGroup({
         : "Build TriggerTemplate is missing or declares no resourcetemplates";
     }
 
-    return isGitLabCI ? "Trigger GitLab CI pipeline" : "Trigger build PipelineRun";
+    return undefined;
   })();
 
+  // The build procedure refuses a build while one is in progress (`build_in_progress`).
+  const tektonBuildBlockReason = (() => {
+    if (buildBlockReason !== undefined) {
+      return buildBlockReason;
+    }
+
+    if (!codebase) {
+      return "Loading the Project...";
+    }
+
+    if (isBuildStarting) {
+      return "Starting the build...";
+    }
+
+    return undefined;
+  })();
+
+  const plainBuildBlockReason = isTektonCI ? tektonBuildBlockReason : buildWithParamsBlockReason;
+
   // Determine if any action is running
-  const isBuilding = latestBuildIsRunning || (isGitLabCI && isGitLabLoading);
+  const isBuilding = latestBuildIsRunning || (isGitLabCI && isGitLabLoading) || isBuildStarting;
 
   // Show security option only for Tekton CI when security pipeline is configured
   const showSecurityOption = isTektonCI && securityPipelineConfigured;
@@ -330,8 +353,8 @@ export function PipelineActionsGroup({
           onClick: onBuildClick,
           className: "rounded-r-none border-r-0 text-secondary-dark border-secondary-dark hover:bg-secondary-dark/10",
         }}
-        allowed={!buildButtonDisabled}
-        reason={buildButtonTooltip}
+        allowed={plainBuildBlockReason === undefined}
+        reason={plainBuildBlockReason}
       >
         {isBuilding ? (
           <StatusIcon Icon={LoaderCircle} isSpinning color="#596D80" />
@@ -343,7 +366,7 @@ export function PipelineActionsGroup({
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
-            disabled={buildButtonDisabled}
+            disabled={buildWithParamsBlockReason !== undefined}
             variant="outline"
             size="sm"
             className="text-secondary-dark border-secondary-dark hover:bg-secondary-dark/10 rounded-l-none"

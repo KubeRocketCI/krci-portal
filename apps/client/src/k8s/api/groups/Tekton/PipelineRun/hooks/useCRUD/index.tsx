@@ -1,6 +1,6 @@
 import { useResourceCRUDMutation } from "@/k8s/api/hooks/useResourceCRUDMutation";
 import { useClusterStore } from "@/k8s/store";
-import { PATH_PIPELINERUN_DETAILS_FULL } from "@/modules/platform/tekton/pages/pipelinerun-details/route";
+import { pipelineRunCreatedToastOptions } from "../../utils/createdToastOptions";
 import { k8sOperation, k8sPipelineRunConfig, PipelineRun, PipelineRunDraft } from "@my-project/shared";
 import React from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -26,17 +26,11 @@ export const useCRUD = () => {
         },
         success: {
           message: "PipelineRun has been created",
-          options: {
-            duration: 8000,
-            route: {
-              to: PATH_PIPELINERUN_DETAILS_FULL,
-              params: {
-                clusterName,
-                namespace: pipelineRun.metadata.namespace || defaultNamespace,
-                name: pipelineRun.metadata.name,
-              },
-            },
-          },
+          options: pipelineRunCreatedToastOptions({
+            clusterName,
+            namespace: pipelineRun.metadata.namespace || defaultNamespace,
+            name: pipelineRun.metadata.name,
+          }),
         },
       }),
     }
