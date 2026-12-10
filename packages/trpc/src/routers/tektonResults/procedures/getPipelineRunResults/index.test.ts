@@ -1,6 +1,7 @@
 import { createMockedContext } from "../../../../__mocks__/context.js";
 import { createCaller } from "../../../../routers/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { normalizeResultToPipelineRun } from "@my-project/shared";
 
 const mockListResults = vi.fn();
 
@@ -68,6 +69,32 @@ describe("tektonResults.getPipelineRunResults", () => {
       pageToken: undefined,
       orderBy: "create_time desc",
     });
+  });
+
+  it("gives an ended run Failed for a missing summary status and Unknown for a status outside the enum", async () => {
+    const endedResult = (uid: string, status?: string) => ({
+      name: `test-ns/results/${uid}`,
+      uid,
+      create_time: "2025-01-01T00:00:00Z",
+      update_time: "2025-01-01T00:01:00Z",
+      summary: {
+        record: `test-ns/results/${uid}/records/${uid}`,
+        type: "tekton.dev/v1.PipelineRun",
+        end_time: "2025-01-01T00:05:00Z",
+        ...(status === undefined ? {} : { status }),
+      },
+    });
+    mockListResults.mockResolvedValueOnce({
+      results: [endedResult("uid-1"), endedResult("uid-2", "SKIPPED")],
+    });
+
+    const caller = createCaller(mockContext);
+    const { results } = await caller.tektonResults.getPipelineRunResults({ namespace: "test-ns" });
+
+    expect(results.map((result) => result.summary?.status)).toEqual(["UNKNOWN", "UNRECOGNIZED"]);
+    expect(
+      results.map((result) => normalizeResultToPipelineRun(result, "test-ns").status?.conditions?.[0]?.status)
+    ).toEqual(["false", "unknown"]);
   });
 
   it("should wrap user filter in parentheses and place type guard first", async () => {

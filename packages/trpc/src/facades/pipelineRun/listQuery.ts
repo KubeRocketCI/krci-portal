@@ -1,5 +1,6 @@
 import {
   buildAnnotationClause,
+  buildResultStatusClause,
   pipelineRunLabels,
   RECORD_TYPES,
   tektonResultAnnotations,
@@ -99,7 +100,7 @@ export function runHistoryFilterOf(query: RunQuery, bound?: { untilUs: number } 
       ? [buildAnnotationClause(tektonResultAnnotations.gitChangeNumber, query.changeNumber)]
       : []),
     ...(query.author !== undefined ? [buildAnnotationClause(tektonResultAnnotations.gitAuthor, query.author)] : []),
-    ...(status ? [`summary.status == ${status}`] : []),
+    ...(status ? [buildResultStatusClause([status])] : []),
     ...(bound && "after" in bound ? [afterPlaceClause(bound.after)] : []),
     ...(bound && "untilUs" in bound ? [`create_time <= timestamp(${toCELStringLiteral(isoOfUs(bound.untilUs))})`] : []),
   ].join(" && ");

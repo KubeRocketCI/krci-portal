@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import type { CELFilterViolation } from "./celFilter.js";
 import {
   buildAnnotationClause,
+  buildResultStatusClause,
   CEL_FILTER_MAX_LENGTH,
   isSafeCELStringContent,
   toCELStringLiteral,
@@ -22,6 +23,37 @@ describe("buildAnnotationClause", () => {
 
   it("throws on a key that could close the annotation index", () => {
     expect(() => buildAnnotationClause('x"] || annotations["y', "v")).toThrow();
+  });
+});
+
+describe("buildResultStatusClause", () => {
+  const ENDED_WITH_NO_STATUS = "(summary.status == UNKNOWN && summary.end_time > timestamp('1970-01-01T00:00:00Z'))";
+
+  it.each(["SUCCESS", "TIMEOUT", "CANCELLED"] as const)("gives one equality clause for %s", (status) => {
+    expect(buildResultStatusClause([status])).toBe(`summary.status == ${status}`);
+  });
+
+  it("selects for UNKNOWN also the Results with a status above the last constant", () => {
+    expect(buildResultStatusClause(["UNKNOWN"])).toBe("(summary.status == UNKNOWN || summary.status > CANCELLED)");
+  });
+
+  it("selects for FAILURE also the ended Results with status UNKNOWN", () => {
+    expect(buildResultStatusClause(["FAILURE"])).toBe(`(summary.status == FAILURE || ${ENDED_WITH_NO_STATUS})`);
+  });
+
+  it("joins the statuses in one OR group", () => {
+    expect(buildResultStatusClause(["FAILURE", "TIMEOUT"])).toBe(
+      `(summary.status == FAILURE || ${ENDED_WITH_NO_STATUS} || summary.status == TIMEOUT)`
+    );
+    expect(buildResultStatusClause(["SUCCESS", "CANCELLED"])).toBe(
+      "(summary.status == SUCCESS || summary.status == CANCELLED)"
+    );
+  });
+
+  it("gives a clause that the validator accepts", () => {
+    expect(
+      validateCELFilter(buildResultStatusClause(["UNKNOWN", "SUCCESS", "FAILURE", "TIMEOUT", "CANCELLED"]))
+    ).toEqual({ valid: true });
   });
 });
 

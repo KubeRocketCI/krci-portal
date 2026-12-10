@@ -6,11 +6,15 @@
 // Status enum for Results
 export type TektonResultStatus = "UNKNOWN" | "SUCCESS" | "FAILURE" | "TIMEOUT" | "CANCELLED";
 
+/** `UNRECOGNIZED`: `tektonResultSummarySchema` gives it to a status outside `TektonResultStatus`. Not a CEL constant. */
+export type TektonResultSummaryStatus = TektonResultStatus | "UNRECOGNIZED";
+
 // RecordSummary - high level overview of a Record
 export interface TektonResultSummary {
   record: string;
   type: string;
-  status: TektonResultStatus;
+  /** The API leaves the key out for `UNKNOWN`, the zero value. */
+  status?: TektonResultSummaryStatus;
   start_time?: string;
   end_time?: string;
   annotations?: Record<string, unknown>;

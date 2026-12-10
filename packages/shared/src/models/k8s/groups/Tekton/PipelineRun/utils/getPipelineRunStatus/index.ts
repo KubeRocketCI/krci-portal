@@ -13,8 +13,8 @@ import { isHistoryPipelineRun } from "../isHistoryPipelineRun/index.js";
  * True with a cancel reason is still `succeeded`.
  * A live run with no condition is `in-progress`. Tekton's `IsDone` treats a
  * nil condition as Unknown.
- * An archived record (`isHistoryPipelineRun`) with Unknown is `unknown`.
- * Tekton Results could not map its summary.
+ * An archived record (`isHistoryPipelineRun`) with Unknown is `unknown`:
+ * a Result summary with status UNKNOWN and no end time (`resultStatusOf`).
  */
 export const getPipelineRunStatus = (pipelineRun: PipelineRun | undefined): PipelineRunStatusResult => {
   const condition = pipelineRun?.status?.conditions?.find((c) => c.type === "Succeeded");

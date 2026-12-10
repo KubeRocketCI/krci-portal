@@ -5,6 +5,7 @@ import {
   normalizeHistoryTaskRuns,
   normalizeHistoryCustomRun,
   normalizeResultToPipelineRun,
+  resultStatusOf,
 } from "./adapters.js";
 import type { DecodedPipelineRun, DecodedTaskRun, TektonResult } from "./types.js";
 import { tektonResultAnnotations } from "./annotations.js";
@@ -567,6 +568,49 @@ const mockTektonResult: TektonResult = {
   },
 };
 
+describe("resultStatusOf", () => {
+  const summary = mockTektonResult.summary!;
+
+  it.each(["SUCCESS", "FAILURE", "TIMEOUT", "CANCELLED"] as const)(
+    "keeps %s with and without an end time",
+    (status) => {
+      expect(resultStatusOf({ ...summary, status })).toBe(status);
+      expect(resultStatusOf({ ...summary, status, end_time: undefined })).toBe(status);
+    }
+  );
+
+  it("gives FAILURE for UNKNOWN with an end time", () => {
+    expect(resultStatusOf({ ...summary, status: "UNKNOWN" })).toBe("FAILURE");
+  });
+
+  it("gives FAILURE for a summary with no status key and an end time, as the API sends UNKNOWN", () => {
+    const { record, type, start_time, end_time } = summary;
+
+    expect(resultStatusOf({ record, type, start_time, end_time })).toBe("FAILURE");
+  });
+
+  it.each([undefined, "", "1970-01-01T00:00:00Z", "not a time"])("keeps UNKNOWN for the end time %o", (end_time) => {
+    expect(resultStatusOf({ ...summary, status: "UNKNOWN", end_time })).toBe("UNKNOWN");
+  });
+
+  it("gives UNKNOWN for a Result with no summary", () => {
+    expect(resultStatusOf(undefined)).toBe("UNKNOWN");
+  });
+
+  it.each(["SKIPPED", "UNRECOGNIZED"])(
+    "keeps the status %s, which is not in the enum, with an end time: the FAILURE clause does not select it",
+    (status) => {
+      const newer = { ...summary, status } as unknown as TektonResult["summary"];
+
+      expect(resultStatusOf(newer)).toBe(status);
+      expect(
+        normalizeResultToPipelineRun({ ...mockTektonResult, summary: newer }, "edp-delivery").status?.conditions?.[0]
+          ?.status
+      ).toBe("unknown");
+    }
+  );
+});
+
 describe("normalizeResultToPipelineRun", () => {
   it("should map SUCCESS status to succeeded condition", () => {
     const result = normalizeResultToPipelineRun(mockTektonResult, "edp-delivery");
@@ -625,10 +669,25 @@ describe("normalizeResultToPipelineRun", () => {
     );
   });
 
-  it("should render UNKNOWN status as a terminal, neutral condition (never running)", () => {
-    const unknownResult: TektonResult = {
+  it("should map UNKNOWN status with an end time to failed condition", () => {
+    const endedResult: TektonResult = {
       ...mockTektonResult,
       summary: { ...mockTektonResult.summary!, status: "UNKNOWN" },
+    };
+    const result = normalizeResultToPipelineRun(endedResult, "edp-delivery");
+
+    expect(result.status?.conditions?.[0]).toEqual(
+      expect.objectContaining({
+        status: "false",
+        reason: "failed",
+      })
+    );
+  });
+
+  it("should render UNKNOWN status with no end time as a terminal, neutral condition (never running)", () => {
+    const unknownResult: TektonResult = {
+      ...mockTektonResult,
+      summary: { ...mockTektonResult.summary!, status: "UNKNOWN", end_time: undefined },
     };
     const result = normalizeResultToPipelineRun(unknownResult, "edp-delivery");
 

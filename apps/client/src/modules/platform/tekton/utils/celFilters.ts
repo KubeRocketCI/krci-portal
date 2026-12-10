@@ -60,19 +60,6 @@ export function buildNameSearchFilter(searchTerm: string): string | undefined {
 }
 
 // ---------------------------------------------------------------------------
-// Status filter (for Results table queries).
-// Tekton Results stores status in the top-level `summary.status` field using
-// its own proto enum, compared as int (string literals cause a CEL type
-// error). The mapping from PipelineRun phase to enum ints, and the decision
-// of which phases apply to history at all, live in `pipelineRunStatusFilter.ts`.
-// ---------------------------------------------------------------------------
-
-/** Build a CEL clause on `summary.status` from a list of proto enum integers. */
-export function buildSummaryStatusClause(ints: readonly number[]): string {
-  return wrapOr(ints.map((n) => `summary.status == ${n}`));
-}
-
-// ---------------------------------------------------------------------------
 // Pipeline type filter (for Results table queries).
 // The pipeline type is stored as the `app.edp.epam.com/pipelinetype` annotation.
 // ---------------------------------------------------------------------------

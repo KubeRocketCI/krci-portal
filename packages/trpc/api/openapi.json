@@ -213,7 +213,8 @@
                                   "SUCCESS",
                                   "FAILURE",
                                   "TIMEOUT",
-                                  "CANCELLED"
+                                  "CANCELLED",
+                                  "UNRECOGNIZED"
                                 ],
                                 "default": "UNKNOWN"
                               },

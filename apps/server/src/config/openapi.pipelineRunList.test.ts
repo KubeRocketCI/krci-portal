@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
+import type { TektonResultStatus } from "@my-project/shared";
 import { HttpNetworkError, notConfiguredError } from "@my-project/trpc";
 import { k8sApiError } from "@my-project/trpc/__mocks__/k8sApiError.js";
 import { matchesSelector } from "./__fixtures__/labelSelector.js";
@@ -68,7 +69,11 @@ interface RunFixture {
 }
 
 interface ArchiveFixture extends RunFixture {
-  status: "SUCCESS" | "FAILURE" | "TIMEOUT" | "CANCELLED" | "UNKNOWN";
+  /**
+   * `UNKNOWN` is the zero value: the Result summary has no `status` key.
+   * A number is a value outside the enum: the API gives it as a number.
+   */
+  status: TektonResultStatus | number;
   /** Result `create_time`: the run history creates the Result when the first Task ends. */
   createTime?: string;
 }
@@ -212,7 +217,8 @@ interface FakeResult {
 /**
  * Fake run history at the Tekton Results client boundary. It applies the
  * clauses of a filter, `create_time desc` order and the pages of `pageOf`;
- * an unknown clause fails the request, as the server does.
+ * an unknown clause fails the request, as the server does. A Result with no
+ * end time fails the `summary.end_time` clause, as a NULL does in SQL.
  */
 class FakeRunHistory {
   state: "ready" | "notConfigured" | "unreachable" = "ready";
@@ -240,7 +246,7 @@ class FakeRunHistory {
         summary: {
           record: `${namespace}/results/res-${run.name}/records/rec-${run.name}`,
           type: "tekton.dev/v1.PipelineRun",
-          status: run.status,
+          ...(run.status === "UNKNOWN" ? {} : { status: run.status }),
           start_time: run.startTime,
           end_time: run.completionTime,
         },
@@ -328,6 +334,15 @@ function splitTop(expr: string, separator: string): string[] {
   return [...parts, expr.slice(start)];
 }
 
+/** Tekton Results CEL compares `summary.status` as the number of the proto enum. */
+const RESULT_STATUS_NUMBER: Record<TektonResultStatus, number> = {
+  UNKNOWN: 0,
+  SUCCESS: 1,
+  FAILURE: 2,
+  TIMEOUT: 3,
+  CANCELLED: 4,
+};
+
 function matchesExpr(result: FakeResult, expr: string): boolean {
   const or = splitTop(expr, " || ");
   if (or.length > 1) return or.some((part) => matchesExpr(result, part));
@@ -340,8 +355,21 @@ function matchesExpr(result: FakeResult, expr: string): boolean {
   if (annotation) return result.annotations[annotation[1]] === annotation[2];
   const type = /^summary\.type == '([^']*)'$/.exec(expr);
   if (type) return result.summary.type === type[1];
-  const status = /^summary\.status == ([A-Z]+)$/.exec(expr);
-  if (status) return result.summary.status === status[1];
+  const status = /^summary\.status (==|>) ([A-Z]+)$/.exec(expr);
+  if (status && status[2] in RESULT_STATUS_NUMBER) {
+    const stored = result.summary.status ?? "UNKNOWN";
+    const value =
+      typeof stored === "number"
+        ? stored
+        : RESULT_STATUS_NUMBER[stored as TektonResultStatus];
+    const constant = RESULT_STATUS_NUMBER[status[2] as TektonResultStatus];
+    return status[1] === "==" ? value === constant : value > constant;
+  }
+  const ended = /^summary\.end_time > timestamp\('([^']+)'\)$/.exec(expr);
+  if (ended) {
+    const endTime = result.summary.end_time as string | undefined;
+    return endTime !== undefined && usOf(endTime) > usOf(ended[1]);
+  }
   const time = /^create_time (<|<=|==|>) timestamp\('([^']+)'\)$/.exec(expr);
   if (time) {
     const [created, bound] = [usOf(result.create_time), usOf(time[2])];
@@ -772,6 +800,117 @@ describe("GET /rest/v1/pipelineruns: other filters", () => {
     expect(history.pageSizes).toHaveLength(pageSizes);
   });
 
+  describe("each status value", () => {
+    const live = (
+      name: string,
+      created: string,
+      fields: Partial<RunFixture> = {}
+    ) => reviewRun(name, { sha: SHA_NEW, created, ...fields });
+    const archivedReview = (
+      name: string,
+      created: string,
+      fields: Pick<ArchiveFixture, "status" | "completionTime">
+    ): ArchiveFixture => ({
+      ...reviewRun(name, { sha: SHA_OLD, created }),
+      ...fields,
+    });
+    const END = "2026-12-10T09:30:00Z";
+
+    beforeEach(() => {
+      const noPipeline = live("live-no-pipeline", "2026-12-10T11:04:00Z", {
+        condition: { status: "False", reason: "CouldntGetPipeline" },
+        completionTime: "2026-12-10T11:04:01Z",
+      });
+      cluster.add(
+        live("live-pending", "2026-12-10T11:07:00Z"),
+        live("live-running", "2026-12-10T11:06:00Z", {
+          condition: { status: "Unknown", reason: "Running" },
+        }),
+        live("live-cancelling", "2026-12-10T11:05:00Z", {
+          condition: { status: "Unknown", reason: "Cancelled" },
+        }),
+        noPipeline
+      );
+      history.archive(
+        { ...noPipeline, status: "UNKNOWN" },
+        archivedReview("old-succeeded", "2026-12-10T09:07:00Z", {
+          status: "SUCCESS",
+          completionTime: END,
+        }),
+        archivedReview("old-failed", "2026-12-10T09:06:00Z", {
+          status: "FAILURE",
+          completionTime: END,
+        }),
+        archivedReview("old-failed-no-end-time", "2026-12-10T09:05:00Z", {
+          status: "FAILURE",
+        }),
+        archivedReview("old-timeout", "2026-12-10T09:04:00Z", {
+          status: "TIMEOUT",
+          completionTime: END,
+        }),
+        archivedReview("old-cancelled", "2026-12-10T09:03:00Z", {
+          status: "CANCELLED",
+          completionTime: END,
+        }),
+        archivedReview("old-no-pipeline", "2026-12-10T09:02:00Z", {
+          status: "UNKNOWN",
+          completionTime: END,
+        }),
+        archivedReview("old-no-end-time", "2026-12-10T09:01:00Z", {
+          status: "UNKNOWN",
+        }),
+        archivedReview("old-status-outside-enum", "2026-12-10T09:00:00Z", {
+          status: 5,
+          completionTime: END,
+        })
+      );
+    });
+
+    it.each([
+      ["Pending", ["live-pending"]],
+      ["Running", ["live-running"]],
+      ["Cancelling", ["live-cancelling"]],
+      ["Succeeded", ["old-succeeded"]],
+      [
+        "Failed",
+        [
+          "live-no-pipeline",
+          "old-failed",
+          "old-failed-no-end-time",
+          "old-no-pipeline",
+        ],
+      ],
+      ["Timeout", ["old-timeout"]],
+      ["Cancelled", ["old-cancelled"]],
+      ["Unknown", ["old-no-end-time", "old-status-outside-enum"]],
+    ])(
+      "gives to the %s filter the runs that the list shows with that status",
+      async (status, expected) => {
+        const all = (await list({ limit: 50 })).json() as ListBody;
+        const filtered = (await list({ status, limit: 50 })).json() as ListBody;
+
+        expect(filtered.items.map((item) => item.name)).toEqual(expected);
+        expect(
+          all.items
+            .filter((item) => item.status === status)
+            .map((item) => item.name)
+        ).toEqual(expected);
+      }
+    );
+
+    it("gives the live copy of a run that failed with no summary status once, to the Failed filter", async () => {
+      const failed = (
+        await list({ status: "Failed", limit: 50 })
+      ).json() as ListBody;
+
+      expect(
+        failed.items
+          .filter((item) => item.name === "live-no-pipeline")
+          .map((item) => item.origin)
+      ).toEqual(["live"]);
+    });
+  });
+
   it("selects by author, type, deployment and Environment", async () => {
     const deploy = (name: string, environment: string): RunFixture => ({
       name,
@@ -985,7 +1124,11 @@ describe("GET /rest/v1/pipelineruns: pages", () => {
     );
   });
 
-  function archiveInOneMs(count: number, name: (i: number) => string) {
+  function archiveInOneMs(
+    count: number,
+    name: (i: number) => string,
+    endedAs?: (i: number) => TektonResultStatus
+  ) {
     for (let i = 0; i < count; i++) {
       history.archive({
         ...reviewRun(name(i), {
@@ -993,7 +1136,9 @@ describe("GET /rest/v1/pipelineruns: pages", () => {
           created: "2026-12-10T09:00:00Z",
         }),
         createTime: `2026-12-10T10:00:00.123${String(i).padStart(3, "0")}Z`,
-        status: "SUCCESS",
+        ...(endedAs
+          ? { completionTime: "2026-12-10T10:00:01Z", status: endedAs(i) }
+          : { status: "SUCCESS" }),
       });
     }
   }
@@ -1133,6 +1278,43 @@ describe("GET /rest/v1/pipelineruns: pages", () => {
         (_, i) => `run-dup-${String(i).padStart(2, "0")}`
       ),
     ]);
+  });
+
+  const endedName = (i: number) => `run-ended-${String(i).padStart(2, "0")}`;
+
+  it("gives each failed run once to the Failed filter when 12 Results with and without a summary status have one millisecond", async () => {
+    archiveInOneMs(12, endedName, (i) => (i % 2 === 0 ? "UNKNOWN" : "FAILURE"));
+    history.archive({
+      ...reviewRun("run-passed", {
+        sha: SHA_OLD,
+        created: "2026-12-10T09:00:00Z",
+      }),
+      createTime: "2026-12-10T10:00:00.123500Z",
+      completionTime: "2026-12-10T10:00:01Z",
+      status: "SUCCESS",
+    });
+
+    const pages = await allPages({ status: "Failed", limit: 1 });
+
+    expect(pages.flat()).toEqual(
+      Array.from({ length: 12 }, (_, i) => endedName(11 - i))
+    );
+  });
+
+  it("gives the Unknown filter the run with no end time after 55 ended runs with no summary status", async () => {
+    archiveInOneMs(55, endedName, () => "UNKNOWN");
+    history.archive({
+      ...reviewRun("run-no-end-time", {
+        sha: SHA_OLD,
+        created: "2026-12-10T08:00:00Z",
+      }),
+      status: "UNKNOWN",
+    });
+
+    const pages = await allPages({ status: "Unknown", limit: 1 });
+
+    expect(pages.flat()).toEqual(["run-no-end-time"]);
+    expect(pages.length).toBeGreaterThan(1);
   });
 
   it("finds the newer copy of each name when another name has 1100 newer copies", async () => {

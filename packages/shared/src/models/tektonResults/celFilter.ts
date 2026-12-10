@@ -9,6 +9,7 @@
  */
 
 import { RECORD_TYPES } from "./constants.js";
+import type { TektonResultStatus } from "./types.js";
 
 /** Maximum accepted filter length in characters. */
 export const CEL_FILTER_MAX_LENGTH = 8192;
@@ -172,4 +173,22 @@ export function buildAnnotationClause(annotationKey: string, value: string): str
     throw new Error(`annotation key cannot be rendered in a CEL index: it contains ${UNSAFE_CONTENT_DESCRIPTION}`);
   }
   return `annotations["${annotationKey}"] == ${toCELStringLiteral(value)}`;
+}
+
+/** Tekton Results CEL has no NULL test: a comparison with a NULL `end_time` selects no Result, also under `!`. */
+const RESULT_ENDED_CLAUSE = `summary.end_time > timestamp(${toCELStringLiteral("1970-01-01T00:00:00Z")})`;
+
+/** `CANCELLED` is the last status constant of Tekton Results CEL: a status of a newer Tekton Results is above it. */
+const RESULT_STATUS_CLAUSES: Partial<Record<TektonResultStatus, string[]>> = {
+  FAILURE: ["summary.status == FAILURE", `(summary.status == UNKNOWN && ${RESULT_ENDED_CLAUSE})`],
+  UNKNOWN: ["summary.status == UNKNOWN", "summary.status > CANCELLED"],
+};
+
+/**
+ * CEL clause on the Result summary: the Results whose list status (`normalizeResultToPipelineRun`) is one of
+ * `statuses`. `UNKNOWN` also selects the ended Results that `resultStatusOf` gives `FAILURE`; the caller drops them.
+ */
+export function buildResultStatusClause(statuses: readonly [TektonResultStatus, ...TektonResultStatus[]]): string {
+  const clauses = statuses.flatMap((status) => RESULT_STATUS_CLAUSES[status] ?? [`summary.status == ${status}`]);
+  return clauses.length === 1 ? clauses[0] : `(${clauses.join(" || ")})`;
 }

@@ -1,6 +1,5 @@
-import { pipelineRunPhase, PipelineRunPhase } from "@my-project/shared";
+import { buildResultStatusClause, pipelineRunPhase, PipelineRunPhase } from "@my-project/shared";
 import { FilterTypeWithOptionAll } from "@/k8s/types";
-import { buildSummaryStatusClause } from "./celFilters";
 
 /** `cancelling` is folded into the `cancelled` option; `unknown` never appears in the UI. */
 export const nonSelectableStatusPhases = ["cancelling", "unknown"] as const satisfies readonly PipelineRunPhase[];
@@ -38,21 +37,11 @@ export function normalizePipelineRunStatusFilterValue(raw: string | undefined): 
     : "all";
 }
 
-/**
- * Maps PipelineRun phases to Tekton Results proto enum integers.
- * Proto RecordSummary.Status: UNKNOWN=0, SUCCESS=1, FAILURE=2, TIMEOUT=3, CANCELLED=4.
- */
-const RESULT_STATUS_INTS = {
-  succeeded: [1],
-  failed: [2, 3],
-  cancelled: [4],
-} as const satisfies Record<string, readonly number[]>;
-
 /** Resolution of a `PipelineRunStatusFilterValue` into the live and history query rules it implies. */
 export interface PipelineRunStatusFilterResolution {
   /** Phases a live (watched) PipelineRun must have. `undefined` means no restriction. */
   livePhases: ReadonlySet<PipelineRunPhase> | undefined;
-  /** CEL clause on `summary.status` for the Tekton Results history query. `undefined` means no restriction. */
+  /** CEL clause on the Result summary for the Tekton Results history query. `undefined` means no restriction. */
   historyFilter: string | undefined;
   /** Whether the history query should run at all for this value. */
   historyEnabled: boolean;
@@ -64,8 +53,7 @@ function resolve(value: PipelineRunStatusFilterValue): PipelineRunStatusFilterRe
       return { livePhases: undefined, historyFilter: undefined, historyEnabled: true };
 
     case "in-progress":
-      // Tekton Results holds only archived runs, so history can never contribute
-      // one; an archived run with an unfinalized summary would render as running.
+      // Tekton Results holds only ended runs: no history query.
       return {
         livePhases: new Set([pipelineRunPhase["in-progress"]]),
         historyFilter: undefined,
@@ -75,14 +63,14 @@ function resolve(value: PipelineRunStatusFilterValue): PipelineRunStatusFilterRe
     case "succeeded":
       return {
         livePhases: new Set([pipelineRunPhase.succeeded]),
-        historyFilter: buildSummaryStatusClause(RESULT_STATUS_INTS.succeeded),
+        historyFilter: buildResultStatusClause(["SUCCESS"]),
         historyEnabled: true,
       };
 
     case "failed":
       return {
         livePhases: new Set([pipelineRunPhase.failed]),
-        historyFilter: buildSummaryStatusClause(RESULT_STATUS_INTS.failed),
+        historyFilter: buildResultStatusClause(["FAILURE", "TIMEOUT"]),
         historyEnabled: true,
       };
 
@@ -91,7 +79,7 @@ function resolve(value: PipelineRunStatusFilterValue): PipelineRunStatusFilterRe
       // reason) and the live wind-down phase (Unknown + a cancel reason).
       return {
         livePhases: new Set([pipelineRunPhase.cancelled, pipelineRunPhase.cancelling]),
-        historyFilter: buildSummaryStatusClause(RESULT_STATUS_INTS.cancelled),
+        historyFilter: buildResultStatusClause(["CANCELLED"]),
         historyEnabled: true,
       };
 
