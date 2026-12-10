@@ -19,7 +19,18 @@ import { tektonInputSchemas } from "../../../../schemas/tektonInput.js";
  */
 export const getTaskRunLogsProcedure = protectedProcedure
   .meta({
-    openapi: { method: "GET", path: "/v1/task-runs/{resultUid}/logs", protect: true, tags: ["tekton-results"] },
+    openapi: {
+      method: "GET",
+      path: "/v1/task-runs/{resultUid}/logs",
+      protect: true,
+      tags: ["tekton-results"],
+      deprecated: true,
+      summary: "Deprecated: use GET /v1/pipelineruns/{name}/logs",
+      description:
+        "Deprecated: `GET /v1/pipelineruns/{name}/logs` reads the log of a Task or a Step. The new routes take " +
+        "the PipelineRun name, which `GET /v1/pipelineruns` gives, and the Task name, which " +
+        "`GET /v1/pipelineruns/{name}` gives.",
+    },
   })
   .input(
     z.object({

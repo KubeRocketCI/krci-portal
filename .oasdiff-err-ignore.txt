@@ -1,0 +1,9 @@
+POST /v1/pipelineruns/build added `subschema #1, subschema #2` to the response body `oneOf` list for the response status `200`
+POST /v1/pipelineruns/start added `subschema #1, subschema #2` to the response body `oneOf` list for the response status `200`
+GET /v1/sca/components for the `query` request parameter `pageNumber`, the min was set to `1.00`
+GET /v1/sca/components for the `query` request parameter `pageSize`, the min was set to `1.00`
+GET /v1/sca/components for the `query` request parameter `pageNumber`, the `type` was changed from `string` to `integer`
+GET /v1/sca/components for the `query` request parameter `pageSize`, the `type` was changed from `string` to `integer`
+GET /v1/sca/components the response body was restructured into a oneOf, so a field that was previously guaranteed may no longer be present
+GET /v1/sca/findings the response body was restructured into a oneOf, so a field that was previously guaranteed may no longer be present
+GET /v1/sca/findings removed the enum constraint from the `items/items/analysis/state` response property for the response status `200`
