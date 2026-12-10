@@ -7,13 +7,17 @@ import { validateCELFilter } from "@my-project/shared";
  * characters prevents CEL injection when values are interpolated into filter
  * expressions and bounds the surface accepted at the tRPC boundary.
  */
+const DNS_LABEL = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
+
+export const MAX_LABEL_VALUE_LENGTH = 63;
+
 export const tektonInputSchemas = {
   /** RFC 1123 DNS label: lowercase alphanumeric + hyphens, 1-253 chars */
-  k8sName: z
-    .string()
-    .min(1)
-    .max(253)
-    .regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/, "Invalid Kubernetes resource name"),
+  k8sName: z.string().min(1).max(253).regex(DNS_LABEL, "Invalid Kubernetes resource name"),
+  /** Also a valid label value: a PipelineRun label holds the name. */
+  dnsLabel: z.string().min(1).max(MAX_LABEL_VALUE_LENGTH).regex(DNS_LABEL, "Invalid name"),
+  /** Git branch name, not a Kubernetes name: `/` is legal and common. */
+  gitBranchName: z.string().min(1).max(253),
   /** RFC 1123 DNS subdomain, the name rule of a PipelineRun: DNS labels joined by dots, 1-253 chars */
   k8sSubdomainName: z
     .string()
@@ -21,11 +25,7 @@ export const tektonInputSchemas = {
     .max(253)
     .regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/, "Invalid Kubernetes resource name"),
   /** K8s namespace: same as DNS label */
-  namespace: z
-    .string()
-    .min(1)
-    .max(253)
-    .regex(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/, "Invalid namespace"),
+  namespace: z.string().min(1).max(253).regex(DNS_LABEL, "Invalid namespace"),
   /** UUID v4 format */
   uuid: z.string().uuid("Invalid UUID"),
   /** Step name: lowercase alphanumeric + hyphens, max 63 chars (K8s container name limit) */

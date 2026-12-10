@@ -1,14 +1,10 @@
 import {
   ciTool,
-  codebaseBranchLabels,
   createBuildPipelineRunDraft,
-  k8sCodebaseBranchConfig,
-  k8sCodebaseConfig,
   k8sGitServerConfig,
   k8sPipelineConfig,
   k8sTriggerTemplateConfig,
   triggerTemplateName,
-  type Codebase,
   type CodebaseBranch,
   type GitServer,
   type Pipeline,
@@ -18,7 +14,7 @@ import {
 import { TRPCError } from "@trpc/server";
 import { K8sClient } from "../../clients/k8s/index.js";
 import { validationCause } from "../../utils/restErrorReason/index.js";
-import { getResourceOrThrowNotFound, getResourceOrUndefined, listCompleteOrThrow } from "./lookup.js";
+import { findCodebaseBranch, getCodebase, getResourceOrThrowNotFound, getResourceOrUndefined } from "./lookup.js";
 
 export interface ResolveBuildDraftInput {
   namespace: string;
@@ -45,11 +41,7 @@ export async function resolveBuildDraft(
   k8sClient: K8sClient,
   { namespace, codebase: codebaseName, branch }: ResolveBuildDraftInput
 ): Promise<ResolvedBuildDraft> {
-  const codebase = await getResourceOrThrowNotFound<Codebase>(
-    () => k8sClient.getResource(k8sCodebaseConfig, codebaseName, namespace) as Promise<Codebase>,
-    `codebase '${codebaseName}' not found`,
-    { reason: "codebase_not_found", params: { project: codebaseName, namespace } }
-  );
+  const codebase = await getCodebase(k8sClient, namespace, codebaseName);
 
   // GitLab CI codebases build through GitFusion, which has no REST route yet.
   if (codebase.spec.ciTool === ciTool.gitlab) {
@@ -70,37 +62,7 @@ export async function resolveBuildDraft(
     });
   }
 
-  // CodebaseBranch metadata.name is unpredictable: the portal appends a random
-  // suffix, manifests do not. Match on spec.branchName within the codebase's
-  // branches.
-  const codebaseBranches = await listCompleteOrThrow<CodebaseBranch>(
-    k8sClient,
-    k8sCodebaseBranchConfig,
-    namespace,
-    `${codebaseBranchLabels.codebase}=${codebaseName}`
-  );
-
-  const matchingBranches = codebaseBranches.filter((item) => item.spec?.branchName === branchName);
-
-  if (matchingBranches.length === 0) {
-    throw new TRPCError({
-      code: "NOT_FOUND",
-      message: `branch '${branchName}' of codebase '${codebaseName}' not found`,
-      cause: validationCause("codebase_branch_not_found", { project: codebaseName, branch: branchName }),
-    });
-  }
-
-  // Two CodebaseBranches claiming one git branch is a platform defect; either
-  // choice could build the wrong one. Fail closed.
-  if (matchingBranches.length > 1) {
-    throw new TRPCError({
-      code: "CONFLICT",
-      message: `branch '${branchName}' of codebase '${codebaseName}' matches more than one CodebaseBranch`,
-      cause: validationCause("codebase_branch_ambiguous", { project: codebaseName, branch: branchName }),
-    });
-  }
-
-  const codebaseBranch = matchingBranches[0];
+  const codebaseBranch = await findCodebaseBranch(k8sClient, namespace, codebaseName, branchName);
   const buildPipelineName = codebaseBranch.spec?.pipelines?.build;
 
   if (!buildPipelineName) {

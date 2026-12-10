@@ -1,14 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import Fastify, { type FastifyInstance } from "fastify";
+import type { FastifyInstance } from "fastify";
 import {
   HttpNetworkError,
   HttpStatusError,
   notConfiguredError,
 } from "@my-project/trpc";
 import { k8sApiError } from "@my-project/trpc/__mocks__/k8sApiError.js";
-import { mockSession } from "@my-project/trpc/__mocks__/session.js";
-import { createRegisterOpenApiOptions } from "./__fixtures__/registerOpenApiOptions.js";
+import {
+  createRestTestApp,
+  type RestErrorBody,
+} from "./__fixtures__/restTestApp.js";
 
 const k8s = vi.hoisted(() => ({
   KubeConfig: {},
@@ -40,9 +42,6 @@ vi.mock(
       runHistoryPort.clientOf(namespace),
   })
 );
-
-import { registerOpenApi } from "./openapi.js";
-import { genRequestId, registerServerErrors } from "./serverErrors.js";
 
 /** Text that the fakes put into each error; no response may hold it. */
 const INTERNAL = {
@@ -390,10 +389,6 @@ function ordered(records: FakeRecord[], orderBy: string | undefined) {
   );
 }
 
-interface ErrorBody {
-  error: { code: string; reason?: string; message: string };
-}
-
 let app: FastifyInstance;
 let cluster: FakeCluster;
 let history: FakeRunHistory;
@@ -411,23 +406,7 @@ beforeEach(async () => {
   history = new FakeRunHistory();
   runHistoryPort.clientOf = (namespace) => history.client(namespace);
 
-  logLines = [];
-  app = Fastify({
-    logger: {
-      level: "warn",
-      stream: { write: (line: string) => logLines.push(line) },
-    },
-    genReqId: genRequestId,
-  });
-  registerServerErrors(app);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  app.decorateRequest("session", null as any);
-  app.addHook("onRequest", async (req) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (req as any).session = { user: structuredClone(mockSession.user) };
-  });
-  registerOpenApi(app, createRegisterOpenApiOptions());
-  await app.ready();
+  ({ app, logLines } = await createRestTestApp("warn"));
 });
 
 afterEach(async () => {
@@ -1243,7 +1222,7 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
       const res = await read("review-my-app-x7k2p", "?namespace=team-a");
 
       expect(res.statusCode).toBe(403);
-      expect(res.json<ErrorBody>().error).toMatchObject({
+      expect(res.json<RestErrorBody>().error).toMatchObject({
         reason: "permission_denied",
         message: expect.stringContaining(
           "no permission to get PipelineRuns in the namespace team-a"
@@ -1258,7 +1237,7 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
       const res = await read("review-my-app-x7k2p", "?namespace=team-a");
 
       expect(res.statusCode).toBe(403);
-      expect(res.json<ErrorBody>().error).toEqual({
+      expect(res.json<RestErrorBody>().error).toEqual({
         code: "FORBIDDEN",
         reason: "permission_denied",
         message:
@@ -1273,7 +1252,7 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
       const res = await read("review-my-app-f4il1");
 
       expect(res.statusCode).toBe(503);
-      expect(res.json<ErrorBody>().error).toMatchObject({
+      expect(res.json<RestErrorBody>().error).toMatchObject({
         reason: "archive_unreachable",
       });
     });
@@ -1284,7 +1263,7 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
       const res = await read("review-my-app-f4il1");
 
       expect(res.statusCode).toBe(403);
-      expect(res.json<ErrorBody>().error.message).toContain(
+      expect(res.json<RestErrorBody>().error.message).toContain(
         "no permission to get PipelineRuns in the namespace edp"
       );
     });
@@ -1293,7 +1272,7 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
       const res = await read("ghost-run");
 
       expect(res.statusCode).toBe(404);
-      expect(res.json<ErrorBody>().error).toEqual({
+      expect(res.json<RestErrorBody>().error).toEqual({
         code: "NOT_FOUND",
         reason: "pipelinerun_not_found",
         message:
@@ -1307,7 +1286,7 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
       const res = await read("review-my-app-f4il1");
 
       expect(res.statusCode).toBe(404);
-      expect(res.json<ErrorBody>().error).toMatchObject({
+      expect(res.json<RestErrorBody>().error).toMatchObject({
         reason: "archive_not_configured",
       });
     });
@@ -1318,7 +1297,7 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
       const res = await read("review-my-app-f4il1");
 
       expect(res.statusCode).toBe(503);
-      expect(res.json<ErrorBody>().error).toEqual({
+      expect(res.json<RestErrorBody>().error).toEqual({
         code: "SERVICE_UNAVAILABLE",
         reason: "archive_unreachable",
         message: "The run history does not answer. A later call can succeed.",
@@ -1332,7 +1311,7 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
       const res = await read("review-my-app-f4il1");
 
       expect(res.statusCode).toBe(503);
-      expect(res.json<ErrorBody>().error).toMatchObject({
+      expect(res.json<RestErrorBody>().error).toMatchObject({
         reason: "archive_unreachable",
       });
     });
@@ -1352,7 +1331,7 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
       const res = await read("review-my-app-f4il1");
 
       expect(res.statusCode).toBe(401);
-      expect(res.json<ErrorBody>().error).toMatchObject({
+      expect(res.json<RestErrorBody>().error).toMatchObject({
         code: "UNAUTHORIZED",
         reason: "unauthenticated",
       });
@@ -1365,7 +1344,7 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
       const res = await read("review-my-app-f4il1");
 
       expect(res.statusCode).toBe(401);
-      expect(res.json<ErrorBody>().error).toMatchObject({
+      expect(res.json<RestErrorBody>().error).toMatchObject({
         reason: "unauthenticated",
       });
     });
@@ -1418,9 +1397,9 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
         const res = await read("review-my-app-f4il1");
 
         expect(res.statusCode).toBe(status);
-        expect(res.json<ErrorBody>().error.code).toBe(code);
+        expect(res.json<RestErrorBody>().error.code).toBe(code);
         expect(["code", "message", "reason"]).toEqual(
-          expect.arrayContaining(Object.keys(res.json<ErrorBody>().error))
+          expect.arrayContaining(Object.keys(res.json<RestErrorBody>().error))
         );
         for (const text of [
           "system:serviceaccount",
@@ -1456,7 +1435,7 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
       const res = await read("Not_A_Name");
 
       expect(res.statusCode).toBe(400);
-      expect(res.json<ErrorBody>().error).toMatchObject({
+      expect(res.json<RestErrorBody>().error).toMatchObject({
         reason: "invalid_input",
       });
     });

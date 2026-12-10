@@ -2,8 +2,10 @@ import { k8sPipelineRunConfig } from "@my-project/shared";
 import { TRPCError } from "@trpc/server";
 import { getHTTPStatusCodeFromError } from "@trpc/server/http";
 import { K8sClient } from "../../clients/k8s/index.js";
+import type { TRPCContext } from "../../context/types.js";
 import { httpStatusPhrase } from "../../utils/httpStatusPhrase/index.js";
 import {
+  causeReasonOf,
   publicCause,
   restErrorMessage,
   toRestErrorReason,
@@ -17,17 +19,13 @@ function k8sStatusOf(error: TRPCError): number | undefined {
   return cause?.source === "k8s" && typeof cause.statusCode === "number" ? cause.statusCode : undefined;
 }
 
-function hasReason(error: TRPCError): boolean {
-  return (error.cause as { reason?: unknown } | undefined)?.reason !== undefined;
-}
-
 /**
  * The `source: "k8s"` cause keeps the UI on the page on UNAUTHORIZED: the UI
  * goes to login only for a Portal session fault (`authErrorLink.ts`).
  * `handleK8sError` maps a K8s 401 to FORBIDDEN for the other routes.
  */
 export function toApiError(error: unknown): unknown {
-  if (!(error instanceof TRPCError) || k8sStatusOf(error) !== 401 || hasReason(error)) return error;
+  if (!(error instanceof TRPCError) || k8sStatusOf(error) !== 401 || causeReasonOf(error) !== undefined) return error;
   return new TRPCError({
     code: "UNAUTHORIZED",
     message: error.message,
@@ -49,6 +47,14 @@ export function withPublicMessage(error: unknown): unknown {
   const message = (reason && restErrorMessage(reason, cause?.params)) ?? httpStatusPhrase(status);
   if (message === error.message) return error;
   return new TRPCError({ code: error.code, message, cause: error.cause });
+}
+
+/** The request log gets the error with its internal message. */
+export function toPublicApiError(error: unknown, ctx: Pick<TRPCContext, "req">, logMessage: string): unknown {
+  const apiError = toApiError(error);
+  const publicError = withPublicMessage(apiError);
+  if (publicError !== apiError) ctx.req?.log?.info({ err: apiError }, logMessage);
+  return publicError;
 }
 
 function pipelineRunAccessDenied(

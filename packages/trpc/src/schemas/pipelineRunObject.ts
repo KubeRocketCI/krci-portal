@@ -22,7 +22,10 @@ const time = z.string().nullable();
 
 export const pipelineRunOriginSchema = z
   .enum(["live", "archived"])
-  .describe("`live`: the cluster has the run. `archived`: the run history has the run.");
+  .describe(
+    "`live`: the cluster copy of the run. `archived`: the run history copy. " +
+      "An ended run that both stores hold is `live` in a list and `archived` in a read."
+  );
 
 /** No `.strict()` on the response objects: a client ignores a field that it does not know. */
 export const pipelineRunObjectSchema = z.object({

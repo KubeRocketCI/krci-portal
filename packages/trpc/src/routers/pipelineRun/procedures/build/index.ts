@@ -28,8 +28,7 @@ const buildInputSchema = z
   .object({
     namespace: tektonInputSchemas.namespace,
     codebase: tektonInputSchemas.k8sName,
-    // Git branch name, not a Kubernetes name: `/` is legal and common.
-    branch: z.string().min(1).max(253).optional(),
+    branch: tektonInputSchemas.gitBranchName.optional(),
     // Read by CLI pre-validation to reject a managed --param locally.
     params: z
       .record(tektonInputSchemas.paramName, z.string())

@@ -1,4 +1,12 @@
-import { K8sApiError, type K8sResourceConfig } from "@my-project/shared";
+import {
+  codebaseBranchLabels,
+  K8sApiError,
+  k8sCodebaseBranchConfig,
+  k8sCodebaseConfig,
+  type Codebase,
+  type CodebaseBranch,
+  type K8sResourceConfig,
+} from "@my-project/shared";
 import { TRPCError } from "@trpc/server";
 import { K8sClient } from "../../clients/k8s/index.js";
 import { type PublicReason, validationCause } from "../../utils/restErrorReason/index.js";
@@ -55,6 +63,52 @@ export async function getResourceOrUndefined<T>(fetch: () => Promise<T>): Promis
 
     throw handleK8sError(error);
   }
+}
+
+export function getCodebase(
+  k8sClient: Pick<K8sClient, "getResource">,
+  namespace: string,
+  project: string
+): Promise<Codebase> {
+  return getResourceOrThrowNotFound<Codebase>(
+    () => k8sClient.getResource(k8sCodebaseConfig, project, namespace) as Promise<Codebase>,
+    `codebase '${project}' not found`,
+    { reason: "codebase_not_found", params: { project, namespace } }
+  );
+}
+
+/** CodebaseBranch `metadata.name` is not predictable: the Portal appends a random suffix, manifests do not. */
+export async function findCodebaseBranch(
+  k8sClient: Pick<K8sClient, "listResource">,
+  namespace: string,
+  project: string,
+  branchName: string
+): Promise<CodebaseBranch> {
+  const codebaseBranches = await listCompleteOrThrow<CodebaseBranch>(
+    k8sClient,
+    k8sCodebaseBranchConfig,
+    namespace,
+    `${codebaseBranchLabels.codebase}=${project}`
+  );
+  const matching = codebaseBranches.filter((item) => item.spec?.branchName === branchName);
+
+  if (matching.length === 0) {
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: `branch '${branchName}' of codebase '${project}' not found`,
+      cause: validationCause("codebase_branch_not_found", { project, branch: branchName }),
+    });
+  }
+
+  if (matching.length > 1) {
+    throw new TRPCError({
+      code: "CONFLICT",
+      message: `branch '${branchName}' of codebase '${project}' matches more than one CodebaseBranch`,
+      cause: validationCause("codebase_branch_ambiguous", { project, branch: branchName }),
+    });
+  }
+
+  return matching[0];
 }
 
 /**

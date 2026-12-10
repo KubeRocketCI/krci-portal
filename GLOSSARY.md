@@ -150,6 +150,14 @@ _Avoid_: client, user (alone), agent
 The namespace and the name that identify one PipelineRun.
 _Avoid_: run ID, run reference, result ID
 
+**Change number**:
+The number that the Git server gives to a proposed change of a Project: a pull request number or a merge request number.
+_Avoid_: PR number, MR number, pull request ID, merge request IID
+
+**Revision**:
+One state of a change, identified by a commit SHA. A new push to the change makes a new revision.
+_Avoid_: patchset, head SHA, commit (alone)
+
 **Live store**:
 The cluster as a store of PipelineRuns and TaskRuns, read with the Caller token.
 _Avoid_: Kubernetes store, cluster store
