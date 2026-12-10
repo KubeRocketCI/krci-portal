@@ -14,6 +14,6 @@ export interface TableHeadProps<DataType> {
   handleSelectAllClick?: ((event: React.ChangeEvent<HTMLInputElement>) => void | undefined) | null;
   showExpandColumn?: boolean;
   showSelectionColumn?: boolean;
-  /** Rendered inside each `<th>`. Omit to disable resizing. */
-  renderColumnResizer?: (columnId: string) => React.ReactNode;
+  /** Rendered inside each `<th>`; `atEnd` for the last visible column. Omit to disable resizing. */
+  renderColumnResizer?: (columnId: string, atEnd: boolean) => React.ReactNode;
 }

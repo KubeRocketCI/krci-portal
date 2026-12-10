@@ -1,5 +1,6 @@
 import {
   ATTENTION_SEVERITIES,
+  isSecretScanType,
   totalOf,
   type CodebaseScanLevel,
   type DefectDojoFindingState,
@@ -12,7 +13,6 @@ import { formatCount } from "@/core/utils/format/count";
 import { plural } from "@/core/utils/format/plural";
 import { FINDING_STATE_LABELS, LEVEL_META } from "@/modules/platform/security/components/defectdojo/constants";
 import { levelCaption, secretsWords } from "@/modules/platform/security/components/defectdojo/copy";
-import { isSecretScanType } from "./model";
 
 export const LEVEL_NOUN = {
   code: "project",
@@ -100,8 +100,6 @@ export const RUNTIME_TRIAGED_NOTE = {
   START: "Runtime findings in this state are listed in",
   LINK: "Vulnerabilities",
 } as const;
-
-export const DEFAULT_BRANCH_UNKNOWN = "Default branch unknown";
 
 /** The second line of a namespace row that is no Environment and is not managed. */
 export const NO_ENVIRONMENT = "No Environment";

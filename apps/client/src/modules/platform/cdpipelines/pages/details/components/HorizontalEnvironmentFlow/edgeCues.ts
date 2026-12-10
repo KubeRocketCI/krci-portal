@@ -49,7 +49,7 @@ function cueOf(
 
   const worst = held[severity];
   // The cards are in the order of the row: the nearest to the right edge is the first, to the left edge the last.
-  const target = side === "right" ? worst[0] : worst[worst.length - 1];
+  const [target] = side === "right" ? worst : worst.toReversed();
   return {
     side,
     hidden: hidden.length,

@@ -12,6 +12,7 @@ import {
 import { z } from "zod";
 import { k8sNameSearchParam } from "@/core/router/searchParams";
 import { PLATFORM_LIST_PAGE_SIZES } from "./constants";
+import type { VulnerabilityLevel } from "./ListLinks";
 
 /** A 1-based page in the URL. */
 export const pageSearchParam = z.number().int().positive().optional().catch(undefined);
@@ -70,6 +71,14 @@ export function namespaceListSearch(
 
 export function namespaceVulnerabilitiesSearch(place: NamespacePlace, filters?: NamespaceListFilters) {
   return { level: "runtime" as const, ...namespaceListSearch(place, filters) };
+}
+
+/**
+ * A vulnerability id on the Vulnerabilities list of a level, as if the reader had chosen the level and typed the id in
+ * Search. No place is carried: the list shows every place that has the id.
+ */
+export function vulnerabilityIdSearch(level: VulnerabilityLevel, id: string) {
+  return { level, search: id };
 }
 
 export function projectFindingsSearch(environment?: StageRef | null) {

@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useColumnSync } from "./useColumnSync";
 import { useColumnResize } from "./useColumnResize";
+import { TABLE_WIDTH_DEFAULTS } from "../constants";
 import { TableColumn } from "../types";
 import { Row, TABLE_SETTINGS_KEY, column, readTableSettings, seedTableSettings } from "../testUtils";
 
@@ -165,7 +166,11 @@ describe("useColumnSync", () => {
       renderHook(
         (props: Props) => {
           const sync = useColumnSync<Row>(props.columns, props.id);
-          return useColumnResize<Row>({ tableId: props.id, columns: sync.columns });
+          return useColumnResize<Row>({
+            tableId: props.id,
+            columns: sync.columns,
+            minTableWidth: TABLE_WIDTH_DEFAULTS.TABLE_MIN_WIDTH,
+          });
         },
         { initialProps: { columns: outgoing, id: OUTGOING_ID } }
       );

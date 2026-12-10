@@ -191,6 +191,12 @@ export interface TableBaseProps<DataType> {
     };
   };
   outlined?: boolean;
+  /**
+   * The width in px under which the table stops shrinking and scrolls sideways; default `TABLE_WIDTH_DEFAULTS.TABLE_MIN_WIDTH`.
+   * A table whose every shown column has a `cell.minWidth` that holds its content can set its leading columns plus
+   * those floors, `getTableFloor(columns, { expand, selection })`, and fit a narrow container.
+   */
+  minWidth?: number;
   /** HTML attributes to pass to the root container element (e.g., data-tour for PageGuide) */
   containerProps?: PropsWithHTMLDataAttrs;
 }

@@ -48,9 +48,10 @@ export interface EnvironmentLinkProps {
   clusterName: string;
   namespace: string;
   environment: StageRef;
+  className?: string;
 }
 
-export function EnvironmentLink({ clusterName, namespace, environment }: EnvironmentLinkProps) {
+export function EnvironmentLink({ clusterName, namespace, environment, className }: EnvironmentLinkProps) {
   return (
     <CellLink
       to={PATH_CDPIPELINE_STAGE_DETAILS_FULL}
@@ -58,6 +59,7 @@ export function EnvironmentLink({ clusterName, namespace, environment }: Environ
       text={environmentLabel(environment)}
       icon={ENTITY_ICON.stage}
       aria-label={`Environment ${environmentLabel(environment)}`}
+      className={className}
     />
   );
 }

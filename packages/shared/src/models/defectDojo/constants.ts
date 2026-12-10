@@ -43,6 +43,10 @@ export const DEFECTDOJO_SCAN_TYPES = [
 /** Scan types whose findings are exposed secrets: the Code level of the Exposed Secrets list. */
 export const SECRET_SCAN_TYPES: readonly DefectDojoScanType[] = ["Gitleaks Scan"];
 
+export function isSecretScanType(scanner: string): boolean {
+  return (SECRET_SCAN_TYPES as readonly string[]).includes(scanner);
+}
+
 /** Finding states a list can be asked for. Duplicates are never listed. */
 export const DEFECTDOJO_FINDING_STATES = [
   "active",
@@ -96,6 +100,9 @@ export const SCAN_FINDINGS_DEFAULT_PAGE_SIZE = 10;
 export const SCAN_FINDINGS_MAX_PAGE = 1000;
 
 export const PLATFORM_LIST_DEFAULT_PAGE_SIZE = 25;
+
+/** Other branches of a codebase in one page of `getCodebaseBranchFindings`. */
+export const CODEBASE_BRANCH_PAGE_SIZE = 10;
 
 /**
  * Most findings a triaged Runtime list reads: its rows of closed tests are dropped on the server, which pages the

@@ -53,7 +53,14 @@ const setContainerWidth = (container: HTMLElement, width: number) => {
 };
 
 const renderResize = (overrides: Partial<Parameters<typeof useColumnResize<Row>>[0]> = {}) =>
-  renderHook(() => useColumnResize<Row>({ tableId: TABLE_ID, columns, ...overrides }));
+  renderHook(() =>
+    useColumnResize<Row>({
+      tableId: TABLE_ID,
+      columns,
+      minTableWidth: TABLE_WIDTH_DEFAULTS.TABLE_MIN_WIDTH,
+      ...overrides,
+    })
+  );
 
 describe("useColumnResize", () => {
   beforeEach(() => {
@@ -252,7 +259,7 @@ describe("useColumnResize", () => {
     const renderSwitchable = (tableId: string, cols: TableColumn<Row>[]) =>
       renderHook(
         ({ id, columns: c }: { id: string; columns: TableColumn<Row>[] }) =>
-          useColumnResize<Row>({ tableId: id, columns: c }),
+          useColumnResize<Row>({ tableId: id, columns: c, minTableWidth: TABLE_WIDTH_DEFAULTS.TABLE_MIN_WIDTH }),
         {
           initialProps: { id: tableId, columns: cols },
         }

@@ -2,9 +2,11 @@
   "testGoApp": {
     "summary": {
       "state": "data",
+      "defaultBranch": "main",
+      "otherBranches": ["feature-x"],
       "levels": {
         "code": {
-          "state": "data",
+          "state": "clean",
           "scans": [
             {
               "ref": {
@@ -15,15 +17,15 @@
               },
               "ownImage": false,
               "version": "",
-              "date": "2026-11-23T10:09:17.193799Z",
+              "date": "2026-12-01T13:02:03.562480Z",
               "counts": {
                 "Critical": 0,
-                "High": 1,
+                "High": 0,
                 "Medium": 0,
-                "Low": 1,
+                "Low": 0,
                 "Info": 0
               },
-              "triaged": 1,
+              "triaged": 3,
               "testUrl": "https://defectdojo.example.test/test/48",
               "productUrl": "https://defectdojo.example.test/asset/7"
             },
@@ -36,20 +38,20 @@
               },
               "ownImage": false,
               "version": "",
-              "date": "2026-11-23T10:09:17.537070Z",
+              "date": "2026-12-01T13:02:03.672185Z",
               "counts": {
                 "Critical": 0,
-                "High": 2,
+                "High": 0,
                 "Medium": 0,
                 "Low": 0,
                 "Info": 0
               },
-              "triaged": 0,
+              "triaged": 2,
               "testUrl": "https://defectdojo.example.test/test/49",
               "productUrl": "https://defectdojo.example.test/asset/7"
             }
           ],
-          "lastUpload": "2026-11-23T10:09:17.537070Z"
+          "lastUpload": "2026-12-01T13:02:03.672185Z"
         },
         "image": {
           "state": "data",
@@ -105,24 +107,52 @@
               },
               "ownImage": false,
               "version": "",
-              "date": "2026-11-23T13:17:35.378285Z",
+              "date": "2026-12-01T13:02:38.549552Z",
               "counts": {
                 "Critical": 0,
-                "High": 1,
-                "Medium": 1,
+                "High": 0,
+                "Medium": 0,
                 "Low": 0,
                 "Info": 0
               },
               "triaged": 0,
-              "testUrl": "https://defectdojo.example.test/test/51",
+              "testUrl": "https://defectdojo.example.test/test/81",
+              "productUrl": "https://defectdojo.example.test/asset/7"
+            },
+            {
+              "ref": {
+                "level": "image",
+                "branch": "main",
+                "scanner": "Anchore Grype",
+                "image": "busybox"
+              },
+              "ownImage": false,
+              "version": "",
+              "date": "2026-12-01T13:02:38.673607Z",
+              "counts": {
+                "Critical": 0,
+                "High": 3,
+                "Medium": 0,
+                "Low": 0,
+                "Info": 0
+              },
+              "triaged": 0,
+              "testUrl": "https://defectdojo.example.test/test/82",
               "productUrl": "https://defectdojo.example.test/asset/7"
             }
           ],
-          "lastUpload": "2026-11-23T13:17:35.378285Z"
+          "lastUpload": "2026-12-01T13:02:38.673607Z"
         },
         "runtime": {
           "state": "data",
           "environments": [
+            {
+              "cdPipeline": "beta",
+              "stage": "dev",
+              "clusterName": "in-cluster",
+              "namespace": "krci-beta-dev",
+              "containers": []
+            },
             {
               "cdPipeline": "demo",
               "stage": "dev",
@@ -136,22 +166,29 @@
                   "ownImage": true,
                   "productUrl": "https://defectdojo.example.test/asset/4",
                   "state": "running",
-                  "version": "main-20261123-090000",
-                  "date": "2026-11-24T12:29:18.090575Z",
+                  "version": "feature-x-20261201-105444",
+                  "date": "2026-12-09T10:42:50.963832Z",
                   "vulnerabilities": {
                     "counts": {
-                      "Critical": 1,
+                      "Critical": 0,
                       "High": 2,
-                      "Medium": 3,
-                      "Low": 1,
-                      "Info": 0
+                      "Medium": 0,
+                      "Low": 0,
+                      "Info": 21
                     },
-                    "triaged": 0,
+                    "triaged": 7,
                     "testUrl": "https://defectdojo.example.test/test/34"
                   },
                   "secrets": {
-                    "active": 2,
-                    "triaged": 0,
+                    "counts": {
+                      "Critical": 1,
+                      "High": 0,
+                      "Medium": 0,
+                      "Low": 0,
+                      "Info": 0
+                    },
+                    "active": 1,
+                    "triaged": 2,
                     "testUrl": "https://defectdojo.example.test/test/62"
                   }
                 },
@@ -203,10 +240,134 @@
               ]
             }
           ],
-          "lastUpload": "2026-11-24T12:29:38.103580Z"
+          "lastUpload": "2026-12-09T10:42:50.963832Z"
         }
       }
     },
+    "branchFindings": [
+      {
+        "input": {
+          "namespace": "krci",
+          "name": "test-go-app",
+          "level": "code",
+          "page": 0
+        },
+        "output": {
+          "state": "data",
+          "branches": [
+            {
+              "branch": "feature-x",
+              "scans": [
+                {
+                  "ref": {
+                    "level": "code",
+                    "branch": "feature-x",
+                    "scanner": "Semgrep JSON Report",
+                    "image": null
+                  },
+                  "ownImage": false,
+                  "version": "",
+                  "date": "2026-12-01T12:22:42.203069Z",
+                  "counts": {
+                    "Critical": 0,
+                    "High": 1,
+                    "Medium": 1,
+                    "Low": 0,
+                    "Info": 0
+                  },
+                  "triaged": 0,
+                  "testUrl": "https://defectdojo.example.test/test/75",
+                  "productUrl": "https://defectdojo.example.test/asset/7"
+                },
+                {
+                  "ref": {
+                    "level": "code",
+                    "branch": "feature-x",
+                    "scanner": "Gitleaks Scan",
+                    "image": null
+                  },
+                  "ownImage": false,
+                  "version": "",
+                  "date": "2026-12-01T12:22:42.333534Z",
+                  "counts": {
+                    "Critical": 0,
+                    "High": 1,
+                    "Medium": 0,
+                    "Low": 0,
+                    "Info": 0
+                  },
+                  "triaged": 0,
+                  "testUrl": "https://defectdojo.example.test/test/76",
+                  "productUrl": "https://defectdojo.example.test/asset/7"
+                }
+              ]
+            }
+          ],
+          "hasMore": false
+        }
+      },
+      {
+        "input": {
+          "namespace": "krci",
+          "name": "test-go-app",
+          "level": "image",
+          "page": 0
+        },
+        "output": {
+          "state": "data",
+          "branches": [
+            {
+              "branch": "feature-x",
+              "scans": [
+                {
+                  "ref": {
+                    "level": "image",
+                    "branch": "feature-x",
+                    "scanner": "Trivy Scan",
+                    "image": "busybox"
+                  },
+                  "ownImage": false,
+                  "version": "",
+                  "date": "2026-12-01T12:24:03.266399Z",
+                  "counts": {
+                    "Critical": 0,
+                    "High": 0,
+                    "Medium": 0,
+                    "Low": 0,
+                    "Info": 0
+                  },
+                  "triaged": 0,
+                  "testUrl": "https://defectdojo.example.test/test/85",
+                  "productUrl": "https://defectdojo.example.test/asset/7"
+                },
+                {
+                  "ref": {
+                    "level": "image",
+                    "branch": "feature-x",
+                    "scanner": "Anchore Grype",
+                    "image": "busybox"
+                  },
+                  "ownImage": false,
+                  "version": "",
+                  "date": "2026-12-01T12:24:03.438294Z",
+                  "counts": {
+                    "Critical": 0,
+                    "High": 3,
+                    "Medium": 0,
+                    "Low": 0,
+                    "Info": 0
+                  },
+                  "triaged": 0,
+                  "testUrl": "https://defectdojo.example.test/test/86",
+                  "productUrl": "https://defectdojo.example.test/asset/7"
+                }
+              ]
+            }
+          ],
+          "hasMore": false
+        }
+      }
+    ],
     "scanFindings": [
       {
         "input": {
@@ -221,47 +382,8 @@
         },
         "output": {
           "state": "data",
-          "total": 2,
-          "findings": [
-            {
-              "title": "go.lang.security.audit.net.use-tls.use-tls",
-              "severity": "High",
-              "active": true,
-              "mitigated": false,
-              "falsePositive": false,
-              "outOfScope": false,
-              "riskAccepted": false,
-              "underReview": false,
-              "date": "2026-11-23",
-              "componentName": null,
-              "componentVersion": null,
-              "vulnerabilityIds": [],
-              "filePath": "cmd/server/main.go",
-              "line": 17,
-              "fixAvailable": null,
-              "fixVersion": null,
-              "url": "https://defectdojo.example.test/finding/1024"
-            },
-            {
-              "title": "go.lang.best-practice.hidden-goroutine",
-              "severity": "Low",
-              "active": true,
-              "mitigated": false,
-              "falsePositive": false,
-              "outOfScope": false,
-              "riskAccepted": false,
-              "underReview": false,
-              "date": "2026-11-23",
-              "componentName": null,
-              "componentVersion": null,
-              "vulnerabilityIds": [],
-              "filePath": "internal/worker/pool.go",
-              "line": 88,
-              "fixAvailable": null,
-              "fixVersion": null,
-              "url": "https://defectdojo.example.test/finding/1025"
-            }
-          ]
+          "total": 0,
+          "findings": []
         }
       },
       {
@@ -277,47 +399,8 @@
         },
         "output": {
           "state": "data",
-          "total": 2,
-          "findings": [
-            {
-              "title": "Hard Coded Generic API Key Found in config/app.env",
-              "severity": "High",
-              "active": true,
-              "mitigated": false,
-              "falsePositive": false,
-              "outOfScope": false,
-              "riskAccepted": false,
-              "underReview": false,
-              "date": "2026-11-23",
-              "componentName": null,
-              "componentVersion": null,
-              "vulnerabilityIds": [],
-              "filePath": "config/app.env",
-              "line": 3,
-              "fixAvailable": null,
-              "fixVersion": null,
-              "url": "https://defectdojo.example.test/finding/1026"
-            },
-            {
-              "title": "Hard Coded Generic API Key Found in deploy/values.yaml",
-              "severity": "High",
-              "active": true,
-              "mitigated": false,
-              "falsePositive": false,
-              "outOfScope": false,
-              "riskAccepted": false,
-              "underReview": false,
-              "date": "2026-11-23",
-              "componentName": null,
-              "componentVersion": null,
-              "vulnerabilityIds": [],
-              "filePath": "deploy/values.yaml",
-              "line": 21,
-              "fixAvailable": null,
-              "fixVersion": null,
-              "url": "https://defectdojo.example.test/finding/1027"
-            }
-          ]
+          "total": 0,
+          "findings": []
         }
       },
       {
@@ -905,10 +988,27 @@
         },
         "output": {
           "state": "data",
-          "total": 2,
+          "total": 0,
+          "findings": []
+        }
+      },
+      {
+        "input": {
+          "namespace": "krci",
+          "name": "test-go-app",
+          "scan": {
+            "level": "image",
+            "branch": "main",
+            "scanner": "Anchore Grype",
+            "image": "busybox"
+          }
+        },
+        "output": {
+          "state": "data",
+          "total": 3,
           "findings": [
             {
-              "title": "CVE-2099-2001 Busybox 1.36.1-r0",
+              "title": "CVE-2026-38754 in busybox:1.38.0",
               "severity": "High",
               "active": true,
               "mitigated": false,
@@ -916,18 +1016,93 @@
               "outOfScope": false,
               "riskAccepted": false,
               "underReview": false,
-              "date": "2026-11-23",
+              "date": "2026-12-01",
               "componentName": "busybox",
-              "componentVersion": "1.36.1-r0",
-              "vulnerabilityIds": ["CVE-2099-2001"],
-              "filePath": "busybox:1.36.1 (alpine 3.20.3)",
+              "componentVersion": "1.38.0",
+              "vulnerabilityIds": ["CVE-2026-38754"],
+              "filePath": "/bin/busybox",
               "line": null,
-              "fixAvailable": true,
+              "fixAvailable": false,
               "fixVersion": null,
-              "url": "https://defectdojo.example.test/finding/1037"
+              "url": "https://defectdojo.example.test/finding/1261"
             },
             {
-              "title": "CVE-2099-2002 Ssl_client 1.36.1-r0",
+              "title": "CVE-2026-38755 in busybox:1.38.0",
+              "severity": "High",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-01",
+              "componentName": "busybox",
+              "componentVersion": "1.38.0",
+              "vulnerabilityIds": ["CVE-2026-38755"],
+              "filePath": "/bin/busybox",
+              "line": null,
+              "fixAvailable": false,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1262"
+            },
+            {
+              "title": "CVE-2026-38753 in busybox:1.38.0",
+              "severity": "High",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-01",
+              "componentName": "busybox",
+              "componentVersion": "1.38.0",
+              "vulnerabilityIds": ["CVE-2026-38753"],
+              "filePath": "/bin/busybox",
+              "line": null,
+              "fixAvailable": false,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1263"
+            }
+          ]
+        }
+      },
+      {
+        "input": {
+          "namespace": "krci",
+          "name": "test-go-app",
+          "scan": {
+            "level": "code",
+            "branch": "feature-x",
+            "scanner": "Semgrep JSON Report",
+            "image": null
+          }
+        },
+        "output": {
+          "state": "data",
+          "total": 2,
+          "findings": [
+            {
+              "title": "generic.secrets.security.detected-github-token.detected-github-token",
+              "severity": "High",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-01",
+              "componentName": null,
+              "componentVersion": null,
+              "vulnerabilityIds": [],
+              "filePath": "config/app.env",
+              "line": 3,
+              "fixAvailable": null,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1134"
+            },
+            {
+              "title": "go.lang.security.audit.crypto.use_of_weak_crypto.use-of-md5",
               "severity": "Medium",
               "active": true,
               "mitigated": false,
@@ -935,15 +1110,144 @@
               "outOfScope": false,
               "riskAccepted": false,
               "underReview": false,
-              "date": "2026-11-23",
-              "componentName": "ssl_client",
-              "componentVersion": "1.36.1-r0",
-              "vulnerabilityIds": ["CVE-2099-2002"],
-              "filePath": "busybox:1.36.1 (alpine 3.20.3)",
-              "line": null,
-              "fixAvailable": true,
+              "date": "2026-12-01",
+              "componentName": null,
+              "componentVersion": null,
+              "vulnerabilityIds": [],
+              "filePath": "pkg/hello/checksum.go",
+              "line": 10,
+              "fixAvailable": null,
               "fixVersion": null,
-              "url": "https://defectdojo.example.test/finding/1038"
+              "url": "https://defectdojo.example.test/finding/1135"
+            }
+          ]
+        }
+      },
+      {
+        "input": {
+          "namespace": "krci",
+          "name": "test-go-app",
+          "scan": {
+            "level": "code",
+            "branch": "feature-x",
+            "scanner": "Gitleaks Scan",
+            "image": null
+          }
+        },
+        "output": {
+          "state": "data",
+          "total": 1,
+          "findings": [
+            {
+              "title": "Hard Coded Uncovered a GitHub Personal Access Token, Potentially Leading to Unauthorized Repository Access and Sensitive Content Exposure. Found in config/app.env",
+              "severity": "High",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-01",
+              "componentName": null,
+              "componentVersion": null,
+              "vulnerabilityIds": [],
+              "filePath": "config/app.env",
+              "line": 3,
+              "fixAvailable": null,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1136"
+            }
+          ]
+        }
+      },
+      {
+        "input": {
+          "namespace": "krci",
+          "name": "test-go-app",
+          "scan": {
+            "level": "image",
+            "branch": "feature-x",
+            "scanner": "Trivy Scan",
+            "image": "busybox"
+          }
+        },
+        "output": {
+          "state": "data",
+          "total": 0,
+          "findings": []
+        }
+      },
+      {
+        "input": {
+          "namespace": "krci",
+          "name": "test-go-app",
+          "scan": {
+            "level": "image",
+            "branch": "feature-x",
+            "scanner": "Anchore Grype",
+            "image": "busybox"
+          }
+        },
+        "output": {
+          "state": "data",
+          "total": 3,
+          "findings": [
+            {
+              "title": "CVE-2026-38754 in busybox:1.38.0",
+              "severity": "High",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-01",
+              "componentName": "busybox",
+              "componentVersion": "1.38.0",
+              "vulnerabilityIds": ["CVE-2026-38754"],
+              "filePath": "/bin/busybox",
+              "line": null,
+              "fixAvailable": false,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1285"
+            },
+            {
+              "title": "CVE-2026-38755 in busybox:1.38.0",
+              "severity": "High",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-01",
+              "componentName": "busybox",
+              "componentVersion": "1.38.0",
+              "vulnerabilityIds": ["CVE-2026-38755"],
+              "filePath": "/bin/busybox",
+              "line": null,
+              "fixAvailable": false,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1286"
+            },
+            {
+              "title": "CVE-2026-38753 in busybox:1.38.0",
+              "severity": "High",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-01",
+              "componentName": "busybox",
+              "componentVersion": "1.38.0",
+              "vulnerabilityIds": ["CVE-2026-38753"],
+              "filePath": "/bin/busybox",
+              "line": null,
+              "fixAvailable": false,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1287"
             }
           ]
         }
@@ -963,29 +1267,10 @@
         },
         "output": {
           "state": "data",
-          "total": 7,
+          "total": 23,
           "findings": [
             {
-              "title": "CVE-2099-00000 Fixture-PKG-0-0 1.0.0",
-              "severity": "Critical",
-              "active": true,
-              "mitigated": false,
-              "falsePositive": false,
-              "outOfScope": false,
-              "riskAccepted": false,
-              "underReview": false,
-              "date": "2026-11-20",
-              "componentName": "fixture-pkg-0-0",
-              "componentVersion": "1.0.0",
-              "vulnerabilityIds": ["CVE-2099-00000"],
-              "filePath": null,
-              "line": null,
-              "fixAvailable": true,
-              "fixVersion": null,
-              "url": "https://defectdojo.example.test/finding/873"
-            },
-            {
-              "title": "CVE-2099-00001 Fixture-PKG-0-1 1.0.0",
+              "title": "CVE-2026-116587 github.com/go-jose/go-jose/v4 v4.1.5",
               "severity": "High",
               "active": true,
               "mitigated": false,
@@ -993,18 +1278,18 @@
               "outOfScope": false,
               "riskAccepted": false,
               "underReview": false,
-              "date": "2026-11-20",
-              "componentName": "fixture-pkg-0-1",
-              "componentVersion": "1.0.0",
-              "vulnerabilityIds": ["CVE-2099-00001"],
+              "date": "2026-12-01",
+              "componentName": "github.com/go-jose/go-jose/v4",
+              "componentVersion": "v4.1.5",
+              "vulnerabilityIds": ["CVE-2026-116587"],
               "filePath": null,
               "line": null,
               "fixAvailable": true,
               "fixVersion": null,
-              "url": "https://defectdojo.example.test/finding/874"
+              "url": "https://defectdojo.example.test/finding/1223"
             },
             {
-              "title": "CVE-2099-00002 Fixture-PKG-0-2 1.0.0",
+              "title": "CVE-2026-95839 github.com/containerd/containerd/v2 v2.4.1",
               "severity": "High",
               "active": true,
               "mitigated": false,
@@ -1012,91 +1297,167 @@
               "outOfScope": false,
               "riskAccepted": false,
               "underReview": false,
-              "date": "2026-11-20",
-              "componentName": "fixture-pkg-0-2",
-              "componentVersion": "1.0.0",
-              "vulnerabilityIds": ["CVE-2099-00002"],
+              "date": "2026-12-01",
+              "componentName": "github.com/containerd/containerd/v2",
+              "componentVersion": "v2.4.1",
+              "vulnerabilityIds": ["CVE-2026-95839"],
               "filePath": null,
               "line": null,
               "fixAvailable": true,
               "fixVersion": null,
-              "url": "https://defectdojo.example.test/finding/875"
+              "url": "https://defectdojo.example.test/finding/1238"
             },
             {
-              "title": "CVE-2099-00003 Fixture-PKG-0-3 1.0.0",
-              "severity": "Medium",
+              "title": "CVE-2026-85091 Zlib 1.3.2-r0",
+              "severity": "Info",
               "active": true,
               "mitigated": false,
               "falsePositive": false,
               "outOfScope": false,
               "riskAccepted": false,
               "underReview": false,
-              "date": "2026-11-20",
-              "componentName": "fixture-pkg-0-3",
-              "componentVersion": "1.0.0",
-              "vulnerabilityIds": ["CVE-2099-00003"],
+              "date": "2026-12-01",
+              "componentName": "zlib",
+              "componentVersion": "1.3.2-r0",
+              "vulnerabilityIds": ["CVE-2026-85091"],
               "filePath": null,
               "line": null,
               "fixAvailable": true,
               "fixVersion": null,
-              "url": "https://defectdojo.example.test/finding/876"
+              "url": "https://defectdojo.example.test/finding/1221"
             },
             {
-              "title": "CVE-2099-00004 Fixture-PKG-0-4 1.0.0",
-              "severity": "Medium",
+              "title": "CVE-2026-78661 golang.org/x/net v0.59.0",
+              "severity": "Info",
               "active": true,
               "mitigated": false,
               "falsePositive": false,
               "outOfScope": false,
               "riskAccepted": false,
               "underReview": false,
-              "date": "2026-11-20",
-              "componentName": "fixture-pkg-0-4",
-              "componentVersion": "1.0.0",
-              "vulnerabilityIds": ["CVE-2099-00004"],
+              "date": "2026-12-01",
+              "componentName": "golang.org/x/net",
+              "componentVersion": "v0.59.0",
+              "vulnerabilityIds": ["CVE-2026-78661"],
               "filePath": null,
               "line": null,
               "fixAvailable": true,
               "fixVersion": null,
-              "url": "https://defectdojo.example.test/finding/877"
+              "url": "https://defectdojo.example.test/finding/1222"
             },
             {
-              "title": "CVE-2099-00005 Fixture-PKG-0-5 1.0.0",
-              "severity": "Medium",
+              "title": "CVE-2026-78669 golang.org/x/net v0.59.0",
+              "severity": "Info",
               "active": true,
               "mitigated": false,
               "falsePositive": false,
               "outOfScope": false,
               "riskAccepted": false,
               "underReview": false,
-              "date": "2026-11-20",
-              "componentName": "fixture-pkg-0-5",
-              "componentVersion": "1.0.0",
-              "vulnerabilityIds": ["CVE-2099-00005"],
+              "date": "2026-12-01",
+              "componentName": "golang.org/x/net",
+              "componentVersion": "v0.59.0",
+              "vulnerabilityIds": ["CVE-2026-78669"],
               "filePath": null,
               "line": null,
               "fixAvailable": true,
               "fixVersion": null,
-              "url": "https://defectdojo.example.test/finding/878"
+              "url": "https://defectdojo.example.test/finding/1224"
             },
             {
-              "title": "CVE-2099-00006 Fixture-PKG-0-6 1.0.0",
-              "severity": "Low",
+              "title": "CVE-2026-45447 Libcrypto3 3.5.6-r0",
+              "severity": "Info",
               "active": true,
               "mitigated": false,
               "falsePositive": false,
               "outOfScope": false,
               "riskAccepted": false,
               "underReview": false,
-              "date": "2026-11-20",
-              "componentName": "fixture-pkg-0-6",
-              "componentVersion": "1.0.0",
-              "vulnerabilityIds": ["CVE-2099-00006"],
+              "date": "2026-12-01",
+              "componentName": "libcrypto3",
+              "componentVersion": "3.5.6-r0",
+              "vulnerabilityIds": ["CVE-2026-45447"],
               "filePath": null,
               "line": null,
               "fixAvailable": true,
               "fixVersion": null,
-              "url": "https://defectdojo.example.test/finding/879"
+              "url": "https://defectdojo.example.test/finding/1225"
+            },
+            {
+              "title": "CVE-2026-124709 Libcrypto3 3.5.6-r0",
+              "severity": "Info",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-01",
+              "componentName": "libcrypto3",
+              "componentVersion": "3.5.6-r0",
+              "vulnerabilityIds": ["CVE-2026-124709"],
+              "filePath": null,
+              "line": null,
+              "fixAvailable": true,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1226"
+            },
+            {
+              "title": "CVE-2026-97031 Stdlib v1.27.1",
+              "severity": "Info",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-01",
+              "componentName": "stdlib",
+              "componentVersion": "v1.27.1",
+              "vulnerabilityIds": ["CVE-2026-97031"],
+              "filePath": null,
+              "line": null,
+              "fixAvailable": true,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1227"
+            },
+            {
+              "title": "CVE-2026-111943 Stdlib v1.27.1",
+              "severity": "Info",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-01",
+              "componentName": "stdlib",
+              "componentVersion": "v1.27.1",
+              "vulnerabilityIds": ["CVE-2026-111943"],
+              "filePath": null,
+              "line": null,
+              "fixAvailable": true,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1228"
+            },
+            {
+              "title": "CVE-2026-78667 Stdlib v1.27.1",
+              "severity": "Info",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-01",
+              "componentName": "stdlib",
+              "componentVersion": "v1.27.1",
+              "vulnerabilityIds": ["CVE-2026-78667"],
+              "filePath": null,
+              "line": null,
+              "fixAvailable": true,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1229"
             }
           ]
         }
@@ -1119,29 +1480,10 @@
         },
         "output": {
           "state": "data",
-          "total": 7,
+          "total": 23,
           "findings": [
             {
-              "title": "CVE-2099-00000 Fixture-PKG-0-0 1.0.0",
-              "severity": "Critical",
-              "active": true,
-              "mitigated": false,
-              "falsePositive": false,
-              "outOfScope": false,
-              "riskAccepted": false,
-              "underReview": false,
-              "date": "2026-11-20",
-              "componentName": "fixture-pkg-0-0",
-              "componentVersion": "1.0.0",
-              "vulnerabilityIds": ["CVE-2099-00000"],
-              "filePath": null,
-              "line": null,
-              "fixAvailable": true,
-              "fixVersion": null,
-              "url": "https://defectdojo.example.test/finding/873"
-            },
-            {
-              "title": "CVE-2099-00001 Fixture-PKG-0-1 1.0.0",
+              "title": "CVE-2026-116587 github.com/go-jose/go-jose/v4 v4.1.5",
               "severity": "High",
               "active": true,
               "mitigated": false,
@@ -1149,18 +1491,18 @@
               "outOfScope": false,
               "riskAccepted": false,
               "underReview": false,
-              "date": "2026-11-20",
-              "componentName": "fixture-pkg-0-1",
-              "componentVersion": "1.0.0",
-              "vulnerabilityIds": ["CVE-2099-00001"],
+              "date": "2026-12-01",
+              "componentName": "github.com/go-jose/go-jose/v4",
+              "componentVersion": "v4.1.5",
+              "vulnerabilityIds": ["CVE-2026-116587"],
               "filePath": null,
               "line": null,
               "fixAvailable": true,
               "fixVersion": null,
-              "url": "https://defectdojo.example.test/finding/874"
+              "url": "https://defectdojo.example.test/finding/1223"
             },
             {
-              "title": "CVE-2099-00002 Fixture-PKG-0-2 1.0.0",
+              "title": "CVE-2026-95839 github.com/containerd/containerd/v2 v2.4.1",
               "severity": "High",
               "active": true,
               "mitigated": false,
@@ -1168,91 +1510,414 @@
               "outOfScope": false,
               "riskAccepted": false,
               "underReview": false,
-              "date": "2026-11-20",
-              "componentName": "fixture-pkg-0-2",
-              "componentVersion": "1.0.0",
-              "vulnerabilityIds": ["CVE-2099-00002"],
+              "date": "2026-12-01",
+              "componentName": "github.com/containerd/containerd/v2",
+              "componentVersion": "v2.4.1",
+              "vulnerabilityIds": ["CVE-2026-95839"],
               "filePath": null,
               "line": null,
               "fixAvailable": true,
               "fixVersion": null,
-              "url": "https://defectdojo.example.test/finding/875"
+              "url": "https://defectdojo.example.test/finding/1238"
             },
             {
-              "title": "CVE-2099-00003 Fixture-PKG-0-3 1.0.0",
-              "severity": "Medium",
+              "title": "CVE-2026-85091 Zlib 1.3.2-r0",
+              "severity": "Info",
               "active": true,
               "mitigated": false,
               "falsePositive": false,
               "outOfScope": false,
               "riskAccepted": false,
               "underReview": false,
-              "date": "2026-11-20",
-              "componentName": "fixture-pkg-0-3",
-              "componentVersion": "1.0.0",
-              "vulnerabilityIds": ["CVE-2099-00003"],
+              "date": "2026-12-01",
+              "componentName": "zlib",
+              "componentVersion": "1.3.2-r0",
+              "vulnerabilityIds": ["CVE-2026-85091"],
               "filePath": null,
               "line": null,
               "fixAvailable": true,
               "fixVersion": null,
-              "url": "https://defectdojo.example.test/finding/876"
+              "url": "https://defectdojo.example.test/finding/1221"
             },
             {
-              "title": "CVE-2099-00004 Fixture-PKG-0-4 1.0.0",
-              "severity": "Medium",
+              "title": "CVE-2026-78661 golang.org/x/net v0.59.0",
+              "severity": "Info",
               "active": true,
               "mitigated": false,
               "falsePositive": false,
               "outOfScope": false,
               "riskAccepted": false,
               "underReview": false,
-              "date": "2026-11-20",
-              "componentName": "fixture-pkg-0-4",
-              "componentVersion": "1.0.0",
-              "vulnerabilityIds": ["CVE-2099-00004"],
+              "date": "2026-12-01",
+              "componentName": "golang.org/x/net",
+              "componentVersion": "v0.59.0",
+              "vulnerabilityIds": ["CVE-2026-78661"],
               "filePath": null,
               "line": null,
               "fixAvailable": true,
               "fixVersion": null,
-              "url": "https://defectdojo.example.test/finding/877"
+              "url": "https://defectdojo.example.test/finding/1222"
             },
             {
-              "title": "CVE-2099-00005 Fixture-PKG-0-5 1.0.0",
-              "severity": "Medium",
+              "title": "CVE-2026-78669 golang.org/x/net v0.59.0",
+              "severity": "Info",
               "active": true,
               "mitigated": false,
               "falsePositive": false,
               "outOfScope": false,
               "riskAccepted": false,
               "underReview": false,
-              "date": "2026-11-20",
-              "componentName": "fixture-pkg-0-5",
-              "componentVersion": "1.0.0",
-              "vulnerabilityIds": ["CVE-2099-00005"],
+              "date": "2026-12-01",
+              "componentName": "golang.org/x/net",
+              "componentVersion": "v0.59.0",
+              "vulnerabilityIds": ["CVE-2026-78669"],
               "filePath": null,
               "line": null,
               "fixAvailable": true,
               "fixVersion": null,
-              "url": "https://defectdojo.example.test/finding/878"
+              "url": "https://defectdojo.example.test/finding/1224"
             },
             {
-              "title": "CVE-2099-00006 Fixture-PKG-0-6 1.0.0",
-              "severity": "Low",
+              "title": "CVE-2026-45447 Libcrypto3 3.5.6-r0",
+              "severity": "Info",
               "active": true,
               "mitigated": false,
               "falsePositive": false,
               "outOfScope": false,
               "riskAccepted": false,
               "underReview": false,
-              "date": "2026-11-20",
-              "componentName": "fixture-pkg-0-6",
-              "componentVersion": "1.0.0",
-              "vulnerabilityIds": ["CVE-2099-00006"],
+              "date": "2026-12-01",
+              "componentName": "libcrypto3",
+              "componentVersion": "3.5.6-r0",
+              "vulnerabilityIds": ["CVE-2026-45447"],
               "filePath": null,
               "line": null,
               "fixAvailable": true,
               "fixVersion": null,
-              "url": "https://defectdojo.example.test/finding/879"
+              "url": "https://defectdojo.example.test/finding/1225"
+            },
+            {
+              "title": "CVE-2026-124709 Libcrypto3 3.5.6-r0",
+              "severity": "Info",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-01",
+              "componentName": "libcrypto3",
+              "componentVersion": "3.5.6-r0",
+              "vulnerabilityIds": ["CVE-2026-124709"],
+              "filePath": null,
+              "line": null,
+              "fixAvailable": true,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1226"
+            },
+            {
+              "title": "CVE-2026-97031 Stdlib v1.27.1",
+              "severity": "Info",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-01",
+              "componentName": "stdlib",
+              "componentVersion": "v1.27.1",
+              "vulnerabilityIds": ["CVE-2026-97031"],
+              "filePath": null,
+              "line": null,
+              "fixAvailable": true,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1227"
+            },
+            {
+              "title": "CVE-2026-111943 Stdlib v1.27.1",
+              "severity": "Info",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-01",
+              "componentName": "stdlib",
+              "componentVersion": "v1.27.1",
+              "vulnerabilityIds": ["CVE-2026-111943"],
+              "filePath": null,
+              "line": null,
+              "fixAvailable": true,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1228"
+            },
+            {
+              "title": "CVE-2026-78667 Stdlib v1.27.1",
+              "severity": "Info",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-01",
+              "componentName": "stdlib",
+              "componentVersion": "v1.27.1",
+              "vulnerabilityIds": ["CVE-2026-78667"],
+              "filePath": null,
+              "line": null,
+              "fixAvailable": true,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1229"
+            },
+            {
+              "title": "CVE-2026-14456 Libcrypto3 3.5.6-r0",
+              "severity": "Info",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-01",
+              "componentName": "libcrypto3",
+              "componentVersion": "3.5.6-r0",
+              "vulnerabilityIds": ["CVE-2026-14456"],
+              "filePath": null,
+              "line": null,
+              "fixAvailable": true,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1230"
+            },
+            {
+              "title": "CVE-2026-107891 Musl 1.2.5-r12",
+              "severity": "Info",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-01",
+              "componentName": "musl",
+              "componentVersion": "1.2.5-r12",
+              "vulnerabilityIds": ["CVE-2026-107891"],
+              "filePath": null,
+              "line": null,
+              "fixAvailable": true,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1231"
+            },
+            {
+              "title": "CVE-2026-78669 Stdlib v1.27.1",
+              "severity": "Info",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-01",
+              "componentName": "stdlib",
+              "componentVersion": "v1.27.1",
+              "vulnerabilityIds": ["CVE-2026-78669"],
+              "filePath": null,
+              "line": null,
+              "fixAvailable": true,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1232"
+            },
+            {
+              "title": "CVE-2026-14456 Libssl3 3.5.6-r0",
+              "severity": "Info",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-01",
+              "componentName": "libssl3",
+              "componentVersion": "3.5.6-r0",
+              "vulnerabilityIds": ["CVE-2026-14456"],
+              "filePath": null,
+              "line": null,
+              "fixAvailable": true,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1233"
+            },
+            {
+              "title": "CVE-2026-45447 Libssl3 3.5.6-r0",
+              "severity": "Info",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-01",
+              "componentName": "libssl3",
+              "componentVersion": "3.5.6-r0",
+              "vulnerabilityIds": ["CVE-2026-45447"],
+              "filePath": null,
+              "line": null,
+              "fixAvailable": true,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1234"
+            },
+            {
+              "title": "CVE-2026-124709 Libssl3 3.5.6-r0",
+              "severity": "Info",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-01",
+              "componentName": "libssl3",
+              "componentVersion": "3.5.6-r0",
+              "vulnerabilityIds": ["CVE-2026-124709"],
+              "filePath": null,
+              "line": null,
+              "fixAvailable": true,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1235"
+            },
+            {
+              "title": "CVE-2026-78661 golang.org/x/net v0.60.0",
+              "severity": "Info",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-01",
+              "componentName": "golang.org/x/net",
+              "componentVersion": "v0.60.0",
+              "vulnerabilityIds": ["CVE-2026-78661"],
+              "filePath": null,
+              "line": null,
+              "fixAvailable": true,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1236"
+            },
+            {
+              "title": "CVE-2026-107891 Musl-Utils 1.2.5-r12",
+              "severity": "Info",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-01",
+              "componentName": "musl-utils",
+              "componentVersion": "1.2.5-r12",
+              "vulnerabilityIds": ["CVE-2026-107891"],
+              "filePath": null,
+              "line": null,
+              "fixAvailable": true,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1237"
+            },
+            {
+              "title": "CVE-2026-140044 Busybox-Binsh 1.37.0-r20",
+              "severity": "Info",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-02",
+              "componentName": "busybox-binsh",
+              "componentVersion": "1.37.0-r20",
+              "vulnerabilityIds": ["CVE-2026-140044"],
+              "filePath": null,
+              "line": null,
+              "fixAvailable": true,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1351"
+            },
+            {
+              "title": "CVE-2026-140044 Ssl_client 1.37.0-r20",
+              "severity": "Info",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-02",
+              "componentName": "ssl_client",
+              "componentVersion": "1.37.0-r20",
+              "vulnerabilityIds": ["CVE-2026-140044"],
+              "filePath": null,
+              "line": null,
+              "fixAvailable": true,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1352"
+            },
+            {
+              "title": "CVE-2026-107494 Libssl3 3.5.6-r0",
+              "severity": "Info",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-02",
+              "componentName": "libssl3",
+              "componentVersion": "3.5.6-r0",
+              "vulnerabilityIds": ["CVE-2026-107494"],
+              "filePath": null,
+              "line": null,
+              "fixAvailable": true,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1353"
+            },
+            {
+              "title": "CVE-2026-140044 Busybox 1.37.0-r20",
+              "severity": "Info",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-02",
+              "componentName": "busybox",
+              "componentVersion": "1.37.0-r20",
+              "vulnerabilityIds": ["CVE-2026-140044"],
+              "filePath": null,
+              "line": null,
+              "fixAvailable": true,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1354"
+            },
+            {
+              "title": "CVE-2026-107494 Libcrypto3 3.5.6-r0",
+              "severity": "Info",
+              "active": true,
+              "mitigated": false,
+              "falsePositive": false,
+              "outOfScope": false,
+              "riskAccepted": false,
+              "underReview": false,
+              "date": "2026-12-02",
+              "componentName": "libcrypto3",
+              "componentVersion": "3.5.6-r0",
+              "vulnerabilityIds": ["CVE-2026-107494"],
+              "filePath": null,
+              "line": null,
+              "fixAvailable": true,
+              "fixVersion": null,
+              "url": "https://defectdojo.example.test/finding/1355"
             }
           ]
         }
@@ -1272,45 +1937,26 @@
         },
         "output": {
           "state": "data",
-          "total": 2,
+          "total": 1,
           "findings": [
             {
-              "title": "Secret Detected in /app/fixture-0.env - Fixture Secret 10-0",
-              "severity": "High",
+              "title": "Secret Detected in app/go-go-gin/config/app.env - GitHub Personal Access Token",
+              "severity": "Critical",
               "active": true,
               "mitigated": false,
               "falsePositive": false,
               "outOfScope": false,
               "riskAccepted": false,
               "underReview": false,
-              "date": "2026-11-24",
+              "date": "2026-12-01",
               "componentName": null,
               "componentVersion": null,
               "vulnerabilityIds": [],
-              "filePath": "/app/fixture-0.env",
+              "filePath": "app/go-go-gin/config/app.env",
               "line": null,
               "fixAvailable": true,
               "fixVersion": null,
-              "url": "https://defectdojo.example.test/finding/1124"
-            },
-            {
-              "title": "Secret Detected in /app/fixture-1.env - Fixture Secret 10-1",
-              "severity": "Medium",
-              "active": true,
-              "mitigated": false,
-              "falsePositive": false,
-              "outOfScope": false,
-              "riskAccepted": false,
-              "underReview": false,
-              "date": "2026-11-24",
-              "componentName": null,
-              "componentVersion": null,
-              "vulnerabilityIds": [],
-              "filePath": "/app/fixture-1.env",
-              "line": null,
-              "fixAvailable": true,
-              "fixVersion": null,
-              "url": "https://defectdojo.example.test/finding/1125"
+              "url": "https://defectdojo.example.test/finding/1239"
             }
           ]
         }
@@ -1477,6 +2123,8 @@
   "krciGitops": {
     "summary": {
       "state": "data",
+      "defaultBranch": "main",
+      "otherBranches": [],
       "levels": {
         "code": {
           "state": "clean",
@@ -1560,6 +2208,7 @@
         }
       }
     },
+    "branchFindings": [],
     "scanFindings": [
       {
         "input": {
@@ -1671,39 +2320,18 @@
       }
     ]
   },
-  "noScanData": {
-    "summary": {
-      "state": "data",
-      "levels": {
-        "code": {
-          "state": "noScanData",
-          "scans": [],
-          "lastUpload": null
-        },
-        "image": {
-          "state": "noScanData",
-          "scans": [],
-          "lastUpload": null
-        },
-        "runtime": {
-          "state": "noScanData",
-          "environments": [],
-          "lastUpload": null
-        }
-      }
-    },
-    "scanFindings": []
-  },
   "notConfigured": {
     "summary": {
       "state": "notConfigured"
     },
+    "branchFindings": [],
     "scanFindings": []
   },
   "unreachable": {
     "summary": {
       "state": "unreachable"
     },
+    "branchFindings": [],
     "scanFindings": []
   }
 }

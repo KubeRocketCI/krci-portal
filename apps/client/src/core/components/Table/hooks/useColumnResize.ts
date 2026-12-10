@@ -15,9 +15,7 @@ import {
 } from "../columnWidths";
 import { useTableSettings } from "../components/TableSettings/hooks/useTableSettings";
 import { useIsNarrow } from "@/core/hooks/use-narrow";
-import { TABLE_CONTAINER_SLOT } from "@/core/components/ui/table/constants";
-
-const TABLE_CONTAINER_SELECTOR = `[data-slot="${TABLE_CONTAINER_SLOT}"]`;
+import { TABLE_CONTAINER_SELECTOR } from "@/core/components/ui/table/constants";
 
 export interface UseColumnResizeParams<DataType> {
   tableId: string;
@@ -26,6 +24,8 @@ export interface UseColumnResizeParams<DataType> {
   /** Both shrink the space the data columns share, and both change with data state. */
   showExpandColumn?: boolean;
   showSelectionColumn?: boolean;
+  /** The table's floor in px: the basis never goes under it. */
+  minTableWidth: number;
 }
 
 export interface ColumnResizeApi {
@@ -40,27 +40,21 @@ export const useColumnResize = <DataType>({
   columns,
   showExpandColumn,
   showSelectionColumn,
+  minTableWidth,
 }: UseColumnResizeParams<DataType>): ColumnResizeApi => {
   const { loadSettings, patchColumnSettings } = useTableSettings(tableId);
   const isNarrow = useIsNarrow();
 
-  // Explicit `number`: the constant is `as const`, so inference would pin this to the literal 1360.
-  const [basis, setBasis] = React.useState<number>(TABLE_WIDTH_DEFAULTS.TABLE_MIN_WIDTH);
+  // The container's width as measured, 0 until then. The basis is derived from it in render, so a new floor re-seeds
+  // the columns at once, also when the container keeps its width.
+  const [measuredWidth, setMeasuredWidth] = React.useState(0);
+  const basis = getSeedBasis(measuredWidth, minTableWidth);
+  const available = getAvailableWidth(basis, { expand: showExpandColumn, selection: showSelectionColumn });
   const [pinned, setPinned] = React.useState<Set<string>>(() => getPinnedColumnIds(loadSettings()));
   const [widths, setWidths] = React.useState<Record<string, number>>(() => {
     const saved = loadSettings();
-    return resolveColumnWidths(
-      columns,
-      saved,
-      getAvailableWidth(TABLE_WIDTH_DEFAULTS.TABLE_MIN_WIDTH, {
-        expand: showExpandColumn,
-        selection: showSelectionColumn,
-      }),
-      getPinnedColumnIds(saved)
-    );
+    return resolveColumnWidths(columns, saved, available, getPinnedColumnIds(saved));
   });
-
-  const available = getAvailableWidth(basis, { expand: showExpandColumn, selection: showSelectionColumn });
 
   // Mirrors read by the drag handlers and by `recompute`, which must not re-create per render.
   const columnsRef = React.useRef(columns);
@@ -156,7 +150,7 @@ export const useColumnResize = <DataType>({
       // Guarded: the observer also fires on height-only changes every time rows arrive.
       if (next !== lastMeasuredRef.current) {
         lastMeasuredRef.current = next;
-        setBasis(getSeedBasis(next));
+        setMeasuredWidth(next);
       }
     };
 

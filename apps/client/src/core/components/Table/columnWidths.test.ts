@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   getSeedBasis,
   getAvailableWidth,
+  getTableFloor,
   getColumnMinWidth,
   isColumnResizable,
   getSeedColumnWidth,
@@ -35,18 +36,40 @@ const sumOf = (widths: Record<string, number>, columns: TableColumn<Row>[]) =>
 
 describe("getSeedBasis", () => {
   it("floors at TABLE_MIN_WIDTH", () => {
-    expect(getSeedBasis(0)).toBe(1360);
-    expect(getSeedBasis(900)).toBe(1360);
+    expect(getSeedBasis(0, TABLE_WIDTH_DEFAULTS.TABLE_MIN_WIDTH)).toBe(1360);
+    expect(getSeedBasis(900, TABLE_WIDTH_DEFAULTS.TABLE_MIN_WIDTH)).toBe(1360);
   });
 
   it("uses the container width above the floor", () => {
-    expect(getSeedBasis(2200)).toBe(2200);
+    expect(getSeedBasis(2200, TABLE_WIDTH_DEFAULTS.TABLE_MIN_WIDTH)).toBe(2200);
+  });
+
+  it("floors at the table's own floor when it sets one", () => {
+    expect(getSeedBasis(0, 680)).toBe(680);
+    expect(getSeedBasis(792, 680)).toBe(792);
+    expect(getSeedBasis(500, 680)).toBe(680);
   });
 
   it("falls back to the floor for non-finite input", () => {
-    expect(getSeedBasis(NaN)).toBe(1360);
-    expect(getSeedBasis(Infinity)).toBe(1360);
-    expect(getSeedBasis(-500)).toBe(1360);
+    expect(getSeedBasis(NaN, TABLE_WIDTH_DEFAULTS.TABLE_MIN_WIDTH)).toBe(1360);
+    expect(getSeedBasis(Infinity, TABLE_WIDTH_DEFAULTS.TABLE_MIN_WIDTH)).toBe(1360);
+    expect(getSeedBasis(-500, TABLE_WIDTH_DEFAULTS.TABLE_MIN_WIDTH)).toBe(1360);
+  });
+});
+
+describe("getTableFloor", () => {
+  it("adds the floors of the shown columns to the leading ones", () => {
+    const columns = [
+      column("scan", 28, { minWidth: 160 }),
+      column("branch", 14, { minWidth: 72 }),
+      column("tag", 18, { minWidth: 120, show: false }),
+      column("plain", 10),
+    ];
+
+    expect(getTableFloor(columns, { expand: true })).toBe(
+      TABLE_WIDTH_DEFAULTS.EXPAND_COLUMN + 160 + 72 + TABLE_WIDTH_DEFAULTS.MIN
+    );
+    expect(getTableFloor(columns, {})).toBe(160 + 72 + TABLE_WIDTH_DEFAULTS.MIN);
   });
 });
 
@@ -106,6 +129,64 @@ describe("getSeedColumnWidth", () => {
 });
 
 describe("resolveColumnWidths", () => {
+  const sixColumns = [
+    column("scan", 28),
+    column("branch", 14),
+    column("findings", 18),
+    column("figures", 14),
+    column("tag", 18),
+    column("uploaded", 16),
+  ];
+
+  it.each([752, 886, 1000, 1160, 1360, 1640, 2280, 3046])(
+    "fills %i px to the pixel, whatever each width rounds to",
+    (available) => {
+      expect(sumOf(resolveColumnWidths(sixColumns, undefined, available, NO_PINS), sixColumns)).toBe(available);
+    }
+  );
+
+  it("fills the available width when every share rounds up and the widest column sits near its floor", () => {
+    const near = ["a", "b", "c", "d"].map((id) => column(id, 1, { minWidth: 100 }));
+
+    expect(sumOf(resolveColumnWidths(near, undefined, 402, NO_PINS), near)).toBe(402);
+  });
+
+  it("gives the rounding difference to the widest column", () => {
+    const thirds = [
+      column("a", 1, { minWidth: 10 }),
+      column("b", 1, { minWidth: 10 }),
+      column("c", 1, { minWidth: 10 }),
+    ];
+
+    expect(resolveColumnWidths(thirds, undefined, 101, NO_PINS)).toEqual({ a: 35, b: 33, c: 33 });
+  });
+
+  it("keeps every column at its floor when the floors alone exceed the available width", () => {
+    const floored = [column("a", 10, { minWidth: 100 }), column("b", 10, { minWidth: 100 })];
+
+    expect(resolveColumnWidths(floored, undefined, 199, NO_PINS)).toEqual({ a: 100, b: 100 });
+  });
+
+  it.each([440, 460, 520])(
+    "fills %i px when a share falls under its floor: that column takes its floor, the others share the rest",
+    (available) => {
+      const level = [
+        column("scan", 28, { minWidth: 160 }),
+        column("branch", 14, { minWidth: 72 }),
+        column("findings", 18, { minWidth: 96 }),
+        column("figures", 14, { minWidth: 112 }),
+      ];
+
+      const widths = resolveColumnWidths(level, undefined, available, NO_PINS);
+
+      expect(sumOf(widths, level)).toBe(available);
+      expect(widths.figures).toBe(112);
+      for (const { id, cell } of level) {
+        expect(widths[id]).toBeGreaterThanOrEqual(cell.minWidth ?? 0);
+      }
+    }
+  );
+
   it("fills the available width for a set summing to 97", () => {
     const widths = resolveColumnWidths(pipelineRuns, undefined, 1360, NO_PINS);
     expect(sumOf(widths, pipelineRuns)).toBeCloseTo(1360, -1);
@@ -135,14 +216,21 @@ describe("resolveColumnWidths", () => {
     expect(sumOf(widths, pipelineRuns)).toBeCloseTo(1360, -1);
   });
 
-  it("overshoots the available width only when column floors bind, so the table scrolls", () => {
+  it("still fills the available width when column floors bind beside a pinned column", () => {
     const pinned = new Set(["run"]);
     const widths = resolveColumnWidths(pipelineRuns, undefined, 1360, pinned, { run: 600 });
 
-    // 600px pinned leaves 760px for 81 baseWidth; the five smallest columns hit the column floor.
     expect(widths.run).toBe(600);
     expect(widths.pr).toBe(TABLE_WIDTH_DEFAULTS.MIN);
-    expect(sumOf(widths, pipelineRuns)).toBeGreaterThan(1360);
+    expect(sumOf(widths, pipelineRuns)).toBe(1360);
+  });
+
+  it("overshoots the available width only when the floors of the unpinned columns exceed what is left", () => {
+    const pinned = new Set(["run"]);
+    const widths = resolveColumnWidths(pipelineRuns, undefined, 1360, pinned, { run: 700 });
+
+    expect(widths.pr).toBe(TABLE_WIDTH_DEFAULTS.MIN);
+    expect(sumOf(widths, pipelineRuns)).toBe(700 + 11 * TABLE_WIDTH_DEFAULTS.MIN);
   });
 
   it("treats a persisted width as pinned", () => {
@@ -212,7 +300,10 @@ describe("resolveColumnWidths", () => {
   });
 
   it("subtracts leading columns through the available width", () => {
-    const available = getAvailableWidth(getSeedBasis(1360), { expand: true, selection: true });
+    const available = getAvailableWidth(getSeedBasis(1360, TABLE_WIDTH_DEFAULTS.TABLE_MIN_WIDTH), {
+      expand: true,
+      selection: true,
+    });
     const widths = resolveColumnWidths(pipelineRuns, undefined, available, NO_PINS);
 
     expect(sumOf(widths, pipelineRuns)).toBeCloseTo(1280, -1);

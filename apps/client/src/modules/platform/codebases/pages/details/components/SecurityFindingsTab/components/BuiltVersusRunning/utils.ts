@@ -16,7 +16,6 @@ export interface RunningCounterpart {
   container: RunningContainer;
   /** The running tag equals the built tag. `null`: either tag is empty, so there is no mark. */
   sameTag: boolean | null;
-  focused: boolean;
 }
 
 /** The focused Environment comes first; the others keep the order the server sent. */
@@ -38,14 +37,14 @@ export function pairBuiltWithRunning(
               environment,
               container,
               sameTag: built.version === "" || container.version === "" ? null : built.version === container.version,
-              focused: isFocusedEnvironment(environment, focus),
             },
           ]
         : []
     )
   );
 
-  return [...counterparts.filter(({ focused }) => focused), ...counterparts.filter(({ focused }) => !focused)];
+  const isFocused = ({ environment }: RunningCounterpart) => isFocusedEnvironment(environment, focus);
+  return [...counterparts.filter(isFocused), ...counterparts.filter((counterpart) => !isFocused(counterpart))];
 }
 
 export interface ComponentGroup {

@@ -34,6 +34,9 @@ export const ENVIRONMENT_SUBJECT = "this Environment";
 /** What the runtime verdict of an Environment covers, the start of the names of its links. */
 export const ENVIRONMENT_CAPTION = levelCaption("runtime", `all containers of ${ENVIRONMENT_SUBJECT}`);
 
+/** Shown where `defaultBranch` is `null`: no CodebaseBranch has it, or the Codebase cannot be read. */
+export const DEFAULT_BRANCH_UNKNOWN = "Default branch unknown";
+
 /** The tooltip of the "Not running" chip, which already says that no container runs. */
 export const NOT_RUNNING_TOOLTIP = "Findings of stopped containers are not counted.";
 

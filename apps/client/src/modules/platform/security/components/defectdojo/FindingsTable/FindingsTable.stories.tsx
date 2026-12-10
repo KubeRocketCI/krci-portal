@@ -92,9 +92,18 @@ export const IdsLinkToTheList: Story = {
     await expect(headersOf(canvasElement)).toEqual(["Severity", "Vulnerability", "Component", "Fix", "DefectDojo"]);
 
     const [first] = args.findings;
-    const link = within(canvasElement).getAllByRole("link", { name: first.vulnerabilityIds[0] })[0];
+    const link = within(canvasElement).getAllByRole("link", {
+      name: `${first.vulnerabilityIds[0]}, Vulnerabilities list at the Image level`,
+    })[0];
     await expect(link).toHaveAttribute("href", expect.stringContaining("level=image"));
     await expect(link).toHaveAttribute("href", expect.stringContaining(`search=${first.vulnerabilityIds[0]}`));
+
+    // The DefectDojo icon link is as tall as its icon, so it adds no height to a row.
+    const icons = within(canvasElement).getAllByRole("link", { name: /^Finding .*\(opens DefectDojo in a new tab\)$/ });
+    await expect(icons).toHaveLength(args.findings.length);
+    for (const icon of icons) {
+      await expect(icon.getBoundingClientRect().height).toBe(icon.querySelector("svg")?.getBoundingClientRect().height);
+    }
   },
 };
 

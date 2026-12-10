@@ -5,6 +5,7 @@ import {
   compareEntityRank,
   findingsVerdict,
   needsAttention,
+  scanLevelVerdict,
   verdictBucket,
   worstOf,
   type FindingCandidate,
@@ -217,6 +218,37 @@ describe("findingsVerdict", () => {
 
     expect(verdict.vulnerabilities?.name).toBe("a-scan");
     expect(verdict.lastUpload).toBe("2026-12-01T15:02:00Z");
+  });
+});
+
+describe("scanLevelVerdict", () => {
+  const levelScan = (
+    level: "code" | "image",
+    scanner: string,
+    image: string | null,
+    partial: Partial<SeverityCounts>
+  ) => ({
+    ref: { level, branch: "main", scanner, image },
+    counts: counts(partial),
+    date: "2026-12-09T10:00:00Z",
+  });
+  const semgrep = levelScan("code", "Semgrep JSON Report", null, { High: 1 });
+  const gitleaks = levelScan("code", "Gitleaks Scan", null, { Critical: 2 });
+  const ownTrivy = levelScan("image", "Trivy Scan", "registry/app", { High: 2 });
+  const thirdParty = levelScan("image", "Trivy Scan", "docker.io/busybox", { High: 2 });
+
+  it("reads Code from its vulnerabilities scan and, apart, from its secrets scan", () => {
+    const verdict = scanLevelVerdict([ownTrivy, semgrep, gitleaks], "code");
+
+    expect(verdict.vulnerabilities?.ref).toBe(semgrep);
+    expect(verdict.secrets?.ref).toBe(gitleaks);
+    expect(verdict.vulnerabilities?.counts).toEqual(counts({ High: 1 }));
+  });
+
+  it("reads Image from its most severe scan, the earlier one of equal counts", () => {
+    expect(scanLevelVerdict([semgrep, ownTrivy, thirdParty], "image").vulnerabilities?.ref).toBe(ownTrivy);
+    expect(scanLevelVerdict([thirdParty, ownTrivy], "image").vulnerabilities?.ref).toBe(thirdParty);
+    expect(scanLevelVerdict([semgrep], "image").state).toBe("noScanData");
   });
 });
 

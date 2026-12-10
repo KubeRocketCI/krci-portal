@@ -1,6 +1,6 @@
-import { useCallback, useState } from "react";
 import type React from "react";
 import { OptionalTooltip } from "@/core/components/ui/tooltip";
+import { useElementWidth } from "@/core/hooks/useElementWidth";
 import { cn } from "@/core/utils/classname";
 import { STATUS_COLORS } from "@/modules/platform/security/constants/colors";
 import { CHIP_TOOLTIP_DELAY_MS } from "../chip";
@@ -62,25 +62,6 @@ const FORM = {
   dense: { height: "h-1", corners: "rounded-full", min: MIN_BLOCK_PX.thin, labelled: false },
   tall: { height: "h-7", corners: "rounded-[4px]", min: MIN_BLOCK_PX.tall, labelled: true },
 } as const;
-
-/**
- * The layout width of the element the returned ref is set on, followed while it changes; 0 until it is measured. An
- * element that mounts later is measured when it mounts. `offsetWidth`, not the box: a resize observer misses the end of
- * a transform, such as the zoom of an opening dialog.
- */
-function useElementWidth() {
-  const [width, setWidth] = useState(0);
-  const ref = useCallback((element: HTMLDivElement | null) => {
-    if (!element) return;
-    const measure = () => setWidth(element.offsetWidth);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
-  return [ref, width] as const;
-}
 
 function defaultTooltip(shown: readonly ProgressSegment[]): React.ReactNode {
   if (shown.length < 2) return undefined;

@@ -26,7 +26,7 @@ import {
   type DefectDojoTestsFilter,
 } from "../../../clients/defectDojo/index.js";
 import { mapWithConcurrency } from "../../../utils/mapWithConcurrency/index.js";
-import type { CodebaseEnvironment, CodebaseFacts } from "./facts.js";
+import { otherBranchesOf, type CodebaseBranchFacts, type CodebaseEnvironment, type CodebaseFacts } from "./facts.js";
 import {
   buildRuntimeContainers,
   runtimeReportTests,
@@ -44,12 +44,32 @@ async function readTests(source: CodebaseFindingsSource, filter: DefectDojoTests
   return dataOf(await source.listTests(filter)) ?? [];
 }
 
-export async function readScans(
+async function readScans(
   source: CodebaseFindingsSource,
-  facts: CodebaseFacts,
-  filter: DefectDojoTestsFilter = { tags: ciTestTags(facts) }
+  facts: CodebaseBranchFacts,
+  filter: DefectDojoTestsFilter
 ): Promise<ScanEntry[]> {
   return buildScans(facts, await readTests(source, filter));
+}
+
+/** The scans of `branches`, from one read of every CI test of the codebase. */
+export function readBranchScans(
+  source: CodebaseFindingsSource,
+  facts: CodebaseBranchFacts,
+  branches: string[]
+): Promise<ScanEntry[]> {
+  return readScans(source, { ...facts, branches }, { tags: ciTestTags(facts) });
+}
+
+/** The scans of the default branch; none, and no request, when no CodebaseBranch has the default branch. */
+export function readDefaultBranchScans(
+  source: CodebaseFindingsSource,
+  facts: CodebaseBranchFacts
+): Promise<ScanEntry[]> {
+  const { defaultBranch } = facts;
+  return defaultBranch === null
+    ? Promise.resolve([])
+    : readScans(source, facts, { tags: ciTestTags(facts), branchTag: defaultBranch });
 }
 
 export interface EnvironmentContainers {
@@ -86,43 +106,51 @@ export async function countActive(source: CodebaseFindingsSource, testId: number
 }
 
 interface TestCount {
-  /** Active findings by severity. Zero everywhere when the test was not counted by severity. */
+  /** Active findings by severity. */
   counts: SeverityCounts;
   active: number;
   /** Findings that are not active: mitigated, false positive, out of scope, risk accepted. */
   triaged: number;
 }
 
-interface CountTarget {
-  testId: number;
-  bySeverity: boolean;
-}
+type CountOf = ReadonlyMap<number, TestCount | null>;
 
 /**
- * Counts one test. The counts of all states come first: they tell whether the second request, for the active
- * findings by severity, is needed. `null`: the client answered no scan data.
+ * Counts one test, by severity. The counts of all states come first: they give the triaged findings, and where every
+ * finding is active they are the active counts as well; only a test with active and triaged findings asks a second
+ * time, for its active findings by severity. `null`: the client answered no scan data.
  */
-async function countTest(
-  source: CodebaseFindingsSource,
-  { testId, bySeverity }: CountTarget
-): Promise<TestCount | null> {
-  const scope = { testId };
-
+async function countTest(source: CodebaseFindingsSource, testId: number): Promise<TestCount | null> {
   // The test comes from a list: it exists, so a count of zero is a clean test.
-  const all = dataOf(await source.getSeverityCounts(scope, { state: "any", testExists: true }));
+  const all = dataOf(await source.getSeverityCounts({ testId }, { state: "any", testExists: true }));
   if (all === null) {
     return null;
   }
 
-  const counts = bySeverity && all.active > 0 ? await countActive(source, testId) : NO_FINDING_COUNTS;
+  let counts: SeverityCounts | null = all.severity;
+  if (all.active === 0) {
+    counts = NO_FINDING_COUNTS;
+  } else if (all.active !== all.total) {
+    counts = await countActive(source, testId);
+  }
   return counts && { counts, active: all.active, triaged: all.total - all.active };
 }
 
-function toCodebaseScan(
-  { ref, ownImage, version, date, testUrl, productUrl }: ScanEntry,
-  { counts, triaged }: TestCount
-): CodebaseScan {
-  return { ref, ownImage, version, date, counts, triaged, testUrl, productUrl };
+export function countTests<T extends { testId: number }>(
+  source: CodebaseFindingsSource,
+  items: readonly T[]
+): Promise<CountOf> {
+  return countAll(items, ({ testId }) => countTest(source, testId));
+}
+
+/** The scans with their counts; a scan whose test DefectDojo no longer holds is left out. */
+export function toCodebaseScans(scans: readonly ScanEntry[], countOf: CountOf): CodebaseScan[] {
+  return scans.flatMap(({ ref, ownImage, version, date, testId, testUrl, productUrl }) => {
+    const count = countOf.get(testId);
+    return count
+      ? [{ ref, ownImage, version, date, counts: count.counts, triaged: count.triaged, testUrl, productUrl }]
+      : [];
+  });
 }
 
 function toLevel(scans: CodebaseScan[]): CodebaseLevel {
@@ -134,15 +162,6 @@ function toLevel(scans: CodebaseScan[]): CodebaseLevel {
   return { state: hasActiveFinding ? "data" : "clean", scans, lastUpload: latestDate(scans.map((scan) => scan.date)) };
 }
 
-function countTargets(container: RuntimeContainerEntry): CountTarget[] {
-  return runtimeReportTests(container).map(({ reportKind, testId }) => ({
-    testId,
-    bySeverity: reportKind === "vulnerabilityreport",
-  }));
-}
-
-type CountOf = ReadonlyMap<number, TestCount | null>;
-
 function toVulnerabilities(report: RuntimeReportTest | null, countOf: CountOf) {
   const count = report && countOf.get(report.testId);
   return report && count ? { counts: count.counts, triaged: count.triaged, testUrl: report.testUrl } : null;
@@ -150,7 +169,9 @@ function toVulnerabilities(report: RuntimeReportTest | null, countOf: CountOf) {
 
 function toSecrets(report: RuntimeReportTest | null, countOf: CountOf) {
   const count = report && countOf.get(report.testId);
-  return report && count ? { active: count.active, triaged: count.triaged, testUrl: report.testUrl } : null;
+  return report && count
+    ? { counts: count.counts, active: count.active, triaged: count.triaged, testUrl: report.testUrl }
+    : null;
 }
 
 function toRuntimeContainer({ app: _app, ...container }: RuntimeContainerEntry, countOf: CountOf): RuntimeContainer {
@@ -180,7 +201,8 @@ function toRuntimeLevel(environments: RuntimeEnvironment[]): RuntimeLevel {
 }
 
 /**
- * The three levels of the tab for a codebase. Any failed read makes the whole result unreachable or not configured: no
+ * The three levels of the tab for a codebase: Code and Image of the default branch, with the names of the other
+ * branches, and every Environment at Runtime. Any failed read makes the whole result unreachable or not configured: no
  * partial data.
  */
 export async function composeCodebaseFindings(
@@ -189,20 +211,17 @@ export async function composeCodebaseFindings(
 ): Promise<CodebaseFindings> {
   try {
     const [scans, environmentContainers] = await Promise.all([
-      readScans(source, facts),
+      readDefaultBranchScans(source, facts),
       readEnvironmentContainers(source, facts),
     ]);
 
-    const targets: CountTarget[] = [
-      ...scans.map(({ testId }) => ({ testId, bySeverity: true })),
-      ...environmentContainers.flatMap(({ containers }) => containers.flatMap(countTargets)),
+    const targets = [
+      ...scans,
+      ...environmentContainers.flatMap(({ containers }) => containers.flatMap(runtimeReportTests)),
     ];
-    const countOf = await countAll(targets, (target) => countTest(source, target));
+    const countOf = await countTests(source, targets);
 
-    const countedScans = scans.flatMap((entry) => {
-      const count = countOf.get(entry.testId) ?? null;
-      return count === null ? [] : [toCodebaseScan(entry, count)];
-    });
+    const countedScans = toCodebaseScans(scans, countOf);
     const environments = environmentContainers.map(
       ({ environment: { cdPipeline, stage, clusterName, namespace }, containers }) => ({
         cdPipeline,
@@ -215,6 +234,8 @@ export async function composeCodebaseFindings(
 
     return {
       state: "data",
+      defaultBranch: facts.defaultBranch,
+      otherBranches: otherBranchesOf(facts),
       levels: {
         code: toLevel(countedScans.filter((scan) => scan.ref.level === "code")),
         image: toLevel(countedScans.filter((scan) => scan.ref.level === "image")),

@@ -133,6 +133,22 @@ describe("FindingsTable", () => {
         screen.getByRole("link", { name: "Outdated base image (opens DefectDojo in a new tab)" })
       ).toBeInTheDocument();
     });
+
+    it("shows the title of a finding with no id as plain text in the panel of a scan: its icon opens DefectDojo", async () => {
+      await renderTable(
+        <FindingsTable
+          findings={[finding({ vulnerabilityIds: [], title: "Outdated base image" })]}
+          level="image"
+          vulnerabilityLevel="image"
+          caption="Findings"
+        />
+      );
+
+      expect(screen.getByText("Outdated base image").closest("a")).toBeNull();
+      expect(
+        screen.getByRole("link", { name: "Finding Outdated base image (opens DefectDojo in a new tab)" })
+      ).toBeInTheDocument();
+    });
   });
 
   describe("a finding that is not active", () => {
@@ -278,7 +294,7 @@ describe("FindingsTable", () => {
         <FindingsTable findings={[finding()]} level="image" caption="Findings" vulnerabilityLevel="runtime" />
       );
 
-      const link = screen.getByRole("link", { name: /^CVE-2026-0001$/ });
+      const link = screen.getByRole("link", { name: "CVE-2026-0001, Vulnerabilities list at the Runtime level" });
       expect(link.getAttribute("href")).toContain("/security/trivy/vulnerabilities");
       expect(link.getAttribute("href")).toContain("level=runtime");
       expect(link.getAttribute("href")).toContain("search=CVE-2026-0001");
@@ -291,7 +307,9 @@ describe("FindingsTable", () => {
       );
 
       const query = new URL(
-        screen.getByRole("link", { name: /^CVE-2026-0001$/ }).getAttribute("href") ?? "",
+        screen
+          .getByRole("link", { name: "CVE-2026-0001, Vulnerabilities list at the Image level" })
+          .getAttribute("href") ?? "",
         "http://x"
       ).searchParams;
       expect([...query.keys()].sort()).toEqual(["level", "search"]);
@@ -322,8 +340,8 @@ describe("FindingsTable", () => {
             search: unknown;
           }
         ).search;
-      expect(searchOf("GHSA:abcd")).toBe("GHSA:abcd");
-      expect(searchOf("68121")).toBe("68121");
+      expect(searchOf("GHSA:abcd, Vulnerabilities list at the Image level")).toBe("GHSA:abcd");
+      expect(searchOf("68121, Vulnerabilities list at the Image level")).toBe("68121");
     });
 
     it("draws an id that the title does not hold as text: a search for it would find nothing", async () => {
@@ -336,7 +354,7 @@ describe("FindingsTable", () => {
         />
       );
 
-      expect(screen.getByRole("link", { name: /^CVE-2026-0001$/ })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /^CVE-2026-0001, / })).toBeInTheDocument();
       expect(screen.queryByRole("link", { name: /GHSA-not-in-title/ })).not.toBeInTheDocument();
       expect(screen.getByText("GHSA-not-in-title")).toBeInTheDocument();
     });
@@ -351,7 +369,7 @@ describe("FindingsTable", () => {
         />
       );
 
-      expect(screen.queryByRole("link", { name: /^CVE-2026-0001$/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: /^CVE-2026-0001, / })).not.toBeInTheDocument();
       expect(screen.getByText("CVE-2026-0001")).toHaveClass("line-through");
     });
   });
@@ -403,13 +421,17 @@ describe("FindingsTable", () => {
       expect(shares.reduce((sum, share) => sum + share, 0)).toBeCloseTo(100, 1);
     });
 
-    it("make 100 per cent without the Found in column, as in the scan panel of a project", async () => {
-      await renderTable(<FindingsTable findings={[finding()]} level="image" caption="Findings" />);
+    it("give the panel of a scan Vulnerability 22 % and Component 38 %, Severity 96 px and the icon 64 px at the right, and Fix the rest", async () => {
+      await renderTable(
+        <FindingsTable findings={[finding()]} level="image" caption="Findings" vulnerabilityLevel="image" />
+      );
 
-      const { shares, fixed } = drawnShares();
-      expect(shares).toHaveLength(3);
-      expect(fixed).toBe(1);
-      expect(shares.reduce((sum, share) => sum + share, 0)).toBeCloseTo(100, 1);
+      const headers = screen.getAllByRole("columnheader");
+      expect(headers.map((header) => header.style.width)).toEqual(["", "22%", "38%", "", ""]);
+      expect(headers[0]).toHaveClass("w-24");
+      expect(headers[3].className).not.toMatch(/\bw-\d+\b/);
+      expect(headers[4]).toHaveClass("w-16", "text-right");
+      expect(within(bodyRows()[0]).getAllByRole("cell")[4]).toHaveClass("text-right");
     });
 
     it("leave the Rule column free to take the rest at Code", async () => {

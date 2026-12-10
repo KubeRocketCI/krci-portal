@@ -14,6 +14,8 @@ const INPUT = { namespace: "krci", name: "test-go-app" };
 
 const DATA: CodebaseFindings = {
   state: "data",
+  defaultBranch: "main",
+  otherBranches: [],
   levels: {
     code: { state: "noScanData", scans: [], lastUpload: null },
     image: { state: "noScanData", scans: [], lastUpload: null },

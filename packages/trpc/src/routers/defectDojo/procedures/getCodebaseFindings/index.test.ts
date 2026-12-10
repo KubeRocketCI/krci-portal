@@ -6,7 +6,9 @@ import {
   type CodebaseFindings,
   type CodebaseLevel,
   type CodebaseScan,
+  type DefectDojoSeverity,
   type RuntimeLevel,
+  type SeverityCounts,
 } from "@my-project/shared";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { createMockedContext } from "../../../../__mocks__/context.js";
@@ -253,58 +255,62 @@ describe("defectDojo.getCodebaseFindings", () => {
   });
 
   describe("the branches", () => {
-    it("shows only the branches that have a CodebaseBranch", async () => {
-      givenDefectDojo({
+    async function getData() {
+      const result = await getFindings();
+      if (result.state !== "data") {
+        throw new Error(`Expected data, got ${result.state}`);
+      }
+      return result;
+    }
+
+    it("reads only the tests of the default branch, and names the other branches without counting them", async () => {
+      givenCluster([...DEMO_CLUSTER, makeBranch("release-1.0"), makeBranch("feature-login")]);
+      const defectDojo = givenDefectDojo({
         tests: [
           makeTest({ id: 1, scanType: SEMGREP, branchTag: "main" }),
           makeTest({ id: 2, scanType: SEMGREP, branchTag: "feature-login" }),
-          makeImageTest({ id: 3, scanType: TRIVY, image: DEMO_IMAGE, branchTag: "feature-login" }),
+          makeImageTest({ id: 3, scanType: TRIVY, image: DEMO_IMAGE, branchTag: "release-1.0" }),
         ],
       });
+      const listTests = vi.spyOn(defectDojo, "listTests");
+      const counts = vi.spyOn(defectDojo, "getSeverityCounts");
 
-      const levels = await getLevels();
+      const result = await getData();
 
-      expect(levels.code.scans.map((scan) => scan.ref.branch)).toEqual(["main"]);
-      expect(levels.image.state).toBe("noScanData");
+      expect(listTests).toHaveBeenCalledWith({ tags: codebaseTags(), branchTag: "main" });
+      expect(result.defaultBranch).toBe("main");
+      expect(result.otherBranches).toEqual(["feature-login", "release-1.0"]);
+      expect(result.levels.code.scans.map((scan) => scan.ref.branch)).toEqual(["main"]);
+      expect(result.levels.image.state).toBe("noScanData");
+      expect(counts.mock.calls.map(([scope]) => ("testId" in scope ? scope.testId : null))).toEqual([1]);
     });
 
-    it("shows no scan of a test that carries no branch", async () => {
-      givenDefectDojo({ tests: [makeImageTest({ id: 3, scanType: TRIVY, image: CHART_IMAGE, branchTag: "" })] });
+    it("reads the default branch with the filter of the security line", async () => {
+      const defectDojo = givenDefectDojo({ tests: [makeTest({ id: 1, scanType: SEMGREP })] });
+      const listTests = vi.spyOn(defectDojo, "listTests");
 
-      const { image } = await getLevels();
+      await getFindings();
+      await createCaller(mockContext).defectDojo.getCodebaseSecurityLine(input);
 
-      expect(image.state).toBe("noScanData");
+      const [findingsFilter, lineFilter] = listTests.mock.calls.map(([filter]) => filter);
+      expect(findingsFilter).toEqual(lineFilter);
     });
 
-    it("lists the default branch first, then the others by name", async () => {
-      givenCluster([
-        makeCodebase(DEMO_CODEBASE, "main"),
-        makeBranch("release-1.0"),
-        makeBranch("feature-login"),
-        makeBranch("main"),
-      ]);
-      givenDefectDojo({
-        tests: ["release-1.0", "feature-login", "main"].map((branchTag, index) =>
-          makeTest({ id: index + 1, scanType: SEMGREP, branchTag })
-        ),
-      });
-
-      const { code } = await getLevels();
-
-      expect(code.scans.map((scan) => scan.ref.branch)).toEqual(["main", "feature-login", "release-1.0"]);
-    });
-
-    it("shows the other branches when the default branch has no CodebaseBranch", async () => {
+    it("shows no scan data at Code and Image, reads no CI test, and names every branch when no CodebaseBranch has the default branch", async () => {
       givenCluster([makeCodebase(DEMO_CODEBASE, "main"), makeBranch("release-1.0"), makeBranch("feature-login")]);
-      givenDefectDojo({
+      const defectDojo = givenDefectDojo({
         tests: ["main", "release-1.0", "feature-login"].map((branchTag, index) =>
           makeTest({ id: index + 1, scanType: SEMGREP, branchTag })
         ),
       });
+      const listTests = vi.spyOn(defectDojo, "listTests");
 
-      const { code } = await getLevels();
+      const result = await getData();
 
-      expect(code.scans.map((scan) => scan.ref.branch)).toEqual(["feature-login", "release-1.0"]);
+      expect(result.defaultBranch).toBeNull();
+      expect(result.otherBranches).toEqual(["feature-login", "release-1.0"]);
+      expect([result.levels.code.state, result.levels.image.state]).toEqual(["noScanData", "noScanData"]);
+      expect(listTests).not.toHaveBeenCalled();
     });
 
     it("matches a branch and a default branch spelled in upper case as written: the branch of a test is no tag", async () => {
@@ -315,18 +321,19 @@ describe("defectDojo.getCodebaseFindings", () => {
         ),
       });
 
-      const { code } = await getLevels();
+      const result = await getData();
 
-      expect(code.scans.map((scan) => scan.ref.branch)).toEqual(["Main", "Release-1.0"]);
+      expect(result.defaultBranch).toBe("Main");
+      expect(result.otherBranches).toEqual(["Release-1.0"]);
+      expect(result.levels.code.scans.map((scan) => scan.ref.branch)).toEqual(["Main"]);
     });
 
-    it("takes the branches of this codebase only", async () => {
+    it("names the branches of this codebase only", async () => {
       givenCluster([...DEMO_CLUSTER, makeCodebase("other-app"), makeBranch("feature-other", "other-app")]);
-      givenDefectDojo({ tests: [makeTest({ id: 1, scanType: SEMGREP, branchTag: "feature-other" })] });
 
-      const { code } = await getLevels();
+      const result = await getData();
 
-      expect(code.state).toBe("noScanData");
+      expect(result.otherBranches).toEqual([]);
     });
   });
 
@@ -567,7 +574,12 @@ describe("defectDojo.getCodebaseFindings", () => {
                     triaged: 1,
                     testUrl: "https://defectdojo.example.test/test/10",
                   },
-                  secrets: { active: 2, triaged: 1, testUrl: "https://defectdojo.example.test/test/11" },
+                  secrets: {
+                    counts: { Critical: 0, High: 2, Medium: 0, Low: 0, Info: 0 },
+                    active: 2,
+                    triaged: 1,
+                    testUrl: "https://defectdojo.example.test/test/11",
+                  },
                 },
               ],
             },
@@ -586,6 +598,25 @@ describe("defectDojo.getCodebaseFindings", () => {
         expect(runtime.state).toBe("clean");
         expect(containersOf(runtime)).toMatchObject([
           { vulnerabilities: { triaged: 1 }, secrets: { active: 0, triaged: 0 } },
+        ]);
+      });
+
+      it("counts the active secrets of a container by severity, apart from its vulnerabilities", async () => {
+        givenDefectDojo({
+          tests: [makeRuntimeTest({ id: 10 }), makeRuntimeTest({ id: 11, reportKind: "exposedsecretreport" })],
+          findings: {
+            10: activeFindings(10, "High", 2),
+            11: [...activeFindings(11, "Critical", 1), ...activeFindings(11, "High", 1, 5)],
+          },
+        });
+
+        const { runtime } = await getLevels();
+
+        expect(containersOf(runtime)).toMatchObject([
+          {
+            vulnerabilities: { counts: { Critical: 0, High: 2, Medium: 0, Low: 0, Info: 0 } },
+            secrets: { counts: { Critical: 1, High: 1, Medium: 0, Low: 0, Info: 0 }, active: 2, triaged: 0 },
+          },
         ]);
       });
 
@@ -707,6 +738,33 @@ describe("defectDojo.getCodebaseFindings", () => {
     });
 
     describe("the Environments", () => {
+      it("join a Stage whose namespace is not named after its Deployment and Environment by its spec.namespace", async () => {
+        givenCluster([
+          ...DEMO_CLUSTER,
+          makeStage({ name: "shadow", namespace: "team-sandbox" }),
+          makeApplication({ name: "demo-shadow-demo-app", stage: "shadow" }),
+        ]);
+        const defectDojo = givenDefectDojo({
+          tests: [makeRuntimeTest({ id: 10, namespace: "team-sandbox", application: "demo-shadow-demo-app" })],
+          findings: { 10: activeFindings(10, "High", 1) },
+        });
+        const listTests = vi.spyOn(defectDojo, "listTests");
+
+        const { runtime } = await getLevels();
+
+        expect(listTests).toHaveBeenCalledWith({
+          tags: ["k8s-cluster:in-cluster", "k8s-namespace:team-sandbox", "app:demo-shadow-demo-app"],
+        });
+        expect(runtime.environments).toMatchObject([
+          {
+            cdPipeline: "demo",
+            stage: "shadow",
+            namespace: "team-sandbox",
+            containers: [{ container: "demo-app", vulnerabilities: { counts: { High: 1 } } }],
+          },
+        ]);
+      });
+
       it("are the Applications of the codebase that name a Stage, and no more", async () => {
         givenCluster([
           ...DEPLOYED_CLUSTER,
@@ -871,27 +929,28 @@ describe("defectDojo.getCodebaseFindings", () => {
         expect(listTests).toHaveBeenCalledWith({ tags: DEV_TAGS });
       });
 
-      it("count a secrets test once, a clean vulnerabilities test once, an active one twice, and a closed one never", async () => {
+      it("count a clean test once, a test whose findings are all active once, one with triaged findings twice, and a closed one never", async () => {
         const defectDojo = givenDefectDojo({
           tests: [
             makeRuntimeTest({ id: 10 }),
             makeRuntimeTest({ id: 11, reportKind: "exposedsecretreport" }),
             makeRuntimeTest({ id: 12, container: "sidecar" }),
-            makeRuntimeTest({ id: 13, container: "stopped", buildId: "" }),
+            makeRuntimeTest({ id: 13, container: "sidecar", reportKind: "exposedsecretreport" }),
+            makeRuntimeTest({ id: 14, container: "stopped", buildId: "" }),
           ],
-          findings: { 11: activeFindings(11, "High", 2), 12: activeFindings(12, "High", 1) },
+          findings: {
+            11: activeFindings(11, "High", 2),
+            12: [...activeFindings(12, "High", 1), makeTriagedFinding({ id: 12900, testId: 12, severity: "Low" })],
+            13: [...activeFindings(13, "Critical", 1), makeTriagedFinding({ id: 13900, testId: 13, severity: "High" })],
+          },
         });
         const counts = vi.spyOn(defectDojo, "getSeverityCounts");
 
         await getFindings();
 
-        expect(countsOf(counts, 10)).toEqual([{ state: "any", testExists: true }]);
-        expect(countsOf(counts, 11)).toEqual([{ state: "any", testExists: true }]);
-        expect(countsOf(counts, 12)).toEqual([
-          { state: "any", testExists: true },
-          { state: "active", testExists: true },
-        ]);
-        expect(countsOf(counts, 13)).toEqual([]);
+        const once = [{ state: "any", testExists: true }];
+        const twice = [...once, { state: "active", testExists: true }];
+        expect([10, 11, 12, 13, 14].map((testId) => countsOf(counts, testId))).toEqual([once, once, twice, twice, []]);
       });
 
       it("count the CI scans and the runtime tests together, never more at a time than the bound", async () => {
@@ -922,6 +981,96 @@ describe("defectDojo.getCodebaseFindings", () => {
 
         expect(peak).toBe(COUNT_CONCURRENCY);
       });
+    });
+
+    describe("the cost of a cold load", () => {
+      const BUSYBOX = "busybox";
+      const findingsOf = (testId: number, active: Partial<SeverityCounts>, triaged = 0) => [
+        ...Object.entries(active).flatMap(([severity, count], index) =>
+          activeFindings(testId, severity as DefectDojoSeverity, count ?? 0, (index + 1) * 100)
+        ),
+        ...Array.from({ length: triaged }, (_, index) =>
+          makeTriagedFinding({ id: testId * 1000 + 900 + index, testId })
+        ),
+      ];
+      const environment = (pipeline: string, stage: string, order: number, clusterName?: string) => [
+        makeStage({ cdPipeline: pipeline, name: stage, namespace: `${pipeline}-${stage}`, order, clusterName }),
+        makeApplication({ name: `${pipeline}-${stage}-demo-app`, pipeline, stage }),
+      ];
+      const branchScans = (branchTag: string, firstId: number) => [
+        makeTest({ id: firstId, scanType: SEMGREP, branchTag }),
+        makeTest({ id: firstId + 1, scanType: GITLEAKS, branchTag }),
+        makeImageTest({ id: firstId + 2, scanType: TRIVY, image: DEMO_IMAGE, branchTag }),
+        makeImageTest({ id: firstId + 3, scanType: GRYPE, image: DEMO_IMAGE, branchTag }),
+        makeImageTest({ id: firstId + 4, scanType: TRIVY, image: BUSYBOX, branchTag }),
+        makeImageTest({ id: firstId + 5, scanType: GRYPE, image: BUSYBOX, branchTag }),
+      ];
+
+      it.each([
+        ["one other branch", 1],
+        ["70 other branches", 70],
+      ])(
+        "stays within the budget of 19 DefectDojo requests with %s: the default branch and every Environment",
+        async (_, others) => {
+          const branches = Array.from({ length: others }, (__, index) => `feature-${String(index).padStart(2, "0")}`);
+          givenCluster([
+            ...DEMO_CLUSTER,
+            ...branches.map((branch) => makeBranch(branch)),
+            ...environment("beta", "dev", 0),
+            ...environment("demo", "dev", 0),
+            ...environment("demo", "qa", 1),
+            ...environment("demo", "prod", 2, "remote-cluster"),
+          ]);
+          const defectDojo = givenDefectDojo({
+            tests: [
+              ...branchScans("main", 1),
+              ...branches.flatMap((branch, index) => branchScans(branch, 1000 + index * 10)),
+              makeRuntimeTest({ id: 41, namespace: "demo-dev", application: "demo-dev-demo-app" }),
+              makeRuntimeTest({
+                id: 42,
+                namespace: "demo-dev",
+                application: "demo-dev-demo-app",
+                reportKind: "exposedsecretreport",
+              }),
+              makeRuntimeTest({
+                id: 43,
+                namespace: "demo-dev",
+                application: "demo-dev-demo-app",
+                container: "worker",
+                buildId: "",
+              }),
+              makeRuntimeTest({
+                id: 44,
+                cluster: "remote-cluster",
+                namespace: "demo-prod",
+                application: "demo-prod-demo-app",
+              }),
+            ],
+            findings: {
+              1: findingsOf(1, {}, 3),
+              2: findingsOf(2, {}, 2),
+              3: findingsOf(3, { Critical: 1, High: 2, Medium: 1 }, 5),
+              4: findingsOf(4, { Critical: 1, High: 1, Medium: 1 }, 1),
+              6: findingsOf(6, { High: 3 }),
+              41: findingsOf(41, { High: 2, Info: 21 }, 7),
+              42: findingsOf(42, { Critical: 1 }, 2),
+              44: findingsOf(44, { High: 2, Medium: 1 }),
+            },
+          });
+          const reads = (["listTests", "getSeverityCounts", "listFindings"] as const).map((name) =>
+            vi.spyOn(defectDojo, name)
+          );
+
+          const result = await getFindings();
+
+          const calls = reads.map((read) => read.mock.calls.length);
+          // One read of the default branch's tests and one per Environment; a count per scan or report of a running
+          // container, and a second one for each scan or report with active and triaged findings.
+          expect(calls).toEqual([1 + 4, 9 + 4, 0]);
+          expect(calls.reduce((sum, count) => sum + count, 0)).toBeLessThanOrEqual(19);
+          expect(result).toMatchObject({ otherBranches: branches });
+        }
+      );
     });
 
     describe("the states", () => {
@@ -972,9 +1121,13 @@ describe("defectDojo.getCodebaseFindings", () => {
         ["every count", undefined],
         ["the count of the active findings", "active" as const],
       ])("leaves its CI scan out, when DefectDojo has no scan data for %s", async (_, state) => {
+        // A triaged finding beside the active one: the active findings are counted by a request of their own.
         const defectDojo = givenDefectDojo({
           tests: [makeTest({ id: 1, scanType: SEMGREP }), makeTest({ id: 2, scanType: GITLEAKS })],
-          findings: { 1: activeFindings(1, "High", 1), 2: activeFindings(2, "High", 1) },
+          findings: {
+            1: [...activeFindings(1, "High", 1), makeTriagedFinding({ id: 1900, testId: 1 })],
+            2: activeFindings(2, "High", 1),
+          },
         });
         givenCountGone(defectDojo, 1, state);
 
@@ -989,7 +1142,10 @@ describe("defectDojo.getCodebaseFindings", () => {
       ])("leaves its report out of its container, when DefectDojo has no scan data for %s", async (_, state) => {
         const defectDojo = givenDefectDojo({
           tests: [makeRuntimeTest({ id: 10 }), makeRuntimeTest({ id: 11, reportKind: "exposedsecretreport" })],
-          findings: { 10: activeFindings(10, "High", 1), 11: activeFindings(11, "High", 1) },
+          findings: {
+            10: [...activeFindings(10, "High", 1), makeTriagedFinding({ id: 10900, testId: 10 })],
+            11: activeFindings(11, "High", 1),
+          },
         });
         givenCountGone(defectDojo, 10, state);
 

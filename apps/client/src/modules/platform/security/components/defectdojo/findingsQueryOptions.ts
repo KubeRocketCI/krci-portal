@@ -19,5 +19,8 @@ function findingsStaleTime(query: { state: { data: FindingsAnswer | undefined } 
   return hasData ? FINDINGS_STALE_TIME_MS : 0;
 }
 
-/** The options of every findings query: the app client does not refetch on mount unless a query asks for it. */
+/**
+ * The options of the findings queries (not of the pages of other branches, kept for the visit): the app client does
+ * not refetch on mount unless a query asks for it.
+ */
 export const findingsQueryOptions = { staleTime: findingsStaleTime, refetchOnMount: true } as const;

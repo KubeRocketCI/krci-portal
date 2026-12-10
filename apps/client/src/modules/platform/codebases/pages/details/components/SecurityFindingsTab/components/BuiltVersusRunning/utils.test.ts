@@ -166,18 +166,16 @@ describe("pairBuiltWithRunning", () => {
       environment("prod", [running()]),
     ];
 
-    it("comes first, and is marked: the others keep their order", () => {
+    it("comes first: the others keep their order", () => {
       const counterparts = pairBuiltWithRunning(BUILT, level(...environments), { cdPipeline: "demo", stage: "prod" });
 
       expect(stagesOf(counterparts)).toEqual(["prod/app", "dev/app", "qa/app"]);
-      expect(counterparts.map((counterpart) => counterpart.focused)).toEqual([true, false, false]);
     });
 
     it("has no effect when it is no Environment of the codebase", () => {
       const counterparts = pairBuiltWithRunning(BUILT, level(...environments), { cdPipeline: "demo", stage: "stage" });
 
       expect(stagesOf(counterparts)).toEqual(["dev/app", "qa/app", "prod/app"]);
-      expect(counterparts.some((counterpart) => counterpart.focused)).toBe(false);
     });
 
     it("has no effect without a focus", () => {

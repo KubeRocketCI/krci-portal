@@ -50,6 +50,7 @@ describe("column resize commit path", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     document.body.className = "";
   });
 
@@ -59,6 +60,49 @@ describe("column resize commit path", () => {
     expect(container.querySelectorAll("col")).toHaveLength(3);
     // Every column is resizable, including the last.
     expect(container.querySelectorAll(HANDLE_SELECTOR)).toHaveLength(3);
+  });
+
+  const colSum = (container: HTMLElement) =>
+    [...container.querySelectorAll("col")].reduce((sum, col) => sum + parseInt(col.style.width, 10), 0);
+
+  it("floors a table at TABLE_MIN_WIDTH and seeds its columns to it", () => {
+    const { container } = renderTable();
+
+    expect(container.querySelector("table")?.style.minWidth).toBe(`${TABLE_WIDTH_DEFAULTS.TABLE_MIN_WIDTH}px`);
+    expect(colSum(container)).toBe(TABLE_WIDTH_DEFAULTS.TABLE_MIN_WIDTH);
+  });
+
+  it("floors a table at its own minWidth and seeds its columns to it", () => {
+    const { container } = render(
+      <DataTable<Row> id={TABLE_ID} columns={columns} data={data} pagination={{ show: false }} minWidth={680} />
+    );
+
+    expect(container.querySelector("table")?.style.minWidth).toBe("680px");
+    expect(colSum(container)).toBe(680);
+  });
+
+  it("seeds its columns again when its minWidth changes and the container keeps its width", () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.slot === TABLE_CONTAINER_SLOT ? 612 : 0;
+    });
+    const table = (minWidth: number) => (
+      <DataTable<Row> id={TABLE_ID} columns={columns} data={data} pagination={{ show: false }} minWidth={minWidth} />
+    );
+    const { container, rerender } = render(table(704));
+    expect(colSum(container)).toBe(704);
+
+    rerender(table(480));
+
+    expect(colSum(container)).toBe(612);
+  });
+
+  it("puts the handle of the last column inside the table's edge, and centres the others on their boundary", () => {
+    const { container } = renderTable();
+    const handles = [0, 1, 2].map((index) => handleFor(container, index));
+
+    expect(handles.slice(0, 2).map((handle) => handle.className.includes("translate-x-1/2"))).toEqual([true, true]);
+    expect(handles[2]).not.toHaveClass("translate-x-1/2");
+    expect(handles[2]).toHaveClass("justify-end");
   });
 
   it("gives every <col> an explicit width", () => {

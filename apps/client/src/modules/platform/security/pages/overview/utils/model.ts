@@ -3,13 +3,14 @@ import {
   CODEBASE_SCAN_LEVELS,
   NO_FINDING_COUNTS,
   DEFECTDOJO_LEVEL_SCAN_TYPES,
-  SECRET_SCAN_TYPES,
   VERDICTS,
   compareEntityRank,
   compareOverviewNamespaces,
   findingsVerdict,
   needsAttention,
   newestDate,
+  scanCandidates,
+  scanLevelVerdict,
   totalOf,
   verdictBucket,
   type CodebaseScanLevel,
@@ -33,8 +34,6 @@ export const ATTENTION_ROWS = 5;
 
 export type ScanVerdict = FindingsVerdict<OverviewScan>;
 
-export const isSecretScanType = (scanner: string) => (SECRET_SCAN_TYPES as readonly string[]).includes(scanner);
-
 export interface ProjectEntry {
   name: string;
   known: boolean;
@@ -45,38 +44,6 @@ export interface ProjectEntry {
   verdicts: Record<CodebaseScanLevel, ScanVerdict | null>;
 }
 
-/** In the order of the answer, which puts an own image before a third-party one of equal counts. */
-function candidates(
-  scans: readonly OverviewScan[],
-  projectScans: readonly OverviewScan[]
-): FindingCandidate<OverviewScan>[] {
-  return scans.map((scan) => ({
-    name: [scan.ref.scanner, scan.ref.image].filter(Boolean).join(" "),
-    order: projectScans.indexOf(scan),
-    counts: scan.counts,
-    lastUpload: scan.date,
-    ref: scan,
-  }));
-}
-
-/** Code: its vulnerabilities and, apart, its exposed secrets. Image: one kind, the most severe of its scans. */
-function levelVerdict(scans: readonly OverviewScan[], level: CodebaseScanLevel): ScanVerdict {
-  const ofLevel = scans.filter((scan) => scan.ref.level === level);
-  if (level === "image") {
-    return findingsVerdict({ vulnerabilities: candidates(ofLevel, scans) });
-  }
-  return findingsVerdict({
-    vulnerabilities: candidates(
-      ofLevel.filter((scan) => !isSecretScanType(scan.ref.scanner)),
-      scans
-    ),
-    secrets: candidates(
-      ofLevel.filter((scan) => isSecretScanType(scan.ref.scanner)),
-      scans
-    ),
-  });
-}
-
 export function projectEntry({ codebase, known, defaultBranch, scans }: OverviewCodebase): ProjectEntry {
   const judged = defaultBranch !== null;
   return {
@@ -85,8 +52,8 @@ export function projectEntry({ codebase, known, defaultBranch, scans }: Overview
     defaultBranch,
     scans,
     verdicts: {
-      code: judged ? levelVerdict(scans, "code") : null,
-      image: judged ? levelVerdict(scans, "image") : null,
+      code: judged ? scanLevelVerdict(scans, "code") : null,
+      image: judged ? scanLevelVerdict(scans, "image") : null,
     },
   };
 }
@@ -202,7 +169,7 @@ function toolRows(entries: readonly ProjectEntry[], level: CodebaseScanLevel, to
     .flatMap((entry): ProjectRow[] => {
       if (entry.defaultBranch === null) return [];
       const scans = entry.scans.filter((scan) => scan.ref.level === level && scan.ref.scanner === tool);
-      const part = findingsVerdict({ vulnerabilities: candidates(scans, entry.scans) }).vulnerabilities;
+      const part = findingsVerdict({ vulnerabilities: scanCandidates(scans, entry.scans) }).vulnerabilities;
       return part?.ref && needsAttention(part.counts)
         ? [{ entry, branch: entry.defaultBranch, scan: part.ref, part }]
         : [];

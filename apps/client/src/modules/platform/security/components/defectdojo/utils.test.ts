@@ -1,4 +1,12 @@
-import type { ScanFinding, ScanFindings } from "@my-project/shared";
+import {
+  FINDING_SEARCH_MAX_LENGTH,
+  platformFindingsListSchema,
+  scanFindingsSchema,
+  type ScanFinding,
+  type ScanFindings,
+} from "@my-project/shared";
+import tabFixture from "@/modules/platform/codebases/pages/details/components/SecurityFindingsTab/__fixtures__/testbed.json";
+import listFixture from "@/modules/platform/security/pages/vulnerabilities/__fixtures__/testbed.json";
 import { describe, expect, it } from "vitest";
 import { NO_VALUE } from "./constants";
 import {
@@ -9,6 +17,7 @@ import {
   formatScanTime,
   formatUploadDate,
   getFindingStates,
+  isLinkableVulnerabilityId,
   ruleLabel,
   uploadDate,
 } from "./utils";
@@ -210,5 +219,63 @@ describe("findingsFailed", () => {
 describe("environmentLabel", () => {
   it("names the Environment by its CDPipeline and its stage", () => {
     expect(environmentLabel({ cdPipeline: "demo", stage: "dev" })).toBe("demo / dev");
+  });
+});
+
+describe("isLinkableVulnerabilityId", () => {
+  const linkable = (overrides: Partial<ScanFinding>) => {
+    const subject = finding({ vulnerabilityIds: ["CVE-2099-1002"], title: "CVE-2099-1002 libcrypto3", ...overrides });
+    return subject.vulnerabilityIds.filter((id) => isLinkableVulnerabilityId(subject, id));
+  };
+
+  it("links an id of an active finding whose title holds it, in any case", () => {
+    expect(linkable({})).toEqual(["CVE-2099-1002"]);
+    expect(linkable({ title: "cve-2099-1002 in libcrypto3:3.3.1-r0" })).toEqual(["CVE-2099-1002"]);
+  });
+
+  it("leaves an id the title lacks as text: the list's Search matches the title, so its link would open an empty list", () => {
+    expect(linkable({ vulnerabilityIds: ["CVE-2099-1002", "GHSA-aaaa-bbbb-cccc"] })).toEqual(["CVE-2099-1002"]);
+  });
+
+  it("leaves the ids of a finding that is not active as text: the list opens on Active", () => {
+    expect(linkable({ active: false, mitigated: true })).toEqual([]);
+  });
+
+  it("leaves an id that Search refuses as text: blank, or longer than the search", () => {
+    const long = "A".repeat(FINDING_SEARCH_MAX_LENGTH + 1);
+
+    expect(linkable({ vulnerabilityIds: ["  ", ""], title: "  x" })).toEqual([]);
+    expect(linkable({ vulnerabilityIds: [long], title: `${long} x` })).toEqual([]);
+    expect(linkable({ vulnerabilityIds: [" CVE-2099-1002 "] })).toEqual([" CVE-2099-1002 "]);
+  });
+
+  it("measures an id as Search does, after trimming its spaces", () => {
+    const longest = "A".repeat(FINDING_SEARCH_MAX_LENGTH);
+
+    expect(linkable({ vulnerabilityIds: [` ${longest} `], title: `${longest} x` })).toEqual([` ${longest} `]);
+  });
+
+  it("links every id of the recorded Image and Runtime findings, of the lists and of the scan panels", () => {
+    const findings: ScanFinding[] = [
+      ...Object.values(listFixture.lists).flatMap(({ output }) => {
+        const list = platformFindingsListSchema.parse(output);
+        return list.state === "data" ? list.findings : [];
+      }),
+      ...Object.values(tabFixture).flatMap(({ scanFindings }) =>
+        scanFindings.flatMap(({ output }) => {
+          const page = scanFindingsSchema.parse(output);
+          return page.state === "data" ? page.findings : [];
+        })
+      ),
+    ].filter(({ vulnerabilityIds }) => vulnerabilityIds.length > 0);
+
+    expect(findings.length).toBeGreaterThan(0);
+    for (const subject of findings) {
+      const active = { ...subject, active: true };
+      expect(
+        active.vulnerabilityIds.filter((id) => isLinkableVulnerabilityId(active, id)),
+        subject.title
+      ).toEqual(subject.vulnerabilityIds);
+    }
   });
 });

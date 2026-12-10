@@ -1,5 +1,6 @@
 import {
   ATTENTION_SEVERITIES,
+  isSecretScanType,
   totalOf,
   type CodebaseScanLevel,
   type DefectDojoScanType,
@@ -21,13 +22,7 @@ import { CHIP_LINK_CLASS } from "@/modules/platform/security/components/shared/c
 import { SeverityBar } from "@/modules/platform/security/components/shared/SeverityBar";
 import { PROJECT_SUBJECT, projectRowName, rowFigures } from "../../utils/copy";
 import { namespaceTargets, type LinkContext } from "../../utils/links";
-import {
-  isSecretScanType,
-  scannedSecrets,
-  thirdPartyImage,
-  type NamespaceEntry,
-  type ProjectRow,
-} from "../../utils/model";
+import { scannedSecrets, thirdPartyImage, type NamespaceEntry, type ProjectRow } from "../../utils/model";
 import { NamespaceNameLink, NamespaceWhere } from "../NamespaceParts";
 
 /**

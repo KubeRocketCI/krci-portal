@@ -3,7 +3,7 @@ import { Card } from "@/core/components/ui/card";
 import { TableBodyUI, TableCellUI, TableHeadUI, TableHeaderUI, TableRowUI, TableUI } from "@/core/components/ui/table";
 import { cn } from "@/core/utils/classname";
 import { CELL_CLASS, HEAD_CLASS, LEVEL_META } from "@/modules/platform/security/components/defectdojo/constants";
-import { levelCaption } from "@/modules/platform/security/components/defectdojo/copy";
+import { DEFAULT_BRANCH_UNKNOWN, levelCaption } from "@/modules/platform/security/components/defectdojo/copy";
 import { DefectDojoLink } from "@/modules/platform/security/components/defectdojo/DefectDojoLink";
 import { CodebaseLink } from "@/modules/platform/security/components/defectdojo/FoundIn";
 import { projectFindingsTarget } from "@/modules/platform/security/components/defectdojo/ListLinks/targets";
@@ -13,7 +13,7 @@ import { toSecurityStatus } from "@/modules/platform/security/components/defectd
 import { SeverityCountsRow } from "@/modules/platform/security/components/defectdojo/SeverityCountsRow";
 import { formatScanTime } from "@/modules/platform/security/components/defectdojo/utils";
 import { CHIP_TOOLTIP_DELAY_MS } from "@/modules/platform/security/components/shared/chip";
-import { DEFAULT_BRANCH_UNKNOWN, PROJECT_SUBJECT, defectDojoScanLabel, noMatchText } from "../../utils/copy";
+import { PROJECT_SUBJECT, defectDojoScanLabel, noMatchText } from "../../utils/copy";
 import type { LinkContext } from "../../utils/links";
 import type { ProjectEntry, ScanVerdict } from "../../utils/model";
 import { MutedZero, Note, NoValue } from "../Note";

@@ -20,10 +20,9 @@ export const CELL_CLASS = "px-3 py-2 align-middle";
 
 export const PLATFORM_LIST_PAGE_SIZES = [10, PLATFORM_LIST_DEFAULT_PAGE_SIZE, 50, DEFECTDOJO_MAX_PAGE_SIZE];
 
-export interface LevelMeta {
+interface LevelMeta {
   label: string;
   icon: LucideIcon;
-  subject: string;
   /** `noScanSentence` reads "The {producer} has not reported {findings} for …". */
   producer: string;
   findings: string;
@@ -35,21 +34,18 @@ export const LEVEL_META: Record<DefectDojoLevel, LevelMeta> = {
   code: {
     label: "Code",
     icon: Code,
-    subject: "Source code of a branch",
     producer: SCAN_PRODUCER,
     findings: "Code findings",
   },
   image: {
     label: "Image",
     icon: Package,
-    subject: "Images built from a branch",
     producer: SCAN_PRODUCER,
     findings: "Image findings",
   },
   runtime: {
     label: "Runtime",
     icon: ENTITY_ICON.stage,
-    subject: "Containers running in an Environment",
     producer: "security operator",
     findings: "Runtime findings",
   },
