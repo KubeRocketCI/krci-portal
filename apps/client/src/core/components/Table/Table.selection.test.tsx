@@ -89,6 +89,12 @@ describe("DataTable row selection", () => {
     expect(tooltip).toHaveTextContent(REASON);
   });
 
+  it("names the select-all checkbox of the header by the page it selects", () => {
+    renderTable({ handleSelectAll: vi.fn() });
+
+    expect(screen.getByRole("checkbox", { name: "Select all rows on this page" })).toBeInTheDocument();
+  });
+
   it("shows the reason tooltip when the wrapper receives keyboard focus", async () => {
     const user = userEvent.setup();
     renderTable({ getRowUnselectableReason: (row) => (row.archived ? REASON : undefined) });
@@ -112,7 +118,7 @@ describe("DataTable row selection", () => {
     const checkbox = rowCheckbox("archived");
     expect(checkbox).toBeDisabled();
     expect(checkbox).not.toHaveClass("pointer-events-none");
-    expect(checkbox).not.toHaveAttribute("aria-label");
+    expect(checkbox).toHaveAccessibleName("Select row");
     expect(checkbox.parentElement?.tagName).toBe("TD");
 
     await user.hover(checkbox.parentElement!);
@@ -127,7 +133,7 @@ describe("DataTable row selection", () => {
 
     const checkbox = rowCheckbox("live");
     expect(checkbox).toBeEnabled();
-    expect(checkbox).not.toHaveAttribute("aria-label");
+    expect(checkbox).toHaveAccessibleName("Select row");
     expect(checkbox.parentElement?.tagName).toBe("TD");
     expect(getRowUnselectableReason).not.toHaveBeenCalledWith(data[0]);
 

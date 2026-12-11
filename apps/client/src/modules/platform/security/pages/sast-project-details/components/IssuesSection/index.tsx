@@ -92,6 +92,7 @@ export function IssuesSection({ projectKey }: IssuesSectionProps) {
           blockerError={error ? new Error("Failed to load issues. Please try again later.") : null}
           expandable={{
             getRowId: (issue) => issue.key,
+            getRowName: (issue) => issue.message,
             expandedRowIds,
             onExpandedRowsChange: setExpandedRowIds,
             expandedRowRender: (issue) => <IssueDetailContent issue={issue} components={data?.components} />,

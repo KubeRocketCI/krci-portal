@@ -22,6 +22,7 @@ export const TableRow = <DataType,>({
   unselectableReason,
   isExpandable,
   isExpanded,
+  rowName,
   onToggleExpand,
   expandedContent,
 }: TableRowProps<DataType>) => {
@@ -71,6 +72,7 @@ export const TableRow = <DataType,>({
               variant="ghost"
               size="icon"
               className="h-8 w-8"
+              aria-label={rowName === undefined ? undefined : `${isExpanded ? "Collapse" : "Expand"} row ${rowName}`}
               onClick={(e) => {
                 e.stopPropagation();
                 onToggleExpand?.();
@@ -96,7 +98,7 @@ export const TableRow = <DataType,>({
               )}
             >
               <Checkbox
-                aria-label={unselectableReason}
+                aria-label={unselectableReason ?? "Select row"}
                 className={unselectableReason ? "pointer-events-none" : undefined}
                 checked={isRowSelected}
                 onCheckedChange={(checked) => {

@@ -1,5 +1,6 @@
 import { runtimeContainerKey, type RuntimeContainer, type RuntimeEnvironment } from "@my-project/shared";
 import { levelCaption } from "@/modules/platform/security/components/defectdojo/copy";
+import { environmentLabel } from "@/modules/platform/security/components/defectdojo/utils";
 import type { ChipLinkTarget } from "@/modules/platform/security/components/shared/chipLink";
 import type { RunningContainer } from "../../types";
 import { containerLabel, defectDojoTarget } from "../../utils";
@@ -22,6 +23,10 @@ export function runtimeTableRows(environments: readonly RuntimeEnvironment[]): R
       container,
     }));
   });
+}
+
+export function runtimeTableRowName(row: RuntimeTableRow): string {
+  return row.kind === "container" ? containerLabel(row.environment, row.container) : environmentLabel(row.environment);
 }
 
 export function runningContainer(row: RuntimeTableRow): RunningContainer | null {

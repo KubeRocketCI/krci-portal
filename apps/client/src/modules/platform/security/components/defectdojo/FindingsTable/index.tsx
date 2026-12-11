@@ -216,18 +216,28 @@ const LINK_COLUMN: FindingColumn = {
   ),
 };
 
-/** Rule: the title without its file, as the link to the finding in DefectDojo, named by the whole title. */
+/** Rule: the title without its file, as the link to the finding in DefectDojo, described by the whole title. */
 const RULE_COLUMN: FindingColumn = {
   id: "rule",
   header: "Rule",
   cellClassName: "text-xs",
-  cell: (finding) => (
-    <FindingCell finding={finding}>
-      <DefectDojoLink href={finding.url} label={finding.title} wrap className={cn(!finding.active && "line-through")}>
-        {ruleLabel(finding)}
-      </DefectDojoLink>
-    </FindingCell>
-  ),
+  cell: (finding) => {
+    const rule = ruleLabel(finding);
+
+    return (
+      <FindingCell finding={finding}>
+        <DefectDojoLink
+          href={finding.url}
+          label={rule}
+          description={finding.title}
+          wrap
+          className={cn(!finding.active && "line-through")}
+        >
+          {rule}
+        </DefectDojoLink>
+      </FindingCell>
+    );
+  },
 };
 
 /**

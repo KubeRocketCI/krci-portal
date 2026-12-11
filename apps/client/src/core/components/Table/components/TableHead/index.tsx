@@ -72,7 +72,11 @@ export const TableHead = <DataType,>({
           <TableHeadUI className="relative px-1 py-2 align-bottom">
             {!!handleSelectAllClick && !!selectableRowCount && (
               <div className="flex flex-row flex-nowrap items-center justify-center">
-                <Checkbox checked={selectAllState} onCheckedChange={handleCheckboxChange} />
+                <Checkbox
+                  aria-label="Select all rows on this page"
+                  checked={selectAllState}
+                  onCheckedChange={handleCheckboxChange}
+                />
               </div>
             )}
           </TableHeadUI>

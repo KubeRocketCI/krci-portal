@@ -109,7 +109,7 @@ describe("TablePagination", () => {
     const user = userEvent.setup();
     const { handleChangePage, handleChangeRowsPerPage } = renderPager({ page: 3 });
 
-    await user.click(screen.getByRole("combobox"));
+    await user.click(screen.getByRole("combobox", { name: "Rows per page" }));
     await user.click(await screen.findByRole("option", { name: "20" }));
 
     expect(handleChangeRowsPerPage).toHaveBeenCalledTimes(1);
@@ -121,8 +121,31 @@ describe("TablePagination", () => {
     renderPager({ showRowsPerPage: false });
 
     expect(screen.queryByRole("combobox")).toBeNull();
-    expect(screen.queryByText("Rows per page:")).toBeNull();
+    expect(screen.queryByText("Rows per page")).toBeNull();
     expect(range()).toHaveTextContent("1-10 of 100");
+  });
+
+  it("names the rows-per-page select by its label, which still reads with its colon", () => {
+    renderPager();
+
+    expect(screen.getByRole("combobox", { name: "Rows per page" })).toBeInTheDocument();
+    expect(document.body).toHaveTextContent("Rows per page:");
+  });
+
+  it("names the select by a custom label", () => {
+    renderPager({ labelRowsPerPage: "Cards per page" });
+
+    expect(screen.getByRole("combobox", { name: "Cards per page" })).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Rows per page" })).toBeNull();
+    expect(document.body).toHaveTextContent("Cards per page:");
+  });
+
+  it("gives each pager its own label id, so two pagers on a page name their own select", () => {
+    renderPager();
+    renderPager({ labelRowsPerPage: "Cards per page" });
+
+    expect(screen.getByRole("combobox", { name: "Rows per page" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Cards per page" })).toBeInTheDocument();
   });
 
   it("First page calls handleChangePage with 0", async () => {
