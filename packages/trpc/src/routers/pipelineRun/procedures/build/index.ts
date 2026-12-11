@@ -4,6 +4,7 @@ import { z } from "zod";
 import { createLiveRun, findBuildInProgress } from "../../../../facades/pipelineRun/liveStore.js";
 import { toPipelineRunObject } from "../../../../facades/pipelineRun/object.js";
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
+import { optionalNamespaceSchema } from "../../../../schemas/pipelineRunNamespace.js";
 import { buildOutputSchema, type BuildOutput } from "../../../../schemas/pipelineRunStartOutput.js";
 import { tektonInputSchemas } from "../../../../schemas/tektonInput.js";
 import { getInitializedK8sClient } from "../../../k8s/utils/getInitializedK8sClient/index.js";
@@ -12,13 +13,14 @@ import { resolveBuildDraft } from "../../resolveBuild.js";
 import { validationCause } from "../../../../utils/restErrorReason/index.js";
 import type { TRPCContext } from "../../../../context/types.js";
 import { assertPipelineRunAccess, toPublicApiError } from "../../apiErrors.js";
+import { defaultNamespace } from "../../defaultNamespace.js";
 
 const MANAGED_PARAM_NAMES: ReadonlySet<string> = new Set(BUILD_MANAGED_PARAM_NAMES);
 
 /** Each rule of a custom issue is public text: `invalidInputParams` sends it. */
 export const buildInputSchema = z
   .object({
-    namespace: tektonInputSchemas.namespace,
+    namespace: optionalNamespaceSchema,
     project: tektonInputSchemas.k8sName.describe("Required unless the deprecated `codebase` is given.").optional(),
     codebase: tektonInputSchemas.k8sName
       .describe("Deprecated alias of `project`. With the two fields, the values must be equal.")
@@ -73,7 +75,7 @@ export const pipelineRunBuildProcedure = protectedProcedure
   });
 
 async function build(input: BuildInput, ctx: TRPCContext): Promise<BuildOutput> {
-  const { namespace, project } = input;
+  const { project } = input;
 
   // Checked before any K8s call. These params are the project identity this
   // verb resolves; an override would build another codebase or branch with
@@ -88,6 +90,7 @@ async function build(input: BuildInput, ctx: TRPCContext): Promise<BuildOutput> 
     });
   }
 
+  const namespace = input.namespace ?? defaultNamespace();
   const k8sClient = getInitializedK8sClient(ctx);
 
   // Runs before the reads: no create access gives permission_denied, not a

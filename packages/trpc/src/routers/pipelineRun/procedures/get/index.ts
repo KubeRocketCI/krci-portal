@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { PipelineRunFacade, requestFaultLog } from "../../../../facades/pipelineRun/index.js";
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
+import { optionalNamespaceSchema } from "../../../../schemas/pipelineRunNamespace.js";
 import { pipelineRunReadSchema, type PipelineRunRead } from "../../../../schemas/pipelineRunObject.js";
 import { tektonInputSchemas } from "../../../../schemas/tektonInput.js";
 import { getInitializedK8sClient } from "../../../k8s/utils/getInitializedK8sClient/index.js";
@@ -10,7 +11,7 @@ import { defaultNamespace } from "../../defaultNamespace.js";
 const getInputSchema = z
   .object({
     name: tektonInputSchemas.k8sSubdomainName,
-    namespace: tektonInputSchemas.namespace.describe("Default: the default namespace of the Portal.").optional(),
+    namespace: optionalNamespaceSchema,
   })
   .strict();
 

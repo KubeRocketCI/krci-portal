@@ -260,11 +260,11 @@ describe("generated document", () => {
     expect(paramsSchema["x-krci-managed-params"]).toEqual([...BUILD_MANAGED_PARAM_NAMES]);
   });
 
-  it("has the contract version 1.2.0", () => {
-    expect(buildOpenApiDocument(EMPTY_FRAGMENT).info.version).toBe("1.2.0");
+  it("has the contract version 1.3.0", () => {
+    expect(buildOpenApiDocument(EMPTY_FRAGMENT).info.version).toBe("1.3.0");
   });
 
-  it("takes project in the build request and keeps codebase as a deprecated alias, neither required", () => {
+  it("takes project in the build request and keeps codebase as a deprecated alias, no field required", () => {
     const schema = buildOperation(generate()).requestBody.content["application/json"].schema as {
       properties: Record<string, Record<string, unknown>>;
       required?: string[];
@@ -272,7 +272,11 @@ describe("generated document", () => {
 
     expect(schema.properties.project).toMatchObject({ type: "string" });
     expect(schema.properties.codebase).toMatchObject({ type: "string", deprecated: true });
-    expect(schema.required).toEqual(["namespace"]);
+    expect(schema.properties.namespace).toMatchObject({
+      type: "string",
+      description: "Default: the default namespace of the Portal.",
+    });
+    expect(schema.required).toBeUndefined();
   });
 
   type Schema = Record<string, unknown>;
