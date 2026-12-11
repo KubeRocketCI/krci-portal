@@ -85,6 +85,7 @@ describe("projectRuntimeStatus", () => {
     });
     expect(status.extraLines).toBeUndefined();
     expect(status.whereByKind).toBeUndefined();
+    expect(status.environment).toEqual({ cdPipeline: "demo", stage: "dev" });
   });
 
   it("names the most severe container of one Environment among several with findings", () => {
@@ -122,6 +123,7 @@ describe("projectRuntimeStatus", () => {
     expect(status.extraLines).toEqual([
       { kind: "plain", text: "In demo / dev, the most severe of demo / dev, demo / prod" },
     ]);
+    expect(status.environment).toEqual({ cdPipeline: "demo", stage: "dev" });
   });
 
   it("counts no stopped container and no Environment without one that runs", () => {
@@ -145,5 +147,6 @@ describe("projectRuntimeStatus", () => {
     expect(status.value.state).toBe(state);
     expect(status.covers).toBe("every Environment");
     expect(status.extraLines).toBeUndefined();
+    expect(status.environment).toBeUndefined();
   });
 });

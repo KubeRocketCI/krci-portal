@@ -5,9 +5,9 @@ import { loadCodebaseFacts } from "../../codebaseFindings/facts.js";
 import { composeCodebaseSecurityLine } from "../../codebaseFindings/line.js";
 
 /**
- * The security line of the Overview tab of a codebase. Reads the facts as `getCodebaseFindings` does: a user who cannot
- * read the codebase, its branches or its image streams gets the Kubernetes error; one who may not list the Applications
- * or the Stages gets no Environments.
+ * The facts of the security card of the Overview tab of a codebase. Reads the facts as `getCodebaseFindings` does: a
+ * user who cannot read the codebase, its branches or its image streams gets the Kubernetes error; one who may not list
+ * the Applications or the Stages gets no Environments.
  */
 export const getCodebaseSecurityLineProcedure = protectedProcedure
   .input(codebaseFindingsInputSchema)

@@ -2,14 +2,15 @@ import {
   findingsVerdict,
   isRunningEnvironmentContainer,
   type EnvironmentContainer,
+  type EnvironmentSummary,
   type FindingCandidate,
   type RunningEnvironmentContainer,
   type SeverityCounts,
 } from "@my-project/shared";
 import {
-  statusWithoutProduct,
-  type SummaryAnswer,
-} from "@/modules/platform/cdpipelines/pages/stage-details/utils/statusWithoutProduct";
+  statusWithoutData,
+  type FindingsAnswer,
+} from "@/modules/platform/security/components/defectdojo/SecurityStatus/statusWithoutData";
 import { toSecurityStatus } from "@/modules/platform/security/components/defectdojo/SecurityStatus/toSecurityStatus";
 import type { SecurityStatusValue } from "@/modules/platform/security/components/defectdojo/SecurityStatus/types";
 
@@ -34,9 +35,12 @@ function candidatesOf(
  * counts of each kind come from the running container whose counts of that kind are the most severe, as
  * `findingsVerdict` picks them: nothing is added across containers.
  */
-export function describeApplication({ data, error }: SummaryAnswer, codebase: string): SecurityStatusValue {
+export function describeApplication(
+  { data, error }: FindingsAnswer<EnvironmentSummary>,
+  codebase: string
+): SecurityStatusValue {
   if (data?.state !== "data") {
-    return statusWithoutProduct(data, error);
+    return statusWithoutData(data, error);
   }
   if (data.applications === null) {
     return { state: "loadFailed", message: APPLICATIONS_UNREADABLE };

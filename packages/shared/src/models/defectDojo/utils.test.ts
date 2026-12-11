@@ -26,7 +26,6 @@ import {
   isRuntimeFindingState,
   mostSevereFindingFirst,
   mostSevereFirst,
-  mostSevereScan,
   runtimeContainerKey,
   runtimeContainerRef,
   runtimeStateOf,
@@ -126,17 +125,8 @@ describe("hasActiveFindings", () => {
 });
 
 describe("hasActiveRuntimeFindings", () => {
-  const vulnerabilities = (counts = NO_FINDING_COUNTS) => ({
-    counts,
-    triaged: 0,
-    testUrl: "https://defectdojo.example.test/test/1",
-  });
-  const secrets = (active: number) => ({
-    counts: { ...NO_FINDING_COUNTS, High: active },
-    active,
-    triaged: 0,
-    testUrl: "https://defectdojo.example.test/test/2",
-  });
+  const vulnerabilities = (counts = NO_FINDING_COUNTS) => ({ counts });
+  const secrets = (active: number) => ({ counts: { ...NO_FINDING_COUNTS, High: active } });
 
   it.each([
     ["no report", { vulnerabilities: null, secrets: null }],
@@ -243,20 +233,6 @@ describe("mostSevereFindingFirst", () => {
       countsOf({ Low: 2 }),
       countsOf({ Critical: 5 }),
     ]);
-  });
-});
-
-describe("mostSevereScan", () => {
-  const scan = (name: string, found: Partial<SeverityCounts>) => ({ name, counts: countsOf(found) });
-
-  it("picks the scan with the most severe finding, of equal counts the first, and none of none", () => {
-    const low = scan("many low", { Low: 20 });
-    const medium = scan("one medium", { Medium: 1 });
-
-    expect(mostSevereScan([low, medium])).toBe(medium);
-    expect(mostSevereScan([medium, scan("same", { Medium: 1 })])).toBe(medium);
-    expect(mostSevereScan([low, medium], "Low")).toBe(low);
-    expect(mostSevereScan([])).toBeUndefined();
   });
 });
 

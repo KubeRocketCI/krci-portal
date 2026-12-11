@@ -4,6 +4,7 @@ import { PATH_PROJECT_DETAILS_FULL } from "@/modules/platform/codebases/pages/de
 import { PATH_EXPOSED_SECRETS_FULL } from "@/modules/platform/security/pages/exposed-secrets/route";
 import { PATH_VULNERABILITIES_FULL } from "@/modules/platform/security/pages/vulnerabilities/route";
 import type { ChipLinkTarget } from "../../shared/chipLink";
+import { projectFindingsLabel } from "../copy";
 import {
   namespaceListSearch,
   namespaceVulnerabilitiesSearch,
@@ -67,8 +68,6 @@ export interface ProjectFindingsTargetOptions {
   namespace: string;
   project: string;
   environment?: StageRef | null;
-  /** What the link opens, the end of its name: "security findings of test-go-app in demo / dev". */
-  linkLabel?: string;
 }
 
 /** The project's "Security Findings" tab, on `environment` where one is given. */
@@ -77,10 +76,9 @@ export function projectFindingsTarget({
   namespace,
   project,
   environment,
-  linkLabel,
 }: ProjectFindingsTargetOptions): ChipLinkTarget {
   return {
-    linkLabel,
+    linkLabel: projectFindingsLabel(project, environment),
     render: (anchor) => (
       <Link
         to={PATH_PROJECT_DETAILS_FULL}

@@ -1,4 +1,10 @@
-import { k8sApplicationConfig, k8sStageConfig, type CodebaseSecurityLine } from "@my-project/shared";
+import {
+  k8sApplicationConfig,
+  k8sStageConfig,
+  securityLineLevelsSchema,
+  type CodebaseScanRef,
+  type CodebaseSecurityLine,
+} from "@my-project/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockedContext } from "../../../../__mocks__/context.js";
 import { K8sClient } from "../../../../clients/k8s/index.js";
@@ -7,14 +13,17 @@ import type { CodebaseFindingsSource } from "../../codebaseFindings/source.js";
 import {
   DEMO_CLUSTER,
   DEMO_CODEBASE,
+  DEMO_CONTAINER,
   DEMO_IMAGE,
   DEMO_NAMESPACE,
+  DEMO_WORKLOAD,
   DEPLOYED_CLUSTER,
   GITLEAKS,
   GRYPE,
   SEMGREP,
   TRIVY,
   activeFindings,
+  countsOf,
   createFakeDefectDojo,
   givenCluster,
   givenCodebaseForbidden,
@@ -26,6 +35,9 @@ import {
   makeRuntimeTest,
   makeStage,
   makeTest,
+  makeTriagedFinding,
+  spyOnReads,
+  type FakeDefectDojo,
   type FakeDefectDojoOptions,
 } from "../../__fixtures__/testDoubles.js";
 
@@ -38,10 +50,30 @@ vi.mock("../../../../clients/defectDojo/index.js", async (importOriginal) => ({
 
 vi.mock("../../../../clients/k8s/index.js", () => ({ K8sClient: vi.fn() }));
 
-function givenDefectDojo(options: FakeDefectDojoOptions = {}): CodebaseFindingsSource {
-  doubles.defectDojo = createFakeDefectDojo(options);
-  return doubles.defectDojo;
+function givenDefectDojo(options: FakeDefectDojoOptions = {}): FakeDefectDojo {
+  const defectDojo = createFakeDefectDojo(options);
+  doubles.defectDojo = defectDojo;
+  return defectDojo;
 }
+
+const codeRef = (scanner: string): CodebaseScanRef => ({ level: "code", branch: "main", scanner, image: null });
+
+const imageRef = (scanner: string, image = DEMO_IMAGE): CodebaseScanRef => ({
+  level: "image",
+  branch: "main",
+  scanner,
+  image,
+});
+
+/** A Stage of the demo Deployment and the Application that deploys the demo codebase to it. */
+const environment = (stage: string, order: number) => [
+  makeStage({ name: stage, namespace: `demo-${stage}`, order }),
+  makeApplication({ name: `demo-${stage}-demo-app`, stage }),
+];
+
+/** An open test of a report of the demo-app container in the demo Environment `stage`. */
+const runtimeTestIn = (stage: string, id: number, reportKind = "vulnerabilityreport") =>
+  makeRuntimeTest({ id, namespace: `demo-${stage}`, application: `demo-${stage}-demo-app`, reportKind });
 
 describe("defectDojo.getCodebaseSecurityLine", () => {
   let mockContext: ReturnType<typeof createMockedContext>;
@@ -57,6 +89,15 @@ describe("defectDojo.getCodebaseSecurityLine", () => {
       throw new Error(`Expected data, got ${line.state}`);
     }
     return line.levels;
+  }
+
+  /** The tab's answer for the same codebase, reduced to the facts the line carries. */
+  async function getTabLevels() {
+    const tab = await createCaller(mockContext).defectDojo.getCodebaseFindings(input);
+    if (tab.state !== "data") {
+      throw new Error(`Expected data, got ${tab.state}`);
+    }
+    return securityLineLevelsSchema.parse(tab.levels);
   }
 
   beforeEach(() => {
@@ -117,11 +158,11 @@ describe("defectDojo.getCodebaseSecurityLine", () => {
       expect(listTests).not.toHaveBeenCalled();
     });
 
-    it("leaves out a scan the client has no data for: no scan data, not clean", async () => {
+    it("leaves out a scan the client has no counts for: the level has no scan to judge, not a clean one", async () => {
       const defectDojo = givenDefectDojo({ tests: [makeTest({ id: 1, scanType: SEMGREP })] });
       vi.spyOn(defectDojo, "getSeverityCounts").mockResolvedValue({ state: "noScanData" });
 
-      await expect(getLevels()).resolves.toMatchObject({ code: { state: "noScanData" } });
+      await expect(getLevels()).resolves.toMatchObject({ code: { scans: [] } });
     });
   });
 
@@ -160,76 +201,65 @@ describe("defectDojo.getCodebaseSecurityLine", () => {
 
       expect(listTests).not.toHaveBeenCalled();
     });
-  });
 
-  it("names the counts the tab shows for the same scan of the default branch", async () => {
-    givenDefectDojo({
-      tests: [makeTest({ id: 1, scanType: SEMGREP }), makeImageTest({ id: 3, scanType: GRYPE, image: DEMO_IMAGE })],
-      findings: {
-        1: activeFindings(1, "High", 2),
-        3: [...activeFindings(3, "Critical", 1), ...activeFindings(3, "Low", 4, 10)],
-      },
-    });
-
-    const levels = await getLevels();
-    const tab = await createCaller(mockContext).defectDojo.getCodebaseFindings(input);
-    if (tab.state !== "data") {
-      throw new Error(`Expected data, got ${tab.state}`);
-    }
-
-    const [semgrep] = tab.levels.code.scans;
-    const [grype] = tab.levels.image.scans;
-    expect(levels.code).toEqual({ state: "data", severity: "High", count: semgrep.counts.High, scanner: SEMGREP });
-    expect(levels.image).toEqual({ state: "data", severity: "Critical", count: grype.counts.Critical, scanner: GRYPE });
-  });
-
-  describe("the Code level", () => {
-    it("names the scan of the default branch with the most severe finding: one Medium before twenty Low", async () => {
-      givenDefectDojo({
-        tests: [makeTest({ id: 1, scanType: SEMGREP }), makeTest({ id: 2, scanType: GITLEAKS })],
-        findings: { 1: activeFindings(1, "Low", 20), 2: activeFindings(2, "Medium", 1) },
-      });
-
-      await expect(getLevels()).resolves.toMatchObject({
-        code: { state: "data", severity: "Medium", count: 1, scanner: GITLEAKS },
-      });
-    });
-
-    it("is clean when the scans of the default branch hold no active finding, whatever another branch holds", async () => {
-      givenCluster([...DEMO_CLUSTER, makeBranch("feature-login")]);
-      givenDefectDojo({
+    it("are 13 with three Environments, the budget of the Overview tab: no more than the reads of the tab", async () => {
+      givenCluster([...DEMO_CLUSTER, ...environment("dev", 0), ...environment("qa", 1), ...environment("prod", 2)]);
+      const defectDojo = givenDefectDojo({
         tests: [
           makeTest({ id: 1, scanType: SEMGREP }),
-          makeTest({ id: 2, scanType: SEMGREP, branchTag: "feature-login" }),
+          makeTest({ id: 2, scanType: GITLEAKS }),
+          makeImageTest({ id: 3, scanType: TRIVY, image: DEMO_IMAGE }),
+          makeImageTest({ id: 4, scanType: GRYPE, image: DEMO_IMAGE }),
+          makeImageTest({ id: 5, scanType: TRIVY, image: "busybox" }),
+          makeImageTest({ id: 6, scanType: GRYPE, image: "busybox" }),
+          runtimeTestIn("dev", 41),
+          runtimeTestIn("dev", 42, "exposedsecretreport"),
+          makeRuntimeTest({ id: 43, container: "worker", buildId: "" }),
+          runtimeTestIn("prod", 44),
         ],
-        findings: { 2: activeFindings(2, "Critical", 1) },
+        findings: {
+          3: [...activeFindings(3, "Critical", 1), makeTriagedFinding({ id: 3900, testId: 3 })],
+          41: activeFindings(41, "High", 2),
+          42: activeFindings(42, "Critical", 1),
+          44: activeFindings(44, "High", 2),
+        },
       });
+      const reads = spyOnReads(defectDojo);
 
-      await expect(getLevels()).resolves.toMatchObject({ code: { state: "clean" } });
-    });
+      await getLine();
 
-    it("has no scan data without a scan of the default branch", async () => {
-      givenCluster([...DEMO_CLUSTER, makeBranch("feature-login")]);
-      givenDefectDojo({ tests: [makeTest({ id: 2, scanType: SEMGREP, branchTag: "feature-login" })] });
-
-      await expect(getLevels()).resolves.toMatchObject({ code: { state: "noScanData" } });
-    });
-
-    it("reads the newest test of a scan only: an older test of the same scanner and branch is no candidate", async () => {
-      givenDefectDojo({
-        tests: [
-          makeTest({ id: 1, scanType: SEMGREP, updated: "2026-11-20T10:00:00Z" }),
-          makeTest({ id: 2, scanType: SEMGREP, updated: "2026-11-23T10:00:00Z" }),
-        ],
-        findings: { 1: activeFindings(1, "Critical", 3) },
-      });
-
-      await expect(getLevels()).resolves.toMatchObject({ code: { state: "clean" } });
+      const calls = reads.map((read) => read.mock.calls.length);
+      // One read of the default branch's tests and one per Environment; one count per scan and per open report of a
+      // running container, whatever its triaged findings.
+      expect(calls).toEqual([1 + 3, 6 + 3, 0]);
+      const countedTests = reads[1].mock.calls.map(([scope]) => ("testId" in scope ? scope.testId : null));
+      expect(new Set(countedTests).size).toBe(countedTests.length);
     });
   });
 
-  describe("the Image level", () => {
-    it("names one of two scanners of one image, never their sum", async () => {
+  describe("the Code and Image levels", () => {
+    it("carry each scan of the default branch with its active counts and date: a Critical secret beside High 2", async () => {
+      givenDefectDojo({
+        tests: [
+          makeTest({ id: 1, scanType: SEMGREP, updated: "2026-11-23T10:00:00Z" }),
+          makeTest({ id: 2, scanType: GITLEAKS, updated: "2026-11-24T09:00:00Z" }),
+        ],
+        findings: {
+          1: [...activeFindings(1, "High", 2), makeTriagedFinding({ id: 1900, testId: 1, severity: "Critical" })],
+          2: activeFindings(2, "Critical", 1),
+        },
+      });
+
+      const { code, image } = await getLevels();
+
+      expect(code.scans).toEqual([
+        { ref: codeRef(SEMGREP), date: "2026-11-23T10:00:00Z", counts: countsOf({ High: 2 }) },
+        { ref: codeRef(GITLEAKS), date: "2026-11-24T09:00:00Z", counts: countsOf({ Critical: 1 }) },
+      ]);
+      expect(image.scans).toEqual([]);
+    });
+
+    it("carry both scanners of one image, each with its own counts: never their sum", async () => {
       givenDefectDojo({
         tests: [
           makeImageTest({ id: 1, scanType: TRIVY, image: DEMO_IMAGE }),
@@ -241,125 +271,212 @@ describe("defectDojo.getCodebaseSecurityLine", () => {
         },
       });
 
-      await expect(getLevels()).resolves.toMatchObject({
-        image: { state: "data", severity: "Critical", count: 1, scanner: TRIVY },
-      });
+      const { image } = await getLevels();
+
+      expect(image.scans).toEqual([
+        { ref: imageRef(TRIVY), date: "2026-11-23T10:00:00Z", counts: countsOf({ Critical: 1, High: 2 }) },
+        { ref: imageRef(GRYPE), date: "2026-11-23T10:00:00Z", counts: countsOf({ Critical: 1, High: 1 }) },
+      ]);
     });
 
-    it("is clean when the image scans of the default branch hold no active finding", async () => {
+    it("carry a clean scan of the default branch with zero counts, whatever another branch holds", async () => {
+      givenCluster([...DEMO_CLUSTER, makeBranch("feature-login")]);
       givenDefectDojo({
-        tests: [makeImageTest({ id: 1, scanType: TRIVY, image: DEMO_IMAGE }), makeTest({ id: 2, scanType: SEMGREP })],
-        findings: { 2: activeFindings(2, "High", 1) },
+        tests: [
+          makeTest({ id: 1, scanType: SEMGREP }),
+          makeTest({ id: 2, scanType: SEMGREP, branchTag: "feature-login" }),
+        ],
+        findings: { 2: activeFindings(2, "Critical", 1) },
       });
 
-      await expect(getLevels()).resolves.toMatchObject({ image: { state: "clean" }, code: { state: "data" } });
+      const { code } = await getLevels();
+
+      expect(code.scans).toEqual([{ ref: codeRef(SEMGREP), date: "2026-11-23T10:00:00Z", counts: countsOf({}) }]);
     });
 
-    it("has no scan data without an image scan of the default branch, whatever the Code level holds", async () => {
+    it("carry no scan without a scan of the default branch", async () => {
+      givenCluster([...DEMO_CLUSTER, makeBranch("feature-login")]);
+      givenDefectDojo({ tests: [makeTest({ id: 2, scanType: SEMGREP, branchTag: "feature-login" })] });
+
+      await expect(getLevels()).resolves.toMatchObject({ code: { scans: [] }, image: { scans: [] } });
+    });
+
+    it("carry the newest test of a scan only: an older test of the same scanner and branch is no scan", async () => {
       givenDefectDojo({
-        tests: [makeTest({ id: 2, scanType: SEMGREP })],
-        findings: { 2: activeFindings(2, "High", 1) },
+        tests: [
+          makeTest({ id: 1, scanType: SEMGREP, updated: "2026-11-20T10:00:00Z" }),
+          makeTest({ id: 2, scanType: SEMGREP, updated: "2026-11-23T10:00:00Z" }),
+        ],
+        findings: { 1: activeFindings(1, "Critical", 3) },
       });
 
-      await expect(getLevels()).resolves.toMatchObject({ image: { state: "noScanData" }, code: { state: "data" } });
+      const { code } = await getLevels();
+
+      expect(code.scans).toEqual([{ ref: codeRef(SEMGREP), date: "2026-11-23T10:00:00Z", counts: countsOf({}) }]);
     });
   });
 
   describe("the Runtime level", () => {
     beforeEach(() => givenCluster(DEPLOYED_CLUSTER));
 
-    it("names the report with the most severe finding, its kind and its Environment: an exposed secret here", async () => {
+    it("carries the active counts of both reports of a container and its Environment: a Critical secret beside High 2", async () => {
       givenDefectDojo({
-        tests: [makeRuntimeTest({ id: 10 }), makeRuntimeTest({ id: 11, reportKind: "exposedsecretreport" })],
+        tests: [
+          makeRuntimeTest({ id: 10, updated: "2026-12-09T10:42:50Z" }),
+          makeRuntimeTest({ id: 11, reportKind: "exposedsecretreport", updated: "2026-12-09T10:40:00Z" }),
+        ],
         findings: { 10: activeFindings(10, "High", 2), 11: activeFindings(11, "Critical", 1) },
       });
 
-      await expect(getLevels()).resolves.toMatchObject({
-        runtime: {
-          state: "data",
-          severity: "Critical",
-          count: 1,
-          reportKind: "exposedsecretreport",
-          environment: { cdPipeline: "demo", stage: "dev" },
-        },
-      });
-    });
+      const { runtime } = await getLevels();
 
-    it("between equal counts names the vulnerabilities before the exposed secrets, the first Environment first", async () => {
-      givenCluster([
-        ...DEPLOYED_CLUSTER,
-        makeApplication({ name: "demo-prod-demo-app", stage: "prod" }),
-        makeStage({ name: "prod", namespace: "demo-prod" }),
+      expect(runtime.environments).toEqual([
+        {
+          cdPipeline: "demo",
+          stage: "dev",
+          containers: [
+            {
+              state: "running",
+              workload: DEMO_WORKLOAD,
+              container: DEMO_CONTAINER,
+              date: "2026-12-09T10:42:50Z",
+              vulnerabilities: { counts: countsOf({ High: 2 }) },
+              secrets: { counts: countsOf({ Critical: 1 }) },
+            },
+          ],
+        },
       ]);
-      givenDefectDojo({
-        tests: [
-          makeRuntimeTest({ id: 10, namespace: "demo-prod", application: "demo-prod-demo-app" }),
-          makeRuntimeTest({ id: 11, reportKind: "exposedsecretreport" }),
-          makeRuntimeTest({ id: 12 }),
-        ],
-        findings: {
-          10: activeFindings(10, "High", 1),
-          11: activeFindings(11, "High", 1),
-          12: activeFindings(12, "High", 1),
-        },
-      });
-
-      await expect(getLevels()).resolves.toMatchObject({
-        runtime: { reportKind: "vulnerabilityreport", environment: { stage: "dev" } },
-      });
     });
 
-    it("is not running when every container of every Environment is closed", async () => {
-      givenDefectDojo({
-        tests: [
-          makeRuntimeTest({ id: 10, buildId: "" }),
-          makeRuntimeTest({ id: 11, container: "worker", buildId: "" }),
-        ],
-        findings: { 10: activeFindings(10, "Critical", 1) },
+    it("carries a report the client has no counts for as none, as the tab: no scan data, not clean", async () => {
+      const defectDojo = givenDefectDojo({
+        tests: [makeRuntimeTest({ id: 10 }), makeRuntimeTest({ id: 11, reportKind: "exposedsecretreport" })],
+        findings: { 10: activeFindings(10, "High", 1) },
       });
+      const counts = defectDojo.getSeverityCounts.bind(defectDojo);
+      vi.spyOn(defectDojo, "getSeverityCounts").mockImplementation(async (scope, options) =>
+        "testId" in scope && scope.testId === 11 ? { state: "noScanData" } : counts(scope, options)
+      );
 
-      await expect(getLevels()).resolves.toMatchObject({ runtime: { state: "notRunning" } });
+      const levels = await getLevels();
+
+      expect(levels.runtime.environments[0].containers).toMatchObject([
+        { state: "running", vulnerabilities: { counts: countsOf({ High: 1 }) }, secrets: null },
+      ]);
+      expect(levels).toEqual(await getTabLevels());
     });
 
-    it("counts no closed report: open vulnerabilities and a closed exposed secrets test of one container", async () => {
+    it("carries no closed report, and a container with only closed tests as not running", async () => {
       givenDefectDojo({
         tests: [
           makeRuntimeTest({ id: 10 }),
           makeRuntimeTest({ id: 11, reportKind: "exposedsecretreport", buildId: "" }),
+          makeRuntimeTest({ id: 12, container: "worker", buildId: "" }),
         ],
-        findings: { 10: activeFindings(10, "Medium", 1), 11: activeFindings(11, "Critical", 1) },
+        findings: {
+          10: activeFindings(10, "Medium", 1),
+          11: activeFindings(11, "Critical", 1),
+          12: activeFindings(12, "Critical", 1),
+        },
       });
 
-      await expect(getLevels()).resolves.toMatchObject({
-        runtime: { state: "data", severity: "Medium", reportKind: "vulnerabilityreport" },
-      });
+      const { runtime } = await getLevels();
+
+      expect(runtime.environments[0].containers).toEqual([
+        {
+          state: "running",
+          workload: DEMO_WORKLOAD,
+          container: DEMO_CONTAINER,
+          date: "2026-11-23T10:00:00Z",
+          vulnerabilities: { counts: countsOf({ Medium: 1 }) },
+          secrets: null,
+        },
+        { state: "notRunning", workload: DEMO_WORKLOAD, container: "worker" },
+      ]);
     });
 
-    it("is clean when its running containers hold no active finding, though a closed one does", async () => {
-      givenDefectDojo({
-        tests: [makeRuntimeTest({ id: 10 }), makeRuntimeTest({ id: 11, container: "worker", buildId: "" })],
-        findings: { 11: activeFindings(11, "Critical", 1) },
-      });
+    it("carries every Environment of the codebase in the order of its Stages, also one without a container", async () => {
+      givenCluster([...DEMO_CLUSTER, ...environment("dev", 0), ...environment("qa", 1), ...environment("prod", 2)]);
+      givenDefectDojo({ tests: [runtimeTestIn("prod", 10)], findings: { 10: activeFindings(10, "Low", 1) } });
 
-      await expect(getLevels()).resolves.toMatchObject({ runtime: { state: "clean" } });
+      const { runtime } = await getLevels();
+
+      expect(runtime.environments.map(({ stage, containers }) => [stage, containers.length])).toEqual([
+        ["dev", 0],
+        ["qa", 0],
+        ["prod", 1],
+      ]);
     });
 
-    it("has no scan data for a codebase that no Application deploys", async () => {
+    it("has no Environment for a codebase that no Application deploys", async () => {
       givenCluster(DEMO_CLUSTER);
       givenDefectDojo({ tests: [makeRuntimeTest({ id: 10 })], findings: { 10: activeFindings(10, "Critical", 1) } });
 
-      await expect(getLevels()).resolves.toMatchObject({ runtime: { state: "noScanData" } });
+      await expect(getLevels()).resolves.toMatchObject({ runtime: { environments: [] } });
     });
 
     it.each([
       ["Applications", k8sApplicationConfig],
       ["Stages", k8sStageConfig],
-    ])("has no scan data for a user who may not list the %s: no Environment is known", async (_, config) => {
+    ])("has no Environment for a user who may not list the %s", async (_, config) => {
       givenCluster(DEPLOYED_CLUSTER, { forbidden: [config] });
       givenDefectDojo({ tests: [makeRuntimeTest({ id: 10 })], findings: { 10: activeFindings(10, "Critical", 1) } });
 
-      await expect(getLevels()).resolves.toMatchObject({ runtime: { state: "noScanData" } });
+      await expect(getLevels()).resolves.toMatchObject({ runtime: { environments: [] } });
     });
+
+    it("reads a Stage whose namespace is not named after its Deployment and Environment by its spec.namespace", async () => {
+      givenCluster([
+        ...DEMO_CLUSTER,
+        makeStage({ name: "shadow", namespace: "team-sandbox" }),
+        makeApplication({ name: "demo-shadow-demo-app", stage: "shadow" }),
+      ]);
+      const defectDojo = givenDefectDojo({
+        tests: [makeRuntimeTest({ id: 10, namespace: "team-sandbox", application: "demo-shadow-demo-app" })],
+        findings: { 10: activeFindings(10, "High", 1) },
+      });
+      const listTests = vi.spyOn(defectDojo, "listTests");
+
+      const { runtime } = await getLevels();
+
+      expect(listTests).toHaveBeenCalledWith({
+        tags: ["k8s-cluster:in-cluster", "k8s-namespace:team-sandbox", "app:demo-shadow-demo-app"],
+      });
+      expect(runtime.environments).toMatchObject([
+        { cdPipeline: "demo", stage: "shadow", containers: [{ vulnerabilities: { counts: countsOf({ High: 1 }) } }] },
+      ]);
+    });
+  });
+
+  it("carries the facts the tab's level cards read: its answer reduced to them, in its order, ties included", async () => {
+    givenCluster([...DEMO_CLUSTER, ...environment("dev", 0), ...environment("prod", 1)]);
+    givenDefectDojo({
+      tests: [
+        makeTest({ id: 1, scanType: SEMGREP }),
+        makeTest({ id: 2, scanType: GITLEAKS }),
+        makeImageTest({ id: 3, scanType: TRIVY, image: DEMO_IMAGE }),
+        makeImageTest({ id: 4, scanType: GRYPE, image: DEMO_IMAGE }),
+        runtimeTestIn("dev", 10),
+        runtimeTestIn("dev", 11, "exposedsecretreport"),
+        makeRuntimeTest({ id: 12, container: "worker", buildId: "" }),
+        runtimeTestIn("prod", 13),
+      ],
+      findings: {
+        1: activeFindings(1, "High", 1),
+        2: activeFindings(2, "High", 1),
+        3: activeFindings(3, "Critical", 1),
+        4: [...activeFindings(4, "Critical", 1), makeTriagedFinding({ id: 4900, testId: 4 })],
+        10: activeFindings(10, "High", 1),
+        11: activeFindings(11, "Critical", 1),
+        13: activeFindings(13, "High", 1),
+      },
+    });
+
+    const levels = await getLevels();
+
+    expect(levels).toEqual(await getTabLevels());
+    expect(levels.image.scans.map(({ ref }) => ref.scanner)).toEqual([TRIVY, GRYPE]);
+    expect(levels.runtime.environments.map(({ stage }) => stage)).toEqual(["dev", "prod"]);
   });
 
   describe("the default branch", () => {
@@ -378,9 +495,11 @@ describe("defectDojo.getCodebaseSecurityLine", () => {
         findings: { 1: activeFindings(1, "Low", 1), 2: activeFindings(2, "Critical", 1) },
       });
 
-      await expect(getLevels()).resolves.toMatchObject({
-        code: { state: "data", severity: "Low", count: 1, scanner: SEMGREP },
-      });
+      const { code } = await getLevels();
+
+      expect(code.scans.map(({ ref, counts }) => [ref.branch, ref.scanner, counts])).toEqual([
+        ["Develop", SEMGREP, countsOf({ Low: 1 })],
+      ]);
     });
 
     it("has no scan when no CodebaseBranch has it, as on the tab", async () => {
@@ -390,10 +509,7 @@ describe("defectDojo.getCodebaseSecurityLine", () => {
         findings: { 1: activeFindings(1, "Critical", 1) },
       });
 
-      await expect(getLevels()).resolves.toMatchObject({
-        code: { state: "noScanData" },
-        image: { state: "noScanData" },
-      });
+      await expect(getLevels()).resolves.toMatchObject({ code: { scans: [] }, image: { scans: [] } });
     });
   });
 });

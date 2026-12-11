@@ -4,30 +4,63 @@
       "state": "data",
       "levels": {
         "code": {
-          "state": "clean"
+          "scans": [
+            {
+              "ref": {
+                "level": "code",
+                "branch": "main",
+                "scanner": "Semgrep JSON Report",
+                "image": null
+              },
+              "date": "2026-11-23T10:09:19.127480Z",
+              "counts": {
+                "Critical": 0,
+                "High": 0,
+                "Medium": 0,
+                "Low": 0,
+                "Info": 0
+              }
+            },
+            {
+              "ref": {
+                "level": "code",
+                "branch": "main",
+                "scanner": "Gitleaks Scan",
+                "image": null
+              },
+              "date": "2026-11-23T10:09:19.423623Z",
+              "counts": {
+                "Critical": 0,
+                "High": 0,
+                "Medium": 0,
+                "Low": 0,
+                "Info": 0
+              }
+            }
+          ]
         },
         "image": {
-          "state": "data",
-          "severity": "High",
-          "count": 1,
-          "scanner": "Trivy Scan"
+          "scans": [
+            {
+              "ref": {
+                "level": "image",
+                "branch": "main",
+                "scanner": "Trivy Scan",
+                "image": "gitlab.127.0.0.1.nip.io:5050/krci/krci-gitops"
+              },
+              "date": "2026-11-23T10:09:19.737191Z",
+              "counts": {
+                "Critical": 0,
+                "High": 1,
+                "Medium": 0,
+                "Low": 1,
+                "Info": 0
+              }
+            }
+          ]
         },
         "runtime": {
-          "state": "noScanData"
-        }
-      }
-    },
-    "line-fixture": {
-      "state": "data",
-      "levels": {
-        "code": {
-          "state": "noScanData"
-        },
-        "image": {
-          "state": "noScanData"
-        },
-        "runtime": {
-          "state": "notRunning"
+          "environments": []
         }
       }
     },
@@ -35,26 +68,179 @@
       "state": "data",
       "levels": {
         "code": {
-          "state": "data",
-          "severity": "High",
-          "count": 1,
-          "scanner": "Semgrep JSON Report"
+          "scans": [
+            {
+              "ref": {
+                "level": "code",
+                "branch": "main",
+                "scanner": "Semgrep JSON Report",
+                "image": null
+              },
+              "date": "2026-12-01T13:02:03.562480Z",
+              "counts": {
+                "Critical": 0,
+                "High": 0,
+                "Medium": 0,
+                "Low": 0,
+                "Info": 0
+              }
+            },
+            {
+              "ref": {
+                "level": "code",
+                "branch": "main",
+                "scanner": "Gitleaks Scan",
+                "image": null
+              },
+              "date": "2026-12-01T13:02:03.672185Z",
+              "counts": {
+                "Critical": 0,
+                "High": 0,
+                "Medium": 0,
+                "Low": 0,
+                "Info": 0
+              }
+            }
+          ]
         },
         "image": {
-          "state": "data",
-          "severity": "Critical",
-          "count": 1,
-          "scanner": "Trivy Scan"
+          "scans": [
+            {
+              "ref": {
+                "level": "image",
+                "branch": "main",
+                "scanner": "Trivy Scan",
+                "image": "gitlab.127.0.0.1.nip.io:5050/krci/test-go-app"
+              },
+              "date": "2026-11-23T10:09:17.796534Z",
+              "counts": {
+                "Critical": 1,
+                "High": 2,
+                "Medium": 1,
+                "Low": 0,
+                "Info": 0
+              }
+            },
+            {
+              "ref": {
+                "level": "image",
+                "branch": "main",
+                "scanner": "Anchore Grype",
+                "image": "gitlab.127.0.0.1.nip.io:5050/krci/test-go-app"
+              },
+              "date": "2026-11-23T10:09:18.118566Z",
+              "counts": {
+                "Critical": 1,
+                "High": 1,
+                "Medium": 1,
+                "Low": 0,
+                "Info": 0
+              }
+            },
+            {
+              "ref": {
+                "level": "image",
+                "branch": "main",
+                "scanner": "Trivy Scan",
+                "image": "busybox"
+              },
+              "date": "2026-12-01T13:02:38.549552Z",
+              "counts": {
+                "Critical": 0,
+                "High": 0,
+                "Medium": 0,
+                "Low": 0,
+                "Info": 0
+              }
+            },
+            {
+              "ref": {
+                "level": "image",
+                "branch": "main",
+                "scanner": "Anchore Grype",
+                "image": "busybox"
+              },
+              "date": "2026-12-01T13:02:38.673607Z",
+              "counts": {
+                "Critical": 0,
+                "High": 3,
+                "Medium": 0,
+                "Low": 0,
+                "Info": 0
+              }
+            }
+          ]
         },
         "runtime": {
-          "state": "data",
-          "severity": "Critical",
-          "count": 1,
-          "reportKind": "vulnerabilityreport",
-          "environment": {
-            "cdPipeline": "demo",
-            "stage": "dev"
-          }
+          "environments": [
+            {
+              "cdPipeline": "beta",
+              "stage": "dev",
+              "containers": []
+            },
+            {
+              "cdPipeline": "demo",
+              "stage": "dev",
+              "containers": [
+                {
+                  "state": "running",
+                  "workload": "deployment.test-go-app",
+                  "container": "test-go-app",
+                  "date": "2026-12-09T10:42:50.963832Z",
+                  "vulnerabilities": {
+                    "counts": {
+                      "Critical": 0,
+                      "High": 2,
+                      "Medium": 0,
+                      "Low": 0,
+                      "Info": 21
+                    }
+                  },
+                  "secrets": {
+                    "counts": {
+                      "Critical": 1,
+                      "High": 0,
+                      "Medium": 0,
+                      "Low": 0,
+                      "Info": 0
+                    }
+                  }
+                },
+                {
+                  "state": "notRunning",
+                  "workload": "deployment.worker",
+                  "container": "worker"
+                }
+              ]
+            },
+            {
+              "cdPipeline": "demo",
+              "stage": "qa",
+              "containers": []
+            },
+            {
+              "cdPipeline": "demo",
+              "stage": "prod",
+              "containers": [
+                {
+                  "state": "running",
+                  "workload": "deployment.test-go-app",
+                  "container": "test-go-app",
+                  "date": "2026-11-24T12:29:38.103580Z",
+                  "vulnerabilities": {
+                    "counts": {
+                      "Critical": 0,
+                      "High": 2,
+                      "Medium": 1,
+                      "Low": 0,
+                      "Info": 0
+                    }
+                  },
+                  "secrets": null
+                }
+              ]
+            }
+          ]
         }
       }
     }

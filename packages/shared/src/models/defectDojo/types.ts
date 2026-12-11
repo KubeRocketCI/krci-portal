@@ -38,8 +38,7 @@ import type {
   scanFindingsInputSchema,
   scanFindingsSchema,
   scanRefSchema,
-  securityLineRuntimeSchema,
-  securityLineScanLevelSchema,
+  securityLineLevelsSchema,
   securityOverviewCodebasesInputSchema,
   securityOverviewCodebasesSchema,
   securityOverviewInputSchema,
@@ -77,9 +76,11 @@ export type CodebaseBranchFindings = z.infer<typeof codebaseBranchFindingsSchema
 
 export type CodebaseSecurityLine = z.infer<typeof codebaseSecurityLineSchema>;
 
-export type SecurityLineScanLevel = z.infer<typeof securityLineScanLevelSchema>;
+export type SecurityLineLevels = z.infer<typeof securityLineLevelsSchema>;
 
-export type SecurityLineRuntime = z.infer<typeof securityLineRuntimeSchema>;
+export type SecurityLineEnvironment = SecurityLineLevels["runtime"]["environments"][number];
+
+export type SecurityLineContainer = SecurityLineEnvironment["containers"][number];
 
 export type ScanFindingsInput = z.input<typeof scanFindingsInputSchema>;
 

@@ -5,13 +5,14 @@ import {
   NotConfiguredState,
   UnreachableState,
 } from "@/modules/platform/security/components/defectdojo/StateBlocks";
+import { levelVerdicts } from "@/modules/platform/security/components/defectdojo/SecurityStatus/levelVerdicts";
 import { BarLegend } from "@/modules/platform/security/components/shared/SeverityBar";
 import { VERDICT_SWATCH_CLASS } from "@/modules/platform/security/components/shared/SeverityBar/segments";
 import { LevelCards } from "./components/LevelCards";
 import { RuntimeTable } from "./components/RuntimeTable";
 import { ScanTable } from "./components/ScanTable";
 import { useCodebaseFindings } from "./hooks/useCodebaseFindings";
-import { levelVerdicts, type FindingsData } from "./levels";
+import type { FindingsData } from "./levels";
 import type { SecurityFindingsFocus } from "./types";
 
 const SEVERITY_LEGEND = DEFECTDOJO_SEVERITIES.map((severity) => ({

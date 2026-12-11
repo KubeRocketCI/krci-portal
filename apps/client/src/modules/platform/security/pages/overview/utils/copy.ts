@@ -82,9 +82,6 @@ export const noMatchText = (level: DefectDojoLevel) => `No ${LEVEL_NOUN[level]} 
 /** The subject of the No scan data sentence of a block. */
 export const noScanSubject = (level: DefectDojoLevel) => `the ${entities(level)} in view`;
 
-/** The subject of the No scan data sentence of one project. */
-export const PROJECT_SUBJECT = "this project";
-
 /** The name of each part, and of the page, in its "cannot be loaded" alert. */
 export const PART_NAME = {
   runtime: LEVEL_META.runtime.findings,

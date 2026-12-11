@@ -14,7 +14,7 @@ const INPUT = { namespace: "krci", name: "test-go-app" };
 
 const DATA: CodebaseSecurityLine = {
   state: "data",
-  levels: { code: { state: "clean" }, image: { state: "noScanData" }, runtime: { state: "notRunning" } },
+  levels: { code: { scans: [] }, image: { scans: [] }, runtime: { environments: [] } },
 };
 
 /** The query client of the app: it does not refetch on mount unless a hook asks for it. */

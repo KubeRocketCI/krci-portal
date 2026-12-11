@@ -122,20 +122,24 @@ const runtimeContainerBase = z.object({
   productUrl: z.string(),
 });
 
+const runningContainerSchema = runtimeContainerBase.extend({
+  state: z.literal("running"),
+  /** The running image tag. Empty when the scanner reports none. */
+  version: z.string(),
+  /** Last upload of the container's open tests. */
+  date: z.string(),
+  /** `null`: no open VulnerabilityReport test. */
+  vulnerabilities: runtimeVulnerabilitiesSchema.nullable(),
+  /** `null`: no open ExposedSecretReport test. */
+  secrets: runtimeSecretsSchema.nullable(),
+});
+
+/** Every test of the container is closed: no counts, tag or date. */
+const notRunningContainerSchema = runtimeContainerBase.extend({ state: z.literal("notRunning") });
+
 export const runtimeContainerSchema = z.discriminatedUnion("state", [
-  runtimeContainerBase.extend({
-    state: z.literal("running"),
-    /** The running image tag. Empty when the scanner reports none. */
-    version: z.string(),
-    /** Last upload of the container's open tests. */
-    date: z.string(),
-    /** `null`: no open VulnerabilityReport test. */
-    vulnerabilities: runtimeVulnerabilitiesSchema.nullable(),
-    /** `null`: no open ExposedSecretReport test. */
-    secrets: runtimeSecretsSchema.nullable(),
-  }),
-  /** Every test of the container is closed: no counts, tag or date. */
-  runtimeContainerBase.extend({ state: z.literal("notRunning") }),
+  runningContainerSchema,
+  notRunningContainerSchema,
 ]);
 
 export const runtimeEnvironmentSchema = z.object({
@@ -240,44 +244,45 @@ export const findingsScopeInputSchema = z.object({ namespace: k8sResourceNameSch
 /** A Stage, by its CDPipeline and its `spec.name`. */
 export const stageRefSchema = z.object({ cdPipeline: z.string(), stage: z.string() });
 
-/** The most severe active finding of the one scan a level of the security line names. */
-const securityLineFindingSchema = z.object({
-  severity: defectDojoSeveritySchema,
-  /** Active findings of that severity in that scan: never added across scans. */
-  count,
+const securityLineScanSchema = codebaseScanSchema.pick({ ref: true, date: true, counts: true });
+
+const securityLineReportSchema = z.object({ counts: findingSeverityCountsSchema });
+
+const securityLineContainerSchema = z.discriminatedUnion("state", [
+  runningContainerSchema
+    .pick({ state: true, workload: true, container: true, date: true })
+    .extend({ vulnerabilities: securityLineReportSchema.nullable(), secrets: securityLineReportSchema.nullable() }),
+  notRunningContainerSchema.pick({ state: true, workload: true, container: true }),
+]);
+
+const securityLineEnvironmentSchema = runtimeEnvironmentSchema
+  .pick({ cdPipeline: true, stage: true })
+  .extend({ containers: z.array(securityLineContainerSchema) });
+
+/**
+ * The levels of `codebaseFindingsSchema` reduced to what the verdict of each level reads: parsing the tab's levels with
+ * this schema drops every other key and keeps the order and the values.
+ */
+export const securityLineLevelsSchema = z.object({
+  code: z.object({ scans: z.array(securityLineScanSchema) }),
+  image: z.object({ scans: z.array(securityLineScanSchema) }),
+  runtime: z.object({ environments: z.array(securityLineEnvironmentSchema) }),
 });
 
-/** A Code or Image level of the security line: the scans of the default branch. */
-export const securityLineScanLevelSchema = z.discriminatedUnion("state", [
-  z.object({ state: z.literal("noScanData") }),
-  z.object({ state: z.literal("clean") }),
-  securityLineFindingSchema.extend({ state: z.literal("data"), scanner: z.string() }),
-]);
-
-/** The Runtime level of the security line: the reports of the running containers of every Environment. */
-export const securityLineRuntimeSchema = z.discriminatedUnion("state", [
-  z.object({ state: z.literal("noScanData") }),
-  /** Every container of every Environment is closed. */
-  z.object({ state: z.literal("notRunning") }),
-  z.object({ state: z.literal("clean") }),
-  securityLineFindingSchema.extend({
-    state: z.literal("data"),
-    reportKind: z.enum(RUNTIME_REPORT_KINDS),
-    environment: stageRefSchema,
-  }),
-]);
-
+/**
+ * The security line of a codebase: the facts its level verdicts are computed from, as on the "Security Findings" tab.
+ * Code and Image: the scans of the default branch, a scan whose counts DefectDojo has no data for left out. Runtime:
+ * every Environment the codebase is deployed to, also one without a container; a report whose counts DefectDojo has no
+ * data for is `null`. Any failed read makes the whole answer unreachable or not configured: no partial data.
+ *
+ * A count is of the active findings of one test, read by `countActive` of the reader the tab shares
+ * (`codebaseFindings/` in the trpc package): one request per scan and per open container report. The input is the
+ * tab's, `codebaseFindingsInputSchema`: the codebase alone.
+ */
 export const codebaseSecurityLineSchema = z.discriminatedUnion("state", [
   z.object({ state: z.literal("notConfigured") }),
   z.object({ state: z.literal("unreachable") }),
-  z.object({
-    state: z.literal("data"),
-    levels: z.object({
-      code: securityLineScanLevelSchema,
-      image: securityLineScanLevelSchema,
-      runtime: securityLineRuntimeSchema,
-    }),
-  }),
+  z.object({ state: z.literal("data"), levels: securityLineLevelsSchema }),
 ]);
 
 /** A namespace of a Stage or of a namespace product. */

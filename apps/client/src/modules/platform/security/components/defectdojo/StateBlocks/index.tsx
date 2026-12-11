@@ -21,7 +21,7 @@ import { CLEAN_BADGE_CLASSES } from "../../../constants/severity";
 import { CHIP_SIZE, CHIP_TOOLTIP_DELAY_MS, type ChipSize } from "../../shared/chip";
 import { CHIP_LINK_TEXT_CLASS } from "../../shared/chipLink";
 import { DEFECTDOJO_STATE_TEXT, STATUS_WORDS } from "../constants";
-import { formatNoScanSentence } from "../copy";
+import { PROJECT_SUBJECT, formatNoScanSentence } from "../copy";
 
 /** The portal server has no DefectDojo URL or token. One block for the whole view. */
 export function NotConfiguredState() {
@@ -154,7 +154,7 @@ interface NoScanDataStateProps {
 }
 
 /** No scan reached DefectDojo. Names the producer so that the reader knows what to run. */
-export function NoScanDataState({ producer, what, subject = "this project", hint, className }: NoScanDataStateProps) {
+export function NoScanDataState({ producer, what, subject = PROJECT_SUBJECT, hint, className }: NoScanDataStateProps) {
   return (
     <div className={cn("text-muted-foreground flex items-start gap-2", className)}>
       <CircleDashed className="mt-0.5 size-4 shrink-0" aria-hidden />

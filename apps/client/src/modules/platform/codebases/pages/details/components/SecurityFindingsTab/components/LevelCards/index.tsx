@@ -3,14 +3,12 @@ import { DEFECTDOJO_LEVELS, type DefectDojoLevel } from "@my-project/shared";
 import { Card } from "@/core/components/ui/card";
 import { cn } from "@/core/utils/classname";
 import { LEVEL_META } from "@/modules/platform/security/components/defectdojo/constants";
-import { noScanSentence } from "@/modules/platform/security/components/defectdojo/copy";
-import { SecurityStatus } from "@/modules/platform/security/components/defectdojo/SecurityStatus";
+import { PROJECT_SUBJECT, noScanSentence } from "@/modules/platform/security/components/defectdojo/copy";
+import type { LevelVerdict } from "@/modules/platform/security/components/defectdojo/SecurityStatus/levelVerdicts";
+import { LevelVerdictStatus } from "@/modules/platform/security/components/defectdojo/SecurityStatus/LevelVerdictStatus";
 import { PLAIN_CHIP_LINKS_CLASS, type ChipLinkTarget } from "@/modules/platform/security/components/shared/chipLink";
-import type { LevelVerdict } from "../../levels";
 import { levelTableId } from "../../utils";
 import { revealLevelTable } from "./revealLevelTable";
-
-const SUBJECT = "this project";
 
 function levelTableLink(level: DefectDojoLevel, codebaseName: string): ChipLinkTarget {
   const tableId = levelTableId(level);
@@ -40,15 +38,10 @@ function LevelCard({ level, verdict, codebaseName }: LevelCardProps) {
             {label}
           </span>
           <div className="flex min-w-0 flex-col items-start gap-1 @lg:items-end">
-            <SecurityStatus
-              value={verdict.value}
-              caption={verdict.covers}
+            <LevelVerdictStatus
               level={level}
-              subject={SUBJECT}
-              size="md"
-              showDate
-              whereByKind={verdict.whereByKind}
-              extraLines={verdict.extraLines}
+              verdict={verdict}
+              caption={verdict.covers}
               link={levelTableLink(level, codebaseName)}
               tooltip={noScanData ? false : undefined}
             />
@@ -56,7 +49,7 @@ function LevelCard({ level, verdict, codebaseName }: LevelCardProps) {
               {verdict.covers}
             </p>
             {noScanData && (
-              <p className="text-muted-foreground text-xs @lg:text-right">{noScanSentence(level, SUBJECT)}</p>
+              <p className="text-muted-foreground text-xs @lg:text-right">{noScanSentence(level, PROJECT_SUBJECT)}</p>
             )}
           </div>
         </div>
