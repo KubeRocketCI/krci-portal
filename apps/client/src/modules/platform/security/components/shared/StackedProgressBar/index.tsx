@@ -23,7 +23,7 @@ interface SegmentBase {
   minWidth?: number;
 }
 
-/** A part of the bar: a CSS color (the SCA callers) or a fill class (the severity tokens, `bg-border`). */
+/** A part of the bar: a CSS color (the SCA policy violations) or a fill class (the severity tokens, `bg-border`). */
 export type ProgressSegment = SegmentBase &
   ({ color: string; fillClassName?: never } | { fillClassName: string; color?: never });
 
@@ -34,8 +34,9 @@ export interface StackedProgressBarProps {
   /** The sum the parts are shares of. 0: the `default` form draws its green 0 bar, the other forms draw nothing. */
   total: number;
   /**
-   * `default`: the SCA bar, bordered, each count in white; it takes none of `max`, `caption`, `decorative` and
-   * `delayDuration`. `thin` and `dense`: fully rounded, no text. `tall`: a label in each block that has room for it.
+   * `default`: the SCA bar, bordered, each count in its `labelClassName` or in white; it takes none of `max`,
+   * `caption`, `decorative` and `delayDuration`. `thin` and `dense`: fully rounded, no text. `tall`: a label in each
+   * block that has room for it.
    */
   form?: StackedBarForm;
   /**

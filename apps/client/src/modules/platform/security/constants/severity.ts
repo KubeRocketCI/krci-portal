@@ -1,56 +1,34 @@
 /**
- * Severity constants for the Security module, used by the DependencyTrack, Trivy and DefectDojo views.
- * The chip classes (`SEVERITY_BADGE_CLASSES`, `CLEAN_BADGE_CLASSES`) read the `--severity-*` tokens of `tailwind.css`,
- * which switch with the theme, so they carry no `dark:` variant.
+ * Severity constants for the Security module, used by the DependencyTrack, Trivy, SonarQube and DefectDojo views.
+ * Every color reads the `--severity-*` tokens of `tailwind.css`, which switch with the theme.
  */
 
-/**
- * Base color palette - hex values for charts and inline styles
- */
-const COLORS = {
-  // Primary severity colors
-  RED_600: "#DC2626", // Critical
-  ORANGE_600: "#EA580C", // High
-  AMBER_500: "#F59E0B", // Medium
-  BLUE_500: "#3B82F6", // Low
-  GRAY_500: "#6B7280", // Unknown/Unassigned
+type ColorLevel = "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" | "INFO";
 
-  // Background colors (for badges and cards)
-  RED_100: "#FEE2E2",
-  ORANGE_100: "#FFEDD5",
-  AMBER_100: "#FEF3C7",
-  BLUE_100: "#DBEAFE",
-  GRAY_100: "#F3F4F6",
-
-  // Status colors
-  GREEN_500: "#22C55E", // Success
-  GREEN_600: "#16A34A", // Success (darker)
-} as const;
+const fillToken = (level: ColorLevel) => `var(--severity-${level.toLowerCase()})`;
 
 /**
- * Severity level hex colors for charts and inline styles
- * Use these when you need hex values (e.g., Recharts, inline styles)
+ * The fills as CSS colors, for what takes no class: Recharts strokes and fills, inline styles. Never a text color: a
+ * word or figure in a severity color takes `getSeverityBadgeClasses(...).text`.
  */
 export const SEVERITY_COLORS = {
-  CRITICAL: COLORS.RED_600,
-  HIGH: COLORS.ORANGE_600,
-  MEDIUM: COLORS.AMBER_500,
-  LOW: COLORS.BLUE_500,
-  UNKNOWN: COLORS.GRAY_500,
-  UNASSIGNED: COLORS.GRAY_500, // Alias for SCA compatibility
-} as const;
+  CRITICAL: fillToken("CRITICAL"),
+  HIGH: fillToken("HIGH"),
+  MEDIUM: fillToken("MEDIUM"),
+  LOW: fillToken("LOW"),
+  INFO: fillToken("INFO"),
+  UNKNOWN: fillToken("INFO"),
+  UNASSIGNED: fillToken("INFO"),
+} as const satisfies Record<SeverityLevel, string>;
 
-/**
- * Severity background hex colors for charts and inline styles
- */
-export const SEVERITY_BG_COLORS = {
-  CRITICAL: COLORS.RED_100,
-  HIGH: COLORS.ORANGE_100,
-  MEDIUM: COLORS.AMBER_100,
-  LOW: COLORS.BLUE_100,
-  UNKNOWN: COLORS.GRAY_100,
-  UNASSIGNED: COLORS.GRAY_100,
-} as const;
+/** In severity order, the order of the SCA bar, the trend chart's lines and tooltip, and the metrics list. */
+export const DEPENDENCY_TRACK_SEVERITIES = [
+  { key: "critical", label: "Critical", color: SEVERITY_COLORS.CRITICAL },
+  { key: "high", label: "High", color: SEVERITY_COLORS.HIGH },
+  { key: "medium", label: "Medium", color: SEVERITY_COLORS.MEDIUM },
+  { key: "low", label: "Low", color: SEVERITY_COLORS.LOW },
+  { key: "unassigned", label: "Unassigned", color: SEVERITY_COLORS.UNASSIGNED },
+] as const;
 
 interface ChipClasses {
   bg: string;
@@ -94,8 +72,6 @@ interface FillClasses {
   fill: string;
   onFill: string;
 }
-
-type ColorLevel = "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" | "INFO";
 
 export const SEVERITY_FILL_CLASSES = {
   CRITICAL: { fill: "bg-severity-critical", onFill: "text-severity-critical-foreground" },
@@ -156,63 +132,6 @@ export function compareBySeverity(severityA: string | undefined, severityB: stri
 }
 
 /**
- * Get severity hex color from severity level string
- * Handles case-insensitive input
- *
- * @param severity - Severity level (CRITICAL, HIGH, MEDIUM, LOW, UNKNOWN, UNASSIGNED)
- * @returns Hex color string
- *
- * @example
- * getSeverityColor("CRITICAL") // "#DC2626"
- * getSeverityColor("high") // "#EA580C"
- * getSeverityColor(undefined) // "#6B7280" (gray)
- */
-export function getSeverityColor(severity: string | undefined): string {
-  const upper = severity?.toUpperCase() as SeverityLevel | undefined;
-  switch (upper) {
-    case "CRITICAL":
-      return SEVERITY_COLORS.CRITICAL;
-    case "HIGH":
-      return SEVERITY_COLORS.HIGH;
-    case "MEDIUM":
-      return SEVERITY_COLORS.MEDIUM;
-    case "LOW":
-      return SEVERITY_COLORS.LOW;
-    case "INFO":
-    case "UNKNOWN":
-    case "UNASSIGNED":
-    default:
-      return SEVERITY_COLORS.UNKNOWN;
-  }
-}
-
-/**
- * Get severity background hex color from severity level string
- * Handles case-insensitive input
- *
- * @param severity - Severity level
- * @returns Background hex color string
- */
-export function getSeverityBgColor(severity: string | undefined): string {
-  const upper = severity?.toUpperCase() as SeverityLevel | undefined;
-  switch (upper) {
-    case "CRITICAL":
-      return SEVERITY_BG_COLORS.CRITICAL;
-    case "HIGH":
-      return SEVERITY_BG_COLORS.HIGH;
-    case "MEDIUM":
-      return SEVERITY_BG_COLORS.MEDIUM;
-    case "LOW":
-      return SEVERITY_BG_COLORS.LOW;
-    case "INFO":
-    case "UNKNOWN":
-    case "UNASSIGNED":
-    default:
-      return SEVERITY_BG_COLORS.UNKNOWN;
-  }
-}
-
-/**
  * Get Tailwind CSS classes for severity badge
  * Handles case-insensitive input
  *
@@ -229,39 +148,18 @@ export function getSeverityFillClasses(severity: string | undefined): FillClasse
 }
 
 /**
- * CVSS score text color classes (Tailwind) based on CVSS 3.x severity ranges
- * - Critical: 9.0 - 10.0
- * - High: 7.0 - 8.9
- * - Medium: 4.0 - 6.9
- * - Low: 0.1 - 3.9
- * - None: 0.0
+ * The CVSS 3.x rating of a score: Critical from 9.0, High from 7.0, Medium from 4.0, Low above 0. A score of 0, a
+ * negative one, NaN or none has no rating.
  */
-export const CVSS_SCORE_TEXT_CLASSES = {
-  CRITICAL: "text-red-600 dark:text-red-400",
-  HIGH: "text-orange-600 dark:text-orange-400",
-  MEDIUM: "text-amber-600 dark:text-amber-400",
-  LOW: "text-blue-600 dark:text-blue-400",
-  NONE: "text-gray-500 dark:text-gray-400",
-} as const;
+export function cvssSeverity(score: number | undefined | null): Exclude<ColorLevel, "INFO"> | undefined {
+  if (score === undefined || score === null || !(score > 0)) return undefined;
+  if (score >= 9) return "CRITICAL";
+  if (score >= 7) return "HIGH";
+  if (score >= 4) return "MEDIUM";
+  return "LOW";
+}
 
-/**
- * Get Tailwind text color class for CVSS score
- * Based on CVSS 3.x severity rating scale
- *
- * @param score - CVSS score (0.0 - 10.0)
- * @returns Tailwind text color class string
- *
- * @example
- * getCvssScoreColorClass(9.5) // "text-red-600 dark:text-red-400"
- * getCvssScoreColorClass(7.2) // "text-orange-600 dark:text-orange-400"
- * getCvssScoreColorClass(5.0) // "text-amber-600 dark:text-amber-400"
- * getCvssScoreColorClass(2.1) // "text-blue-600 dark:text-blue-400"
- */
+/** The text color of a CVSS score: the tinted chip text of its rating, Info's without one. */
 export function getCvssScoreColorClass(score: number | undefined | null): string {
-  if (score === undefined || score === null) return CVSS_SCORE_TEXT_CLASSES.NONE;
-  if (score >= 9.0) return CVSS_SCORE_TEXT_CLASSES.CRITICAL;
-  if (score >= 7.0) return CVSS_SCORE_TEXT_CLASSES.HIGH;
-  if (score >= 4.0) return CVSS_SCORE_TEXT_CLASSES.MEDIUM;
-  if (score > 0) return CVSS_SCORE_TEXT_CLASSES.LOW;
-  return CVSS_SCORE_TEXT_CLASSES.NONE;
+  return getSeverityBadgeClasses(cvssSeverity(score)).text;
 }

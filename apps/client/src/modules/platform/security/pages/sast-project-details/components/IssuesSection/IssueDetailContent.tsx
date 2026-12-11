@@ -1,6 +1,6 @@
 import { Badge } from "@/core/components/ui/badge";
 import { SonarQubeIssue, IssueComponent } from "@my-project/shared";
-import { getSeverityConfig } from "../../utils/severityConfig";
+import { IssueSeverityBadge } from "../IssueSeverityBadge";
 import { formatDebtTime, formatDate } from "../../utils/formatters";
 
 interface IssueDetailContentProps {
@@ -25,17 +25,12 @@ function getTypeVariant(type: string): "default" | "secondary" | "destructive" |
 }
 
 export function IssueDetailContent({ issue, components }: IssueDetailContentProps) {
-  const severityConfig = getSeverityConfig(issue.severity);
-  const SeverityIcon = severityConfig.icon;
   const componentName = getComponentName(issue.component, components);
 
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        <Badge variant={severityConfig.badgeVariant} className="gap-1">
-          <SeverityIcon className="h-3 w-3" />
-          {issue.severity}
-        </Badge>
+        <IssueSeverityBadge severity={issue.severity} />
         <Badge variant={getTypeVariant(issue.type)}>{issue.type}</Badge>
       </div>
 

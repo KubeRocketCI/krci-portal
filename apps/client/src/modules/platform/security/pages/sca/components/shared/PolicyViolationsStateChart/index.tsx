@@ -1,7 +1,7 @@
 import { PortfolioMetrics } from "@my-project/shared";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { Loader2 } from "lucide-react";
-import { VIOLATION_COLORS, CHART_COLORS } from "../../../constants/colors";
+import { VIOLATION_COLORS, CHART_COLORS, CHART_LEGEND_CLASS } from "../../../constants/colors";
 import { transformToChartData } from "../../../utils/metrics";
 import { LabeledValueChartTooltip } from "../ChartTooltip";
 
@@ -26,7 +26,7 @@ export function PolicyViolationsStateChart({ metrics, isLoading }: PolicyViolati
   }
 
   return (
-    <ResponsiveContainer width="100%" height={200}>
+    <ResponsiveContainer width="100%" height={200} className={CHART_LEGEND_CLASS}>
       <LineChart data={chartData}>
         <XAxis dataKey="timestamp" tick={{ fontSize: 12 }} stroke={CHART_COLORS.AXIS_STROKE} />
         <YAxis tick={{ fontSize: 12 }} stroke={CHART_COLORS.AXIS_STROKE} />

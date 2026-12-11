@@ -1,5 +1,5 @@
 import { cn } from "@/core/utils/classname";
-import { getSeverityColor, getSeverityBadgeClasses } from "../../../constants/severity";
+import { getSeverityBadgeClasses, getSeverityFillClasses } from "../../../constants/severity";
 
 export interface SeverityBadgeProps {
   /**
@@ -18,11 +18,9 @@ export interface SeverityBadgeProps {
   /**
    * Badge variant:
    * - "default": Colored background with text (for standalone badges)
-   * - "pill": Compact pill with dot indicator (for inline use)
-   * - "dot": Just a colored dot (for minimal display)
-   * - "solid": Solid colored background with white text (for high emphasis)
+   * - "solid": the severity fill with the label color printed on it (for high emphasis)
    */
-  variant?: "default" | "pill" | "dot" | "solid";
+  variant?: "default" | "solid";
   /**
    * Size variant
    */
@@ -46,10 +44,7 @@ export interface SeverityBadgeProps {
  * // With count
  * <SeverityBadge severity="HIGH" count={42} showCount />
  *
- * // Pill variant with dot
- * <SeverityBadge severity="MEDIUM" variant="pill" />
- *
- * // Solid variant (white text on colored background)
+ * // Solid variant
  * <SeverityBadge severity="LOW" variant="solid" />
  */
 export function SeverityBadge({
@@ -62,53 +57,26 @@ export function SeverityBadge({
 }: SeverityBadgeProps) {
   const normalizedSeverity = severity?.toUpperCase() || "UNKNOWN";
   const displaySeverity = normalizedSeverity === "UNASSIGNED" ? "Unknown" : capitalize(normalizedSeverity);
-  const classes = getSeverityBadgeClasses(severity);
-  const color = getSeverityColor(severity);
 
   const sizeClasses = {
     sm: "text-xs px-2 py-0.5",
     md: "text-sm px-2.5 py-1",
   };
 
-  if (variant === "dot") {
-    return (
-      <span
-        className={cn("inline-block size-2.5 shrink-0 rounded-full whitespace-nowrap", className)}
-        style={{ backgroundColor: color }}
-        aria-label={displaySeverity}
-      />
-    );
-  }
-
   if (variant === "solid") {
+    const { fill, onFill } = getSeverityFillClasses(severity);
     return (
       <span
         className={cn(
-          "inline-flex shrink-0 items-center justify-center rounded-full font-semibold whitespace-nowrap text-white",
+          "inline-flex shrink-0 items-center justify-center rounded-full font-semibold whitespace-nowrap",
+          fill,
+          onFill,
           sizeClasses[size],
           className
         )}
-        style={{ backgroundColor: color }}
       >
         {displaySeverity}
         {showCount && count !== undefined && <span className="ml-1">({count})</span>}
-      </span>
-    );
-  }
-
-  if (variant === "pill") {
-    return (
-      <span
-        className={cn(
-          "inline-flex shrink-0 items-center gap-1.5 rounded-full font-medium whitespace-nowrap",
-          classes.combined,
-          sizeClasses[size],
-          className
-        )}
-      >
-        <span className="size-1.5 rounded-full" style={{ backgroundColor: color }} />
-        {displaySeverity}
-        {showCount && count !== undefined && <span className="font-semibold">({count})</span>}
       </span>
     );
   }
@@ -118,7 +86,7 @@ export function SeverityBadge({
     <span
       className={cn(
         "inline-flex shrink-0 items-center justify-center rounded-full font-medium whitespace-nowrap",
-        classes.combined,
+        getSeverityBadgeClasses(severity).combined,
         sizeClasses[size],
         className
       )}
