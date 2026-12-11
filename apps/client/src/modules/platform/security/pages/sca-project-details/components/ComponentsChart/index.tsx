@@ -1,7 +1,7 @@
 import { PortfolioMetrics } from "@my-project/shared";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { Loader2 } from "lucide-react";
-import { CHART_COLORS, VIOLATION_COLORS, STATUS_COLORS } from "../../../sca/constants/colors";
+import { CHART_COLORS, CHART_LEGEND_CLASS, VIOLATION_COLORS, STATUS_COLORS } from "../../../sca/constants/colors";
 import { formatChartTimestamp } from "../../../sca/utils/metrics";
 import { LabeledValueChartTooltip } from "../../../sca/components/shared/ChartTooltip";
 
@@ -39,7 +39,7 @@ export function ComponentsChart({ metrics, isLoading }: ComponentsChartProps) {
   }
 
   return (
-    <ResponsiveContainer width="100%" height={200}>
+    <ResponsiveContainer width="100%" height={200} className={CHART_LEGEND_CLASS}>
       <LineChart data={chartData}>
         <XAxis dataKey="timestamp" tick={{ fontSize: 12 }} stroke={CHART_COLORS.AXIS_STROKE} />
         <YAxis tick={{ fontSize: 12 }} stroke={CHART_COLORS.AXIS_STROKE} />

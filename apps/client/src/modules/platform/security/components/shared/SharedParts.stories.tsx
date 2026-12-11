@@ -27,6 +27,7 @@ import {
   TESTBED_COUNTS as TESTBED,
   TESTBED_SECRETS,
 } from "./__fixtures__/severityCounts";
+import { tokenColors } from "./__fixtures__/tokenColors";
 import { CHIP_TOOLTIP_DELAY_MS } from "./chip";
 import { CHIP_LINK_CLASS, PLAIN_CHIP_LINKS_CLASS } from "./chipLink";
 import { BarLegend, SeverityBar } from "./SeverityBar";
@@ -371,6 +372,11 @@ export const Bars: Story = {
           <VulnerabilityProgressBar critical={3} high={4} medium={4} low={1} unassigned={21} total={33} />
         </div>
       </Surface>
+      <Surface title="SCA caller, parts narrower than their figures">
+        <div className="w-80">
+          <VulnerabilityProgressBar critical={3} high={1200} medium={7} low={790} unassigned={2} total={2002} />
+        </div>
+      </Surface>
     </Page>
   ),
   play: async ({ canvasElement }) => {
@@ -380,7 +386,19 @@ export const Bars: Story = {
     await expect(style.borderTopWidth).toBe("1px");
     await expect(getComputedStyle(sca.firstElementChild as HTMLElement).columnGap).toBe("normal");
     await expect(sca.querySelector("a")).toBeNull();
-    await expect(getComputedStyle(sca.querySelector("span") as HTMLElement).color).toBe("rgb(255, 255, 255)");
+    // White is under 4.5:1 on the High and Medium fills in both themes: their counts print in the label colors.
+    for (const [title, token] of [
+      ["High: 4", "high"],
+      ["Medium: 4", "medium"],
+    ] as const) {
+      const block = sca.querySelector(`[title="${title}"]`) as HTMLElement;
+      await expect(getComputedStyle(block).backgroundColor).toBe(
+        tokenColors(canvasElement, `bg-severity-${token}`).backgroundColor
+      );
+      await expect(getComputedStyle(block.querySelector("span") as HTMLElement).color).toBe(
+        tokenColors(canvasElement, `text-severity-${token}-foreground`).color
+      );
+    }
   },
 };
 
