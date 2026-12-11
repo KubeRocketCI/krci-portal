@@ -1,6 +1,8 @@
 import {
   getPipelineRunAnnotation,
   getPipelineRunStatus,
+  getStageNameOfResource,
+  getTaskRunStatus,
   getTaskRunStepStatus,
   PIPELINE_RUN_NO_MESSAGE,
   pipelineRunLabels,
@@ -37,6 +39,18 @@ function portalUrlOf(portalUrl: string, namespace: string, name: string): string
 }
 
 /**
+ * With no change number, the Git branch is the Branch that the run builds: the Portal writes it there.
+ * Only the Gerrit triggers write a patchset number; their Git branch is `FETCH_HEAD` or the target branch.
+ */
+export function sourceBranchOf(run: PipelineRun): string | null {
+  const isChange = getPipelineRunAnnotation(run, tektonResultAnnotations.gitChangeNumber) !== undefined;
+  const isGerritChange = getPipelineRunAnnotation(run, tektonResultAnnotations.gitPatchsetNumber) !== undefined;
+  return isChange && !isGerritChange
+    ? (getPipelineRunAnnotation(run, tektonResultAnnotations.gitBranch) ?? null)
+    : null;
+}
+
+/**
  * Git facts come from the annotation `results.tekton.dev/resultAnnotations`, on the two stores.
  * `branch`: the target branch of the run (the Branch that a Build run builds), else the Git branch.
  */
@@ -45,17 +59,24 @@ export function toPipelineRunObject(run: PipelineRun, origin: Origin, portalUrl:
   const labels = run.metadata.labels ?? {};
   const { message } = getPipelineRunStatus(run);
   const namespace = run.metadata.namespace ?? "";
+  const deployment = labels[pipelineRunLabels.cdPipeline] || null;
 
   return {
     name: run.metadata.name,
     namespace,
     project: labels[pipelineRunLabels.codebase] || null,
     branch: annotation(tektonResultAnnotations.gitTargetBranch) ?? annotation(tektonResultAnnotations.gitBranch),
+    sourceBranch: sourceBranchOf(run),
     changeNumber: annotation(tektonResultAnnotations.gitChangeNumber),
     changeUrl: httpUrlOf(annotation(tektonResultAnnotations.gitChangeUrl) ?? undefined),
     author: annotation(tektonResultAnnotations.gitAuthor),
     type: labels[pipelineRunLabels.pipelineType] || null,
     pipeline: run.spec?.pipelineRef?.name || labels[pipelineRunLabels.pipeline] || null,
+    deployment,
+    environment:
+      deployment === null
+        ? null
+        : (getStageNameOfResource(deployment, labels[pipelineRunLabels.cdStage] ?? "") ?? null),
     status: pipelineRunStatusOf(run),
     message: message === PIPELINE_RUN_NO_MESSAGE ? null : message,
     startTime: run.status?.startTime ?? null,
@@ -93,6 +114,7 @@ function toTask(taskRun: TaskRun): PipelineRunTaskObject {
   return {
     name: taskRun.metadata.labels?.[taskRunLabels.pipelineTask] || taskRun.metadata.name,
     status: taskRunStatusOf(taskRun),
+    message: getTaskRunStatus(taskRun).message || null,
     startTime: taskRun.status?.startTime ?? null,
     completionTime: taskRun.status?.completionTime ?? null,
     retries: Array.isArray(retriesStatus) ? retriesStatus.length : 0,

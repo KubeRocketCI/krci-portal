@@ -1,6 +1,8 @@
 import {
   buildAnnotationClause,
   buildResultStatusClause,
+  getStageResourceName,
+  isSafeCELStringContent,
   pipelineRunLabels,
   RECORD_TYPES,
   tektonResultAnnotations,
@@ -9,15 +11,16 @@ import {
   type TektonResultStatus,
 } from "@my-project/shared";
 import type { PipelineRunObject, PipelineRunStatus } from "../../schemas/pipelineRunObject.js";
-import { environmentLabelOf, type PipelineRunListInput } from "../../schemas/pipelineRunList.js";
+import type { PipelineRunListInput } from "../../schemas/pipelineRunList.js";
 import { afterPlaceClause, type RunHistoryPlace } from "./runHistory.js";
 import { isoOfUs } from "./runTime.js";
 
-/** `branch` is a CodebaseBranch name, not a Git branch name. */
+/** `branch` is a CodebaseBranch name, not a Git branch name. `environment` is a Stage resource name. */
 export interface RunQuery {
   project?: string;
   type?: string;
   branch?: string;
+  sourceBranch?: string;
   deployment?: string;
   environment?: string;
   changeNumber?: string;
@@ -29,6 +32,7 @@ export interface RunQuery {
 export function runQueryOf({
   project,
   type,
+  sourceBranch,
   deployment,
   environment,
   changeNumber,
@@ -38,9 +42,10 @@ export function runQueryOf({
   return {
     project,
     type,
+    sourceBranch,
     deployment,
     environment:
-      deployment !== undefined && environment !== undefined ? environmentLabelOf(deployment, environment) : undefined,
+      deployment !== undefined && environment !== undefined ? getStageResourceName(deployment, environment) : undefined,
     changeNumber,
     author,
     status,
@@ -100,10 +105,21 @@ export function runHistoryFilterOf(query: RunQuery, bound?: { untilUs: number } 
       ? [buildAnnotationClause(tektonResultAnnotations.gitChangeNumber, query.changeNumber)]
       : []),
     ...(query.author !== undefined ? [buildAnnotationClause(tektonResultAnnotations.gitAuthor, query.author)] : []),
+    ...sourceBranchClauses(query.sourceBranch),
     ...(status ? [buildResultStatusClause([status])] : []),
     ...(bound && "after" in bound ? [afterPlaceClause(bound.after)] : []),
     ...(bound && "untilUs" in bound ? [`create_time <= timestamp(${toCELStringLiteral(isoOfUs(bound.untilUs))})`] : []),
   ].join(" && ");
+}
+
+/**
+ * The clause also selects a run with that Git branch and no source branch; `matchesObject` drops it.
+ * A branch name that a CEL literal cannot hold, such as one with a quote, gets no clause.
+ */
+function sourceBranchClauses(sourceBranch: string | undefined): string[] {
+  return sourceBranch !== undefined && isSafeCELStringContent(sourceBranch)
+    ? [buildAnnotationClause(tektonResultAnnotations.gitBranch, sourceBranch)]
+    : [];
 }
 
 /** The rules that the live selector does not hold. */
@@ -114,12 +130,11 @@ export function matchesLiveRun(query: RunQuery, run: PipelineRun, objectOf: () =
   );
 }
 
+/** Not `branch` and `environment`: `RunQuery` holds a resource name, the object a Git branch and a Stage name. */
+const OBJECT_FILTERS = ["sourceBranch", "changeNumber", "author", "status"] as const;
+
 export function matchesObject(query: RunQuery, objectOf: () => PipelineRunObject): boolean {
-  if (query.changeNumber === undefined && query.author === undefined && query.status === undefined) return true;
+  if (OBJECT_FILTERS.every((filter) => query[filter] === undefined)) return true;
   const object = objectOf();
-  return (
-    (query.changeNumber === undefined || object.changeNumber === query.changeNumber) &&
-    (query.author === undefined || object.author === query.author) &&
-    (query.status === undefined || object.status === query.status)
-  );
+  return OBJECT_FILTERS.every((filter) => query[filter] === undefined || object[filter] === query[filter]);
 }

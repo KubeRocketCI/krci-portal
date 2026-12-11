@@ -260,11 +260,14 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
       namespace: "team-a",
       project: "my-app",
       branch: "main",
+      sourceBranch: "feature/login",
       changeNumber: "42",
       changeUrl: "https://git.example.com/team/my-app/-/merge_requests/42",
       author: "jdoe",
       type: "review",
       pipeline: "gitlab-npm-react-app-review",
+      deployment: null,
+      environment: null,
       status: "Running",
       message:
         "Tasks Completed: 1 (Failed: 0, Cancelled 0), Incomplete: 1, Skipped: 0",
@@ -279,6 +282,7 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
         {
           name: "fetch-repository",
           status: "Succeeded",
+          message: null,
           startTime: "2026-12-10T10:00:05Z",
           completionTime: "2026-12-10T10:00:20Z",
           retries: 0,
@@ -295,6 +299,7 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
         {
           name: "build",
           status: "Running",
+          message: null,
           startTime: "2026-12-10T10:00:21Z",
           completionTime: null,
           retries: 0,
@@ -332,16 +337,8 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
   });
 
   it("returns the same fields for a run when it is live and after it is archived; only origin differs", async () => {
-    const run = PORTAL_BUILD;
-    cluster.add(run);
-    const live = (await read("build-my-app-main-q8w4e")).json<Json>();
+    const [live, archived] = await readOnEachStore(PORTAL_BUILD);
 
-    cluster = new FakeCluster(k8s);
-    cluster.install();
-    history.archive(run);
-    const archived = (await read("build-my-app-main-q8w4e")).json<Json>();
-
-    expect(live.origin).toBe("live");
     expect(archived).toEqual({ ...live, origin: "archived" });
   });
 
@@ -355,10 +352,13 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
       status: "Succeeded",
       type: "build",
       branch: "main",
+      sourceBranch: null,
       commitSha: null,
       changeNumber: null,
       changeUrl: null,
       author: null,
+      deployment: null,
+      environment: null,
       completionTime: "2026-12-10T09:03:00Z",
       results: [
         { name: "VCS_TAG", value: "my-app-0.1.0-SNAPSHOT.7" },
@@ -366,6 +366,153 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
       ],
     });
   });
+
+  async function readOnEachStore(run: RunFixture): Promise<[Json, Json]> {
+    cluster.add(run);
+    const live = (await read(run.name)).json<Json>();
+    cluster = new FakeCluster(k8s);
+    cluster.install();
+    history.archive(run);
+    const archived = (await read(run.name)).json<Json>();
+    expect([live.origin, archived.origin]).toEqual(["live", "archived"]);
+    return [live, archived];
+  }
+
+  it("gives a Review run its target branch in branch and the branch of the change in sourceBranch, live and archived", async () => {
+    const stores = await readOnEachStore({
+      ...FAILED_REVIEW,
+      git: {
+        ...FAILED_REVIEW.git,
+        "app.edp.epam.com/git-branch": "feature-x",
+      },
+    });
+
+    for (const run of stores) {
+      expect(run).toMatchObject({ branch: "main", sourceBranch: "feature-x" });
+    }
+  });
+
+  it("gives a Build run from a merge the branch of its change in sourceBranch", async () => {
+    const stores = await readOnEachStore({
+      ...PORTAL_BUILD,
+      git: {
+        "app.edp.epam.com/git-commit-sha": SHA,
+        "app.edp.epam.com/git-branch": "feature-x",
+        "app.edp.epam.com/git-target-branch": "main",
+        "app.edp.epam.com/git-change-number": "42",
+      },
+    });
+
+    for (const run of stores) {
+      expect(run).toMatchObject({
+        type: "build",
+        branch: "main",
+        sourceBranch: "feature-x",
+        changeNumber: "42",
+      });
+    }
+  });
+
+  it("gives a deploy run its deployment and its Environment name, live and archived", async () => {
+    const stores = await readOnEachStore({
+      ...PORTAL_BUILD,
+      name: "deploy-demo-dev-k3j9s",
+      labels: {
+        "app.edp.epam.com/pipelinetype": "deploy",
+        "app.edp.epam.com/cdpipeline": "demo",
+        "app.edp.epam.com/cdstage": "demo-dev",
+      },
+      git: undefined,
+    });
+
+    for (const run of stores) {
+      expect(run).toMatchObject({
+        type: "deploy",
+        deployment: "demo",
+        environment: "dev",
+        sourceBranch: null,
+      });
+    }
+  });
+
+  it.each([
+    ["FETCH_HEAD as the Git branch of a Review run", "review", "FETCH_HEAD"],
+    ["the target branch as the Git branch of a Build run", "build", "main"],
+  ])(
+    "gives sourceBranch null for a Gerrit change, which has %s, live and archived",
+    async (_, type, gitBranch) => {
+      const stores = await readOnEachStore({
+        ...PORTAL_BUILD,
+        labels: {
+          "app.edp.epam.com/codebase": "my-app",
+          "app.edp.epam.com/pipelinetype": type,
+        },
+        git: {
+          "app.edp.epam.com/git-branch": gitBranch,
+          "app.edp.epam.com/git-target-branch": "main",
+          "app.edp.epam.com/git-change-number": "42",
+          "app.edp.epam.com/git-patchset-number": "3",
+        },
+      });
+
+      for (const run of stores) {
+        expect(run).toMatchObject({
+          branch: "main",
+          sourceBranch: null,
+          changeNumber: "42",
+        });
+      }
+    }
+  );
+
+  it.each([
+    ["demo", "demo-app-dev", "app-dev"],
+    ["demo-app", "demo-app-dev", "dev"],
+  ])(
+    "takes the Environment name of deployment %s from the label %s: %s",
+    async (deployment, label, environment) => {
+      cluster.add({
+        ...PORTAL_BUILD,
+        labels: {
+          "app.edp.epam.com/cdpipeline": deployment,
+          "app.edp.epam.com/cdstage": label,
+        },
+      });
+
+      const res = await read(PORTAL_BUILD.name);
+
+      expect(res.json()).toMatchObject({ deployment, environment });
+    }
+  );
+
+  it.each([
+    ["no deployment label", { "app.edp.epam.com/cdstage": "demo-dev" }, null],
+    [
+      "an Environment label of another deployment",
+      {
+        "app.edp.epam.com/cdpipeline": "demo",
+        "app.edp.epam.com/cdstage": "shop-dev",
+      },
+      "demo",
+    ],
+    [
+      "an Environment label with no Environment name",
+      {
+        "app.edp.epam.com/cdpipeline": "demo",
+        "app.edp.epam.com/cdstage": "demo-",
+      },
+      "demo",
+    ],
+  ])(
+    "gives environment null for a run with %s",
+    async (_, labels, deployment) => {
+      cluster.add({ ...PORTAL_BUILD, labels });
+
+      const res = await read(PORTAL_BUILD.name);
+
+      expect(res.json()).toMatchObject({ deployment, environment: null });
+    }
+  );
 
   it("returns the live run when the run history has a run of the same name", async () => {
     history.archive({
@@ -435,6 +582,111 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
         origin: "live",
         failureCause: { task: "test", step: "unit", excerpt: null },
       });
+    });
+
+    it("gives the condition message of a Task that failed with no failed Step, live and archived", async () => {
+      // Tekton v1.6 gives each Step of a pod that it cannot create no state.
+      const message =
+        'failed to create task run pod "review-my-app-f4il1-test": translating TaskSpec to Pod: ' +
+        'serviceaccounts "tekton" not found. Maybe invalid TaskSpec';
+      const stores = await readOnEachStore({
+        ...FAILED_REVIEW,
+        taskRuns: [
+          {
+            name: "review-my-app-f4il1-test",
+            pipelineTask: "test",
+            condition: {
+              type: "Succeeded",
+              status: "False",
+              reason: "PodCreationFailed",
+              message,
+            },
+            completionTime: "2026-12-10T11:04:00Z",
+            steps: [{ name: "unit", provenance: {} }],
+          },
+        ],
+      });
+
+      for (const run of stores) {
+        expect(run).toMatchObject({
+          status: "Failed",
+          tasks: [
+            {
+              name: "test",
+              status: "Failed",
+              message,
+              steps: [{ name: "unit", status: "Unknown", exitCode: null }],
+            },
+          ],
+          failureCause: { task: "test", step: null, excerpt: null },
+        });
+      }
+    });
+
+    it("gives the condition message of a Task that waits for its image", async () => {
+      const message =
+        'build step "step-unit" is pending with reason "failed to pull and unpack image"';
+      cluster.add({
+        ...REVIEW_RUN_IN_PROGRESS,
+        namespace: "edp",
+        taskRuns: [
+          {
+            name: "review-my-app-x7k2p-test",
+            pipelineTask: "test",
+            condition: {
+              type: "Succeeded",
+              status: "Unknown",
+              reason: "PullImageFailed",
+              message,
+            },
+            steps: [{ name: "unit", waiting: { reason: "ErrImagePull" } }],
+          },
+        ],
+      });
+
+      const res = await read("review-my-app-x7k2p");
+
+      expect(res.json()).toMatchObject({
+        status: "Running",
+        tasks: [{ name: "test", message }],
+        failureCause: null,
+      });
+    });
+
+    it.each([
+      ["no condition", undefined, null],
+      [
+        "an empty condition message",
+        { type: "Succeeded", status: "True", message: "" },
+        null,
+      ],
+      [
+        "the Tekton message of a Task that passed",
+        {
+          type: "Succeeded",
+          status: "True",
+          reason: "Succeeded",
+          message: "All Steps have completed executing",
+        },
+        "All Steps have completed executing",
+      ],
+    ])("gives a Task with %s the message %s", async (_, condition, message) => {
+      cluster.add({
+        ...FAILED_REVIEW,
+        taskRuns: [
+          {
+            name: "review-my-app-f4il1-test",
+            pipelineTask: "test",
+            condition,
+          },
+        ],
+      });
+
+      const res = await read("review-my-app-f4il1");
+
+      expect(res.json<{ tasks: Json[] }>().tasks).toEqual([
+        expect.objectContaining({ name: "test", message }),
+      ]);
     });
 
     it("gives the excerpt for an ended live run that the run history already has", async () => {

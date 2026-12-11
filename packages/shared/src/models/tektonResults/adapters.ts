@@ -241,8 +241,6 @@ function resolveResultTimes(result: TektonResult): { startTime: string; completi
 export function normalizeResultToPipelineRun(result: TektonResult, namespace: string): PipelineRun {
   const name = getResultAnnotation(result, tektonResultAnnotations.objectMetadataName) || result.uid;
   const pipelineName = getResultAnnotation(result, tektonResultAnnotations.pipeline);
-  const codebase = getResultAnnotation(result, tektonResultAnnotations.codebase);
-  const pipelineType = getResultAnnotation(result, tektonResultAnnotations.pipelineType);
 
   const statusInfo = RESULT_STATUS_MAP[resultStatusOf(result.summary)] || RESULT_STATUS_MAP.UNKNOWN;
 
@@ -254,6 +252,7 @@ export function normalizeResultToPipelineRun(result: TektonResult, namespace: st
     tektonResultAnnotations.gitAuthor,
     tektonResultAnnotations.gitAvatar,
     tektonResultAnnotations.gitChangeNumber,
+    tektonResultAnnotations.gitPatchsetNumber,
     tektonResultAnnotations.gitChangeUrl,
     tektonResultAnnotations.gitTargetBranch,
     tektonResultAnnotations.gitCommitSha,
@@ -266,9 +265,17 @@ export function normalizeResultToPipelineRun(result: TektonResult, namespace: st
     }
   }
 
+  // The watcher `-summary_labels` stores these run labels as Result annotations under the same keys.
   const labels: Record<string, string> = {};
-  if (codebase) labels[pipelineRunLabels.codebase] = codebase;
-  if (pipelineType) labels[pipelineRunLabels.pipelineType] = pipelineType;
+  for (const label of [
+    pipelineRunLabels.codebase,
+    pipelineRunLabels.pipelineType,
+    pipelineRunLabels.cdPipeline,
+    pipelineRunLabels.cdStage,
+  ]) {
+    const value = getResultAnnotation(result, label);
+    if (value) labels[label] = value;
+  }
 
   const normalized = {
     apiVersion: k8sPipelineRunConfig.apiVersion,

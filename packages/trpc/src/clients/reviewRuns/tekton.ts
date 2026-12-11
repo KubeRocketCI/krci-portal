@@ -1,9 +1,7 @@
 import {
-  buildAnnotationClause,
   getPipelineRunAnnotation,
   getPipelineRunStatus,
   isHistoryPipelineRun,
-  isSafeCELStringContent,
   pipelineType,
   tektonResultAnnotations,
   type AgentReviewRuns,
@@ -17,6 +15,7 @@ import type { CustomSession } from "../../context/types.js";
 import { liveSelectorOf, runHistoryFilterOf, type RunQuery } from "../../facades/pipelineRun/listQuery.js";
 import { listLiveRuns } from "../../facades/pipelineRun/liveStore.js";
 import { byRunName, mergeRuns } from "../../facades/pipelineRun/merge.js";
+import { sourceBranchOf } from "../../facades/pipelineRun/object.js";
 import { RunHistory } from "../../facades/pipelineRun/runHistory.js";
 import { K8sClient } from "../k8s/index.js";
 import {
@@ -59,21 +58,11 @@ function toReviewRun(pipelineRun: PipelineRun): ReviewRun {
   };
 }
 
-/** An unsafe branch name gets no branch clause; `groupByMergeRequest` keeps the issue branch. */
-function historyFilterOf(query: RunQuery, issueBranch: string): string {
-  return [
-    runHistoryFilterOf(query),
-    ...(isSafeCELStringContent(issueBranch)
-      ? [buildAnnotationClause(tektonResultAnnotations.gitBranch, issueBranch)]
-      : []),
-  ].join(" && ");
-}
-
 /** `runs` newest first (`mergeRuns`). The newest run of a change number gives the link and the target branch of its merge request. */
 function groupByMergeRequest(runs: PipelineRun[], issueBranch: string): MergeRequest[] {
   const runsByNumber = new Map<string, PipelineRun[]>();
   for (const run of runs) {
-    if (getPipelineRunAnnotation(run, tektonResultAnnotations.gitBranch) !== issueBranch) continue;
+    if (sourceBranchOf(run) !== issueBranch) continue;
     const number = getPipelineRunAnnotation(run, tektonResultAnnotations.gitChangeNumber);
     if (!number) continue;
     const group = runsByNumber.get(number);
@@ -108,9 +97,9 @@ export class TektonReviewRunSource implements ReviewRunSource {
   ) {}
 
   async listReviewRuns(session: CustomSession, { codebase, issueBranch }: ReviewRunQuery): Promise<AgentReviewRuns> {
-    const query: RunQuery = { project: codebase.name, type: pipelineType.review };
+    const query: RunQuery = { project: codebase.name, type: pipelineType.review, sourceBranch: issueBranch };
     const live = await listLiveRuns(this.k8sClientOf(session), codebase.namespace, liveSelectorOf(query));
-    const { history, runs } = await this.listHistory(codebase, query, issueBranch);
+    const { history, runs } = await this.listHistory(codebase, query);
 
     return { mergeRequests: groupByMergeRequest(mergeRuns(live, runs, byRunName), issueBranch), history };
   }
@@ -118,8 +107,7 @@ export class TektonReviewRunSource implements ReviewRunSource {
   /** Never rejects. */
   private async listHistory(
     codebase: CodebaseRef,
-    query: RunQuery,
-    issueBranch: string
+    query: RunQuery
   ): Promise<{ history: ReviewRunHistory; runs: PipelineRun[] }> {
     try {
       const runHistory = RunHistory.open(codebase.namespace, {
@@ -128,7 +116,7 @@ export class TektonReviewRunSource implements ReviewRunSource {
       });
       if (!runHistory) return { history: "notConfigured", runs: [] };
       const { runs } = await runHistory.listRuns({
-        filter: historyFilterOf(query, issueBranch),
+        filter: runHistoryFilterOf(query),
         pageSize: HISTORY_PAGE_SIZE,
       });
       return { history: "ready", runs };

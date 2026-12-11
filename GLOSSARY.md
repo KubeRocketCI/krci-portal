@@ -166,6 +166,10 @@ _Avoid_: PR number, MR number, pull request ID, merge request IID
 One state of a change, identified by a commit SHA. A new push to the change makes a new revision.
 _Avoid_: patchset, head SHA, commit (alone)
 
+**Source branch**:
+The Git branch that a change comes from. A run with a change number has it: a Review run, and a Build run that Git starts after the merge. A Gerrit change has none. It is not always a Branch of the Project.
+_Avoid_: head branch, head ref, feature branch
+
 **Live store**:
 The cluster as a store of PipelineRuns and TaskRuns, read with the Caller token.
 _Avoid_: Kubernetes store, cluster store

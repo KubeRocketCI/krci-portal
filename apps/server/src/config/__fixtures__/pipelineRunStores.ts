@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Mock } from "vitest";
+import { validateCELFilter } from "@my-project/shared";
 import {
   HttpNetworkError,
   HttpStatusError,
@@ -424,7 +425,16 @@ export class FakeRunHistory {
   }
 }
 
+/** The Tekton Results client refuses such a filter; a fake run history replaces that client. */
+export function refuseUnsafeFilter(filter: string | undefined): void {
+  const validation = validateCELFilter(filter ?? "");
+  if (!validation.valid) {
+    throw new Error(`fake run history: filter ${validation.violation}`);
+  }
+}
+
 function matchesFilter(record: FakeRecord, filter: string | undefined) {
+  refuseUnsafeFilter(filter);
   if (!filter) return true;
   const data = JSON.parse(
     Buffer.from(record.data.value, "base64").toString()

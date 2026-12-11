@@ -837,6 +837,37 @@ describe("normalizeResultToPipelineRun", () => {
     expect(result.metadata.labels[pipelineRunLabels.pipelineType]).toBeUndefined();
   });
 
+  it("gives a deploy Result its cdpipeline and cdstage labels, and no other label", () => {
+    const deploy: TektonResult = {
+      ...mockTektonResult,
+      annotations: {
+        [tektonResultAnnotations.objectMetadataName]: "deploy-demo-dev-x7k2p",
+        [tektonResultAnnotations.pipelineType]: "deploy",
+        "app.edp.epam.com/cdpipeline": "demo",
+        "app.edp.epam.com/cdstage": "demo-dev",
+      },
+    };
+
+    expect(normalizeResultToPipelineRun(deploy, "edp-delivery").metadata.labels).toEqual({
+      "app.edp.epam.com/pipelinetype": "deploy",
+      "app.edp.epam.com/cdpipeline": "demo",
+      "app.edp.epam.com/cdstage": "demo-dev",
+    });
+  });
+
+  it("keeps the patchset number of a Gerrit Result in resultAnnotations", () => {
+    const gerrit: TektonResult = {
+      ...mockTektonResult,
+      annotations: { ...mockTektonResult.annotations, "app.edp.epam.com/git-patchset-number": "3" },
+    };
+
+    const result = normalizeResultToPipelineRun(gerrit, "edp-delivery");
+
+    expect(JSON.parse(result.metadata.annotations?.[RESULT_ANNOTATIONS_KEY] ?? "{}")).toMatchObject({
+      "app.edp.epam.com/git-patchset-number": "3",
+    });
+  });
+
   it("should set pipelineRef from pipeline annotation", () => {
     const result = normalizeResultToPipelineRun(mockTektonResult, "edp-delivery");
 
