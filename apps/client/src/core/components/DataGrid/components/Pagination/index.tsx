@@ -18,7 +18,7 @@ export const Pagination = ({
       handleChangePage={handleChangePage}
       handleChangeRowsPerPage={handleChangeRowsPerPage}
       rowsPerPageOptions={[9, 18, 36, 48, 64, 72]}
-      labelRowsPerPage="Cards per page:"
+      labelRowsPerPage="Cards per page"
     />
   );
 };

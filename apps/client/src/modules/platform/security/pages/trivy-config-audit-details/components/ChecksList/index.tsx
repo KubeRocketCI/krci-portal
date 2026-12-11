@@ -122,6 +122,7 @@ export function ChecksList({ report, isLoading }: ChecksListProps) {
       }
       expandable={{
         getRowId: (row) => row.id,
+        getRowName: (row) => row.title || row.checkID,
         expandedRowIds,
         onExpandedRowsChange: setExpandedRowIds,
         expandedRowRender: (row) => <ExpandedCheckRow check={row} />,

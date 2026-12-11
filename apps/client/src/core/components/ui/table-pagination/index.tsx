@@ -5,6 +5,8 @@ import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-r
 import { cn } from "@/core/utils/classname";
 import { isKnownTotal } from "./utils";
 
+export const ROWS_PER_PAGE_LABEL = "Rows per page";
+
 export interface TablePaginationProps {
   /** Size of the result set. `undefined` while it loads; a value that fails `isKnownTotal` reads the same way. */
   totalCount: number | undefined;
@@ -17,6 +19,7 @@ export interface TablePaginationProps {
   handleChangePage: (event: unknown, newPage: number) => void;
   handleChangeRowsPerPage: (event: React.ChangeEvent<HTMLInputElement>) => void;
   rowsPerPageOptions?: number[];
+  /** The words that label the rows-per-page select, without the colon the pager draws after them. */
   labelRowsPerPage?: string;
   /** Renders the rows-per-page select. Defaults to `true`. Set `false` when the page size is not controllable. */
   showRowsPerPage?: boolean;
@@ -90,10 +93,11 @@ export const TablePagination = ({
   handleChangePage,
   handleChangeRowsPerPage,
   rowsPerPageOptions = [10, 20, 50, 100],
-  labelRowsPerPage = "Rows per page:",
+  labelRowsPerPage = ROWS_PER_PAGE_LABEL,
   showRowsPerPage = true,
   className,
 }: TablePaginationProps) => {
+  const labelId = React.useId();
   const view = resolvePagerView({ totalCount, hasNextPage, pageItemCount, page, rowsPerPage });
   // A cursor API has no last page, so the jump buttons have nothing to jump to.
   const showEdgeButtons = view.state !== "cursor";
@@ -126,9 +130,11 @@ export const TablePagination = ({
     <div className={cn("flex items-center", showRowsPerPage ? "justify-between" : "justify-end", className)}>
       {showRowsPerPage && (
         <div className="flex items-center gap-2">
-          <span className="text-muted-foreground text-sm">{labelRowsPerPage}</span>
+          <span className="text-muted-foreground text-sm">
+            <span id={labelId}>{labelRowsPerPage}</span>:
+          </span>
           <Select value={String(rowsPerPage)} onValueChange={handleRowsPerPageChange}>
-            <SelectTrigger className="h-8 w-[70px]">
+            <SelectTrigger className="h-8 w-[70px]" aria-labelledby={labelId}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

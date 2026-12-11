@@ -120,6 +120,7 @@ export const TableBody = <DataType,>({
 
             const rowId = expandable?.getRowId(row);
             const isExpanded = rowId !== undefined && expandable?.expandedRowIds?.has(rowId);
+            const rowName = rowId === undefined ? undefined : expandable?.getRowName?.(row) || String(rowId);
             const expandedContent = expandable?.expandedRowRender(row);
 
             return (
@@ -135,6 +136,7 @@ export const TableBody = <DataType,>({
                 handleSelectRowClick={selection?.handleSelectRow}
                 isExpandable={!!expandable}
                 isExpanded={isExpanded}
+                rowName={rowName}
                 onToggleExpand={() => {
                   if (!expandable || rowId === undefined) return;
 

@@ -1,6 +1,6 @@
 import { NO_FINDING_COUNTS, type CodebaseScan } from "@my-project/shared";
 import { describe, expect, it } from "vitest";
-import { scanRowCaption, scanRowTarget, scanTableRows } from "./rows";
+import { scanRowCaption, scanRowTarget, scanTableRowName, scanTableRows } from "./rows";
 
 function scan(scanner: string, branch = "main", image: string | null = "registry.example.test/app"): CodebaseScan {
   return {
@@ -90,5 +90,17 @@ describe("scanRowCaption and scanRowTarget", () => {
     expect(scanRowCaption(trivy, true)).toBe("Image · registry.example.test/app · Trivy Scan · branch main");
     expect(scanRowTarget(semgrep, false)).toBe("Code vulnerabilities on branch main");
     expect(scanRowTarget(trivy, true)).toBe("registry.example.test/app, Trivy Scan, on branch main");
+  });
+});
+
+describe("scanTableRowName", () => {
+  it("names a scan row by what its links open, a branch without a scan by the branch, and an unknown default branch as the default branch", () => {
+    const trivy = scan("Trivy Scan");
+    const [scanRow, withoutScan] = scanTableRows("main", [trivy], [page([{ branch: "feature-x", scans: [] }])]);
+    const [unknownDefault] = scanTableRows(null, []);
+
+    expect(scanTableRowName(scanRow)).toBe("registry.example.test/app on branch main");
+    expect(scanTableRowName(withoutScan)).toBe("branch feature-x");
+    expect(scanTableRowName(unknownDefault)).toBe("default branch");
   });
 });

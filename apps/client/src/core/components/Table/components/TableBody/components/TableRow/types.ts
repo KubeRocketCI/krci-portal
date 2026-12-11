@@ -13,6 +13,7 @@ export interface TableRowProps<DataType> {
   handleSelectRowClick?: (event: React.MouseEvent<HTMLButtonElement, MouseEvent>, row: DataType) => void;
   isExpandable?: boolean;
   isExpanded?: boolean;
+  rowName?: string;
   onToggleExpand?: () => void;
   expandedContent?: React.ReactNode;
 }

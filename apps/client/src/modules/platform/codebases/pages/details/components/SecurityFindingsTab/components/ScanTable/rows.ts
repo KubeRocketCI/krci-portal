@@ -64,6 +64,11 @@ export function scanRowTarget(scan: CodebaseScan, named: boolean): string {
   return named ? `${name}, ${scanner}, on branch ${branch}` : `${name} on branch ${branch}`;
 }
 
+export function scanTableRowName(row: ScanTableRow): string {
+  if (row.kind === "scan") return scanRowTarget(row.scan, row.named);
+  return row.branch === null ? "default branch" : `branch ${row.branch}`;
+}
+
 /** The caption of a scan row, and the link of its figures and of its Clean chip: the DefectDojo test of the scan. */
 export function scanRowFacts(scan: CodebaseScan, named: boolean): { caption: string; link: ChipLinkTarget } {
   return { caption: scanRowCaption(scan, named), link: defectDojoTarget(scan.testUrl, scanRowTarget(scan, named)) };

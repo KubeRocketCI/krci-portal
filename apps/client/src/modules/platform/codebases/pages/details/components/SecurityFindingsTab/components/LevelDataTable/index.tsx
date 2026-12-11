@@ -13,6 +13,7 @@ export interface LevelDataTableProps<Row extends { id: string }> {
   /** The id of the section, for a control that adds rows to it. */
   sectionId?: string;
   renderExpanded: (row: Row) => React.ReactNode;
+  getRowName: (row: Row) => string;
   rowProps?: (row: Row) => TableRowAttributes;
 }
 
@@ -24,6 +25,7 @@ export function LevelDataTable<Row extends { id: string }>({
   sectionRef,
   sectionId,
   renderExpanded,
+  getRowName,
   rowProps,
 }: LevelDataTableProps<Row>) {
   const [expandedRowIds, setExpandedRowIds] = React.useState<Set<string | number>>(new Set());
@@ -41,6 +43,7 @@ export function LevelDataTable<Row extends { id: string }>({
         rowProps={rowProps}
         expandable={{
           getRowId: (row) => row.id,
+          getRowName,
           expandedRowIds,
           onExpandedRowsChange: setExpandedRowIds,
           expandedRowRender: (row) => <ScrollportFit>{renderExpanded(row)}</ScrollportFit>,
