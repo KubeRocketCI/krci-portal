@@ -1,30 +1,20 @@
 /**
  * SonarQube SAST Module - Color Constants
  * Single source of truth for all rating and status colors
- * Aligned with SCA color palette for consistency across Security module
  */
 
 /**
- * Base color palette (aligned with SCA)
- * These hex values correspond to Tailwind's default color palette
- * and match the colors used in the SCA (Dependency Track) module
+ * Base color palette
+ * These hex values correspond to Tailwind's default color palette, as do the SCA status and violation colors
  */
 const BASE_COLORS = {
-  // Primary rating colors (matching SCA severity colors)
+  // Primary rating colors
   GREEN_500: "#10B981", // A rating - passed/excellent (matches SCA PASSED)
   LIME_500: "#84CC16", // B rating - good with minor issues
-  AMBER_500: "#F59E0B", // C rating - warning/major issues (matches SCA MEDIUM/WARN)
-  ORANGE_600: "#EA580C", // D rating - critical issues (matches SCA HIGH)
-  RED_600: "#DC2626", // E rating - blocker/failed (matches SCA CRITICAL/FAIL)
-  GRAY_500: "#6B7280", // No rating/data (matches SCA UNASSIGNED)
-
-  // Background colors (for badges and cards)
-  GREEN_100: "#D1FAE5",
-  LIME_100: "#ECFCCB",
-  AMBER_100: "#FEF3C7",
-  ORANGE_100: "#FFEDD5",
-  RED_100: "#FEE2E2",
-  GRAY_100: "#F3F4F6",
+  AMBER_500: "#F59E0B", // C rating - warning/major issues (matches SCA WARN)
+  ORANGE_600: "#EA580C", // D rating - critical issues
+  RED_600: "#DC2626", // E rating - blocker/failed (matches SCA FAIL)
+  GRAY_500: "#6B7280", // No rating/data (matches SCA UNAUDITED)
 } as const;
 
 /**

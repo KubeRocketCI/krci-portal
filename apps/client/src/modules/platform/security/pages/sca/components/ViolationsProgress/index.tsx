@@ -5,7 +5,7 @@ import { Loader2 } from "lucide-react";
 import { getLatestMetrics, transformToChartData, calculatePercent, formatLastMeasurement } from "../../utils/metrics";
 import { MetricProgressBar } from "../shared/MetricProgressBar";
 import { LabeledValueChartTooltip } from "../shared/ChartTooltip";
-import { STATUS_COLORS, CHART_COLORS, CHART_FILL_OPACITY } from "../../constants/colors";
+import { STATUS_COLORS, CHART_COLORS, CHART_LEGEND_CLASS, CHART_FILL_OPACITY } from "../../constants/colors";
 
 export interface ViolationsProgressProps {
   metrics: PortfolioMetrics[] | undefined;
@@ -44,7 +44,7 @@ export function ViolationsProgress({ metrics, isLoading }: ViolationsProgressPro
         ) : chartData.length === 0 ? (
           <div className="text-muted-foreground flex h-[200px] items-center justify-center">No data available</div>
         ) : (
-          <ResponsiveContainer width="100%" height={200}>
+          <ResponsiveContainer width="100%" height={200} className={CHART_LEGEND_CLASS}>
             <AreaChart data={chartData}>
               <XAxis dataKey="timestamp" tick={{ fontSize: 12 }} stroke={CHART_COLORS.AXIS_STROKE} />
               <YAxis tick={{ fontSize: 12 }} stroke={CHART_COLORS.AXIS_STROKE} />

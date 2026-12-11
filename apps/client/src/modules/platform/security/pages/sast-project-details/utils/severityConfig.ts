@@ -1,46 +1,17 @@
-import { AlertCircle, AlertOctagon, AlertTriangle, Info, XCircle } from "lucide-react";
+import { AlertCircle, AlertOctagon, AlertTriangle, Info, XCircle, type LucideIcon } from "lucide-react";
 import { IssueSeverity } from "@my-project/shared";
+import type { SeverityLevel } from "@/modules/platform/security/constants/severity";
 
 /**
- * Severity configuration with icons and colors
+ * The icon of a Sonar severity and the portal severity whose chip colors it takes, matched by hue.
  */
 export const SEVERITY_CONFIG = {
-  BLOCKER: {
-    label: "Blocker",
-    icon: XCircle,
-    badgeVariant: "destructive" as const,
-    color: "text-destructive",
-    bgColor: "bg-destructive/10",
-  },
-  CRITICAL: {
-    label: "Critical",
-    icon: AlertOctagon,
-    badgeVariant: "destructive" as const,
-    color: "text-destructive",
-    bgColor: "bg-destructive/10",
-  },
-  MAJOR: {
-    label: "Major",
-    icon: AlertTriangle,
-    badgeVariant: "default" as const,
-    color: "text-orange-600",
-    bgColor: "bg-orange-100 dark:bg-orange-900/20",
-  },
-  MINOR: {
-    label: "Minor",
-    icon: AlertCircle,
-    badgeVariant: "secondary" as const,
-    color: "text-yellow-600",
-    bgColor: "bg-yellow-100 dark:bg-yellow-900/20",
-  },
-  INFO: {
-    label: "Info",
-    icon: Info,
-    badgeVariant: "outline" as const,
-    color: "text-blue-600",
-    bgColor: "bg-blue-100 dark:bg-blue-900/20",
-  },
-} as const;
+  BLOCKER: { icon: XCircle, severity: "CRITICAL" },
+  CRITICAL: { icon: AlertOctagon, severity: "CRITICAL" },
+  MAJOR: { icon: AlertTriangle, severity: "HIGH" },
+  MINOR: { icon: AlertCircle, severity: "MEDIUM" },
+  INFO: { icon: Info, severity: "LOW" },
+} as const satisfies Record<IssueSeverity, { icon: LucideIcon; severity: SeverityLevel }>;
 
 /**
  * Get severity configuration by severity level
