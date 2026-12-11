@@ -1,39 +1,14 @@
 import {
   isSecretScanType,
-  scanLevelVerdict,
   totalOf,
   type CodebaseFindings,
   type CodebaseScan,
-  type DefectDojoLevel,
   type SeverityCounts,
 } from "@my-project/shared";
 import { RUNTIME_REPORT_KIND_LABELS } from "@/modules/platform/security/components/defectdojo/constants";
 import { DEFAULT_BRANCH_UNKNOWN } from "@/modules/platform/security/components/defectdojo/copy";
-import {
-  projectRuntimeStatus,
-  type ProjectRuntimeStatus,
-} from "@/modules/platform/security/components/defectdojo/SecurityStatus/projectRuntime";
-import { toSecurityStatus } from "@/modules/platform/security/components/defectdojo/SecurityStatus/toSecurityStatus";
 
 export type FindingsData = Extract<CodebaseFindings, { state: "data" }>;
-
-/** The verdict of one level card: the status value, what it covers, and the tooltip lines of a Runtime verdict. */
-export type LevelVerdict = ProjectRuntimeStatus;
-
-/**
- * The verdict of each level of the default branch and of the running containers: Code from its vulnerabilities scan
- * and its secrets scan, Image from its most severe scan, Runtime from the most severe container of every Environment.
- */
-export function levelVerdicts({ levels }: Pick<FindingsData, "levels">): Record<DefectDojoLevel, LevelVerdict> {
-  return {
-    code: { value: toSecurityStatus(scanLevelVerdict(levels.code.scans, "code")), covers: "default branch" },
-    image: {
-      value: toSecurityStatus(scanLevelVerdict(levels.image.scans, "image")),
-      covers: "most severe scan · default branch",
-    },
-    runtime: projectRuntimeStatus(levels.runtime.environments),
-  };
-}
 
 /** The image scans that share their image with another scan of the same branch: only their rows name the scanner. */
 export function scansSharingImage(scans: readonly CodebaseScan[]): ReadonlySet<CodebaseScan> {

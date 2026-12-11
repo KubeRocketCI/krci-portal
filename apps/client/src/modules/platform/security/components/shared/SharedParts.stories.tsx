@@ -58,7 +58,6 @@ const FINDINGS_TARGET = projectFindingsTarget({
   namespace: "krci",
   project: "test-go-app",
   environment: { cdPipeline: "demo", stage: "dev" },
-  linkLabel: "security findings of test-go-app in demo / dev",
 });
 
 const meta = {

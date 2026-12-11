@@ -1,9 +1,9 @@
-import type { EnvironmentSummaryData } from "@my-project/shared";
+import type { EnvironmentSummary, EnvironmentSummaryData } from "@my-project/shared";
 import { plural } from "@/core/utils/format/plural";
 import {
-  statusWithoutProduct,
-  type SummaryAnswer,
-} from "@/modules/platform/cdpipelines/pages/stage-details/utils/statusWithoutProduct";
+  statusWithoutData,
+  type FindingsAnswer,
+} from "@/modules/platform/security/components/defectdojo/SecurityStatus/statusWithoutData";
 import { NOT_RUNNING_SENTENCE } from "@/modules/platform/security/components/defectdojo/copy";
 import { stateSentence } from "@/modules/platform/security/components/defectdojo/SecurityStatus/statusCopy";
 import type { SecurityStatusValue } from "@/modules/platform/security/components/defectdojo/SecurityStatus/types";
@@ -30,9 +30,9 @@ export function containersWithoutApplication({
 }
 
 /** What the card tells for an answer, or for the request that failed when there is none. */
-export function describeEnvironment({ data, error }: SummaryAnswer): EnvironmentView {
+export function describeEnvironment({ data, error }: FindingsAnswer<EnvironmentSummary>): EnvironmentView {
   if (data?.state !== "data") {
-    const status = statusWithoutProduct(data, error);
+    const status = statusWithoutData(data, error);
     return { summary: null, status, sentence: stateSentence(status) };
   }
 

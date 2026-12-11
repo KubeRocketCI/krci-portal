@@ -20,6 +20,7 @@ import type {
   RuntimeContainer,
   RuntimeContainerRef,
   RuntimeEnvironment,
+  SecurityLineContainer,
   ExposedSecretsRequest,
   ExposedSecretsSummaryRequest,
   VulnerabilitiesRequest,
@@ -176,25 +177,13 @@ export function mostSevereFindingFirst(first?: DefectDojoSeverity) {
   };
 }
 
-/** The item whose counts come first by `mostSevereFindingFirst`; of equal counts the first. `undefined`: none. */
-export function mostSevereScan<T extends { counts: Readonly<SeverityCounts> }>(
-  items: readonly T[],
-  first?: DefectDojoSeverity
-): T | undefined {
-  const compare = mostSevereFindingFirst(first);
-  return items.reduce<T | undefined>(
-    (worst, item) => (worst === undefined || compare(item.counts, worst.counts) < 0 ? item : worst),
-    undefined
-  );
-}
+type RunningContainerReports = Pick<
+  Extract<SecurityLineContainer, { state: "running" }>,
+  "vulnerabilities" | "secrets"
+>;
 
-export function hasActiveRuntimeFindings({
-  vulnerabilities,
-  secrets,
-}: Pick<Extract<RuntimeContainer, { state: "running" }>, "vulnerabilities" | "secrets">): boolean {
-  return (
-    (vulnerabilities !== null && hasActiveFindings(vulnerabilities.counts)) || (secrets !== null && secrets.active > 0)
-  );
+export function hasActiveRuntimeFindings({ vulnerabilities, secrets }: RunningContainerReports): boolean {
+  return [vulnerabilities, secrets].some((report) => report !== null && hasActiveFindings(report.counts));
 }
 
 export function isCodebaseScanLevel(level: DefectDojoLevel | null): level is CodebaseScanLevel {

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
-import { STORYBOOK_CLUSTER_NAME, withAppProviders } from "@sb/index";
+import { STORYBOOK_CLUSTER_NAME, WithLocation, withAppProviders } from "@sb/index";
 import { VIEW_MODES, viewModeStorageKey, type ViewMode } from "@/core/providers/ViewMode/types";
 import { LOCAL_STORAGE_SERVICE } from "@/core/services/local-storage";
 import type { FleetData } from "../../../hooks/useFleet";
@@ -13,7 +13,6 @@ import {
   STORY_FLEET,
   seedFleet,
 } from "../../../__fixtures__/storyFleet";
-import { WithLocation } from "../../../__fixtures__/storyLocation";
 import { PAGE_DESCRIPTION } from "../../../constants/hints";
 import { AGENTS_VIEW_ENTITY_ID } from "./constants";
 import FactoryAgentsPage from "./page";
