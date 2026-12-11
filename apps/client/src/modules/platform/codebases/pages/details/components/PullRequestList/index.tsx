@@ -96,6 +96,7 @@ export function PullRequestList() {
           emptyListComponent={<EmptyList missingItemName={`${state} pull requests`} />}
           expandable={{
             getRowId: (row) => row.id,
+            getRowName: (row) => `#${row.number} ${row.title}`,
             expandedRowIds,
             onExpandedRowsChange: setExpandedRowIds,
             expandedRowRender: (row) => (

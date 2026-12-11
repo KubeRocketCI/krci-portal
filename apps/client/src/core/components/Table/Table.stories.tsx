@@ -279,6 +279,42 @@ export const WithSelectionAndExpandable: Story = {
   },
 };
 
+const runName = (row: Run) => `${row.pipeline} on ${row.branch} at ${row.startedAt}`;
+
+/** Each run has its own start time, which is in its name, so one expand button holds each name. */
+export const ExpandableRows: Story = {
+  args: { id: "sb-table-expandable" },
+  render: ({ id }) => {
+    const [expandedRowIds, setExpandedRowIds] = useState<Set<string | number>>(new Set());
+
+    return (
+      <DataTable<Run>
+        id={id}
+        columns={balanced}
+        data={rows.slice(0, 3)}
+        pagination={{ show: false }}
+        expandable={{
+          getRowId: (row) => row.name,
+          getRowName: runName,
+          expandedRowIds,
+          onExpandedRowsChange: setExpandedRowIds,
+          expandedRowRender: (row) => <div className="p-4 text-sm">Details for {row.name}</div>,
+        }}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const name = runName(rows[0]);
+
+    await userEvent.click(canvas.getByRole("button", { name: `Expand row ${name}` }));
+    await expect(canvas.getByText(`Details for ${rows[0].name}`)).toBeVisible();
+    await expect(canvas.getByRole("button", { name: `Collapse row ${name}` })).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: `Collapse row ${name}` }));
+    await expect(canvas.queryByText(`Details for ${rows[0].name}`)).toBeNull();
+  },
+};
+
 /** Resize a column, then drag the browser edge: the resized one holds, the rest reflow. */
 export const ContainerResize: Story = {
   args: { id: "sb-table-container-resize" },

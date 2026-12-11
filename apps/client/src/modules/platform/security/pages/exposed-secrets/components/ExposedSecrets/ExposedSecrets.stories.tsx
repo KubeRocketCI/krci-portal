@@ -14,6 +14,7 @@ import { withAppProviders, withFailingTrpc, withPendingTrpc } from "@sb/index";
 import { formatCount } from "@/core/utils/format/count";
 import { RUNTIME_WITHOUT_MITIGATED_NOTE } from "@/modules/platform/security/components/defectdojo/constants";
 import { NOT_RUNNING_SENTENCE } from "@/modules/platform/security/components/defectdojo/copy";
+import { ruleLabel } from "@/modules/platform/security/components/defectdojo/utils";
 import { SecretFilter } from "@/modules/platform/security/components/defectdojo/__fixtures__/filterWrappers";
 import { seedFilterData } from "@/modules/platform/security/components/defectdojo/__fixtures__/seedFilters";
 import {
@@ -34,6 +35,7 @@ import {
   tileName,
   urlSearch,
 } from "@/modules/platform/security/components/defectdojo/__fixtures__/plays";
+import { ROWS_PER_PAGE_LABEL } from "@/core/components/ui/table-pagination";
 import { ExposedSecrets } from ".";
 import { SECRET_SCAN_TYPE } from "../../utils/counts";
 import {
@@ -197,7 +199,7 @@ function namespaceOption(cluster: string, namespace: string): string {
   return place?.environment ? `${name} (${place.environment.cdPipeline} / ${place.environment.stage})` : name;
 }
 
-const defectDojoLink = (finding: PlatformFinding) => `${finding.title} (opens DefectDojo in a new tab)`;
+const defectDojoLink = (finding: PlatformFinding) => `${ruleLabel(finding)} (opens DefectDojo in a new tab)`;
 
 /** A section of the page: its heading names it. */
 const section = (canvas: Scope, title: string): Scope => within(canvas.getByRole("region", { name: title }));
@@ -205,7 +207,7 @@ const section = (canvas: Scope, title: string): Scope => within(canvas.getByRole
 const findingsTable = async (list: Scope, caption: string): Promise<Scope> =>
   within(await list.findByRole("table", { name: caption }));
 
-/** The link to the finding names its whole title, so it is in one row of the table: `getByRole` throws on a repeat. */
+/** The fixtures give each finding its own rule text, so one row holds each link name; `getByRole` throws on a repeat. */
 function findingRow(table: Scope, finding: PlatformFinding): Scope {
   const row = table.getByRole("link", { name: defectDojoLink(finding) }).closest("tr");
   if (!row) {
@@ -527,7 +529,7 @@ export const CleanSynthetic: Story = {
       await expect(list.getByRole("link", { name: link })).toBeVisible();
       await expect(list.queryByRole("group")).not.toBeInTheDocument();
       await expect(list.queryByRole("table")).not.toBeInTheDocument();
-      await expect(list.queryByText("Rows per page:")).not.toBeInTheDocument();
+      await expect(list.queryByRole("combobox", { name: ROWS_PER_PAGE_LABEL })).not.toBeInTheDocument();
     }
   },
 };
@@ -625,7 +627,7 @@ export const NoMatch: Story = {
       await expect(list.queryByRole("table")).not.toBeInTheDocument();
       await expect(list.queryByText("No scan data")).not.toBeInTheDocument();
       await expect(list.queryByText(/No active findings/)).not.toBeInTheDocument();
-      await expect(list.queryByText("Rows per page:")).not.toBeInTheDocument();
+      await expect(list.queryByRole("combobox", { name: ROWS_PER_PAGE_LABEL })).not.toBeInTheDocument();
 
       // The tiles stay with the counts of the scope, and the severity that matched nothing is a pressed 0.
       await expect(group(list, caption).getByRole("button", { name: tileName(severity, 0) })).toHaveAttribute(

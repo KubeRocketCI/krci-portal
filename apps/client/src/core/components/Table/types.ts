@@ -133,6 +133,8 @@ export interface TableExpandable<DataType> {
   expandedRowIds?: Set<string | number>;
   onExpandedRowsChange?: (expandedIds: Set<string | number>) => void;
   getRowId: (row: DataType) => string | number;
+  /** What the row is called in the name of its expand button, "Expand row NAME". Defaults to the row id. */
+  getRowName?: (row: DataType) => string;
 }
 
 /**

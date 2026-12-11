@@ -197,18 +197,23 @@ describe("FindingsTable", () => {
       expect(headers()).toEqual(["Severity", "Rule", "File : line"]);
     });
 
-    it("draws the rule without its file as the link to DefectDojo, and names the link by the whole title", async () => {
+    it("draws the rule without its file as the link to DefectDojo, named by the text it shows and described by the whole title", async () => {
       await renderTable(<FindingsTable findings={[secret]} level="code" caption="Findings" />);
 
-      const link = screen.getByRole("link", { name: `${secret.title} (opens DefectDojo in a new tab)` });
+      const link = screen.getByRole("link", {
+        name: "Secret Detected - Fixture Secret 2-0 (opens DefectDojo in a new tab)",
+      });
       expect(link).toHaveTextContent("Secret Detected - Fixture Secret 2-0");
+      expect(link).toHaveAccessibleDescription(secret.title);
       expect(within(bodyRows()[0]).getByText("/app/fixture-0.env:7")).toBeInTheDocument();
     });
 
     it("lets the rule wrap in full, not clamp it to a line", async () => {
       await renderTable(<FindingsTable findings={[secret]} level="code" caption="Findings" />);
 
-      const link = screen.getByRole("link", { name: `${secret.title} (opens DefectDojo in a new tab)` });
+      const link = screen.getByRole("link", {
+        name: "Secret Detected - Fixture Secret 2-0 (opens DefectDojo in a new tab)",
+      });
       expect(link).toHaveClass("h-auto");
       expect(within(link).getByText("Secret Detected - Fixture Secret 2-0")).toHaveClass("line-clamp-none");
     });

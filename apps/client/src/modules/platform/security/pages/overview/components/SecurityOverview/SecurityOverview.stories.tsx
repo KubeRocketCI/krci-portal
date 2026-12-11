@@ -35,6 +35,7 @@ import {
   CORE_NAMESPACES,
   syntheticClean,
   syntheticCoreVolume,
+  syntheticManagedNamespace,
   syntheticNoScanData,
   syntheticOneToolAtCode,
   syntheticThirdPartyImage,
@@ -163,6 +164,18 @@ export const NoScanDataSynthetic: Story = {
     await expect(
       canvas.getAllByText("The security operator has not reported Runtime findings for the namespaces in view.")[0]
     ).toBeVisible();
+  },
+};
+
+/** SYNTHETIC: a managed namespace that is no Environment (`syntheticManagedNamespace`). */
+export const ManagedNamespaceSynthetic: Story = {
+  decorators: seeded(syntheticManagedNamespace()),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const runtime = await block(canvas, RUNTIME);
+    const list = runtime.getByRole("list", { name: "Namespaces that need attention, Runtime" });
+    await expect(within(list).getByText("Managed")).toBeVisible();
+    await expect(within(list).getAllByText("Managed")).toHaveLength(1);
   },
 };
 

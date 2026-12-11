@@ -69,6 +69,21 @@ export function syntheticNoScanData(): { runtime: SecurityOverview; codebases: S
   };
 }
 
+/** The argocd namespace is managed by the platform but is no Environment: its row draws the Managed badge. */
+export function syntheticManagedNamespace(): { runtime: SecurityOverview; codebases: SecurityOverviewCodebases } {
+  const runtime = recordedRuntimeData();
+  if (!runtime.namespaces.some((row) => row.namespace === "argocd" && !row.environment)) {
+    throw new Error("The Runtime recording has no argocd namespace outside an Environment");
+  }
+  return {
+    runtime: {
+      ...runtime,
+      namespaces: runtime.namespaces.map((row) => (row.namespace === "argocd" ? { ...row, managed: true } : row)),
+    },
+    codebases: codebasesData(),
+  };
+}
+
 /** The Anchore Grype scan of busybox, a third-party image, is the most severe Grype scan of test-go-app. */
 export function syntheticThirdPartyImage(): SecurityOverviewCodebases {
   return withProjects(

@@ -91,9 +91,9 @@ describe("TabBar", () => {
       renderTabBar(1);
 
       expect(screen.getByRole("tab", { selected: true })).toHaveAccessibleName("Tab B");
-      expect(screen.getByRole("tab", { name: "Tab B" })).toHaveClass("text-primary");
+      expect(screen.getByRole("tab", { name: "Tab B" })).toHaveClass("text-blue-700");
       expect(screen.getByRole("tab", { name: "Tab A" })).toHaveAttribute("aria-selected", "false");
-      expect(screen.getByRole("tab", { name: "Tab A" })).not.toHaveClass("text-primary");
+      expect(screen.getByRole("tab", { name: "Tab A" })).not.toHaveClass("text-blue-700");
     });
 
     it("puts the tabs in a tablist that carries the tour anchor", () => {

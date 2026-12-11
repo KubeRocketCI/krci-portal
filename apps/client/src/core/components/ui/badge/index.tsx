@@ -18,7 +18,7 @@ const badgeVariants = cva(
         success: "bg-status-success/[0.15] text-status-success",
         error: "bg-status-error/[0.15] text-status-error",
         warning: "bg-status-missing/[0.15] text-status-missing",
-        info: "bg-status-in-progress/[0.15] text-status-in-progress",
+        info: "bg-status-in-progress/[0.15] text-blue-700 dark:text-blue-300",
         neutral: "border border-border bg-muted text-muted-foreground",
       },
     },

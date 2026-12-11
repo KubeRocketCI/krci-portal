@@ -26,6 +26,7 @@ import {
   tileName,
   urlSearch,
 } from "@/modules/platform/security/components/defectdojo/__fixtures__/plays";
+import { ROWS_PER_PAGE_LABEL } from "@/core/components/ui/table-pagination";
 import { Vulnerabilities } from ".";
 import {
   recordedPage,
@@ -493,7 +494,7 @@ export const RuntimeNoMatch: Story = {
     await expect(canvas.queryByRole("table", { name: "Vulnerability findings" })).not.toBeInTheDocument();
     await expect(canvas.queryByText("No scan data")).not.toBeInTheDocument();
     await expect(canvas.queryByText(/No active findings/)).not.toBeInTheDocument();
-    await expect(canvas.queryByText("Rows per page:")).not.toBeInTheDocument();
+    await expect(canvas.queryByRole("combobox", { name: ROWS_PER_PAGE_LABEL })).not.toBeInTheDocument();
 
     await expect(barControl(canvas, "Search")).toHaveValue("CVE-1999-0001");
     await userEvent.click(canvas.getByRole("button", { name: "Clear" }));
@@ -757,7 +758,7 @@ export const RuntimeCleanSynthetic: Story = {
     await expect(canvas.getByText(/^No active findings in this scope\. Last upload /)).toBeVisible();
     await expect(canvas.queryByRole("group")).not.toBeInTheDocument();
     await expect(canvas.queryByRole("table", { name: "Vulnerability findings" })).not.toBeInTheDocument();
-    await expect(canvas.queryByText("Rows per page:")).not.toBeInTheDocument();
+    await expect(canvas.queryByRole("combobox", { name: ROWS_PER_PAGE_LABEL })).not.toBeInTheDocument();
     await expect(canvas.getByRole("link", { name: SECRETS_LINK })).toBeVisible();
   },
 };

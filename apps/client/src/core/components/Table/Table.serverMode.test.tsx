@@ -238,7 +238,7 @@ describe("DataTable server mode", () => {
 
     expect(range()).toHaveTextContent("21-30 of 100");
     expect(screen.queryByRole("combobox")).toBeNull();
-    expect(screen.queryByText("Rows per page:")).toBeNull();
+    expect(screen.queryByText("Rows per page")).toBeNull();
     expect(onPageChange).not.toHaveBeenCalled();
   });
 

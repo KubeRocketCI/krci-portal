@@ -47,3 +47,17 @@ export const Dark: Story = {
     variant: "dark",
   },
 };
+
+export const Info: Story = {
+  args: {
+    children: "Info",
+    variant: "info",
+  },
+};
+
+export const Neutral: Story = {
+  args: {
+    children: "Neutral",
+    variant: "neutral",
+  },
+};

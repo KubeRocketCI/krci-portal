@@ -12,7 +12,7 @@ import { LevelTable } from "../LevelTable";
 import { OtherBranches } from "../OtherBranches";
 import { ScanDetails } from "../ScanDetails";
 import { useColumns } from "./hooks/useColumns";
-import { NO_SCAN_SUBJECT, scanTableRows } from "./rows";
+import { NO_SCAN_SUBJECT, scanTableRowName, scanTableRows } from "./rows";
 
 const TABLE_IDS = { code: TABLE.SECURITY_FINDINGS_CODE.id, image: TABLE.SECURITY_FINDINGS_IMAGE.id } as const;
 
@@ -50,6 +50,7 @@ export function ScanTable({ level, codebase, findings, focus }: ScanTableProps) 
         columns={columns}
         sectionRef={sectionRef}
         sectionId={sectionId}
+        getRowName={scanTableRowName}
         renderExpanded={(row) =>
           row.kind === "scan" ? (
             <ScanDetails codebase={codebase} scan={row.scan} named={row.named} runtime={levels.runtime} focus={focus} />
