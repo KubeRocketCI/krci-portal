@@ -11,6 +11,7 @@ import { LoadingSpinner } from "@/core/components/ui/LoadingSpinner";
 import { TablePagination } from "@/core/components/ui/table-pagination";
 import { cn } from "@/core/utils/classname";
 import { LEVEL_META, PLATFORM_LIST_PAGE_SIZES } from "../constants";
+import { PROJECT_SUBJECT } from "../copy";
 import { FOUND_IN_SHARE, FindingsTable, type FindingColumn } from "../FindingsTable";
 import { FoundIn } from "../FoundIn";
 import {
@@ -82,7 +83,7 @@ export function PlatformFindingsList({
     );
   }
   if (result.state === "noScanData") {
-    const subject = input.level !== "runtime" && input.codebase ? "this project" : "this installation";
+    const subject = input.level !== "runtime" && input.codebase ? PROJECT_SUBJECT : "this installation";
     return <NoScanDataState producer={LEVEL_META[input.level].producer} what={what} subject={subject} />;
   }
   if (result.state !== "data") {

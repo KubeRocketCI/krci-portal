@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
-import { STORYBOOK_CLUSTER_NAME, withAppProviders } from "@sb/index";
+import { STORYBOOK_CLUSTER_NAME, WithLocation, withAppProviders } from "@sb/index";
 import {
   CRASHED_ACTOR,
   EMPTY_FLEET,
@@ -9,7 +9,6 @@ import {
   STORY_FLEET,
   seedFleet,
 } from "../../../__fixtures__/storyFleet";
-import { WithLocation } from "../../../__fixtures__/storyLocation";
 import { PAGE_DESCRIPTION } from "../../../constants/hints";
 import FactoryActorsPage from "./page";
 

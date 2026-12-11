@@ -65,7 +65,7 @@ function rowGroup(candidate: FindingCandidate<unknown>): number {
 /**
  * The order of the rows of a list: candidates with an active finding first, by `mostSevereFindingFirst` (Critical
  * first, then High, Medium, Low, Info; the larger count first), then Clean, Not running and No scan data; within each
- * group, by `order`, then by name. Unlike `mostSevereScan`, equal counts are ordered.
+ * group, by `order`, then by name.
  */
 export function compareCandidates(a: FindingCandidate<unknown>, b: FindingCandidate<unknown>): number {
   const group = rowGroup(a);

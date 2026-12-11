@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TRIAGED_RUNTIME_SCAN_LIMIT } from "@my-project/shared";
-import { levelCaption, noScanSentence, secretsLabel, secretsWords } from "./copy";
+import { levelCaption, noScanSentence, projectFindingsLabel, secretsLabel, secretsWords } from "./copy";
 
 describe("noScanSentence", () => {
   it.each([
@@ -37,5 +37,15 @@ describe("secretsLabel", () => {
   it("builds on the words a compact chip and its name take apart", () => {
     expect(secretsWords(1)).toEqual({ plus: "", noun: "secret" });
     expect(secretsWords(TRIAGED_RUNTIME_SCAN_LIMIT, true)).toEqual({ plus: "+", noun: "secrets" });
+  });
+});
+
+describe("projectFindingsLabel", () => {
+  it("names the project, and the Environment the link opens the tab on", () => {
+    expect(projectFindingsLabel("test-go-app")).toBe("security findings of test-go-app");
+    expect(projectFindingsLabel("test-go-app", null)).toBe("security findings of test-go-app");
+    expect(projectFindingsLabel("test-go-app", { cdPipeline: "demo", stage: "dev" })).toBe(
+      "security findings of test-go-app in demo / dev"
+    );
   });
 });

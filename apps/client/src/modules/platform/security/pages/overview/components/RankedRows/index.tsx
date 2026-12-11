@@ -10,7 +10,7 @@ import {
 import type { ReactNode } from "react";
 import { OptionalTooltip } from "@/core/components/ui/tooltip";
 import { cn } from "@/core/utils/classname";
-import { levelCaption } from "@/modules/platform/security/components/defectdojo/copy";
+import { PROJECT_SUBJECT, levelCaption } from "@/modules/platform/security/components/defectdojo/copy";
 import { projectFindingsTarget } from "@/modules/platform/security/components/defectdojo/ListLinks/targets";
 import { SecretsChip } from "@/modules/platform/security/components/defectdojo/SecretsChip";
 import { StatusTooltipContent } from "@/modules/platform/security/components/defectdojo/SecurityStatus";
@@ -20,7 +20,7 @@ import { ChipLinkAnchor } from "@/modules/platform/security/components/shared/Ch
 import { CHIP_TOOLTIP_DELAY_MS } from "@/modules/platform/security/components/shared/chip";
 import { CHIP_LINK_CLASS } from "@/modules/platform/security/components/shared/chipLink";
 import { SeverityBar } from "@/modules/platform/security/components/shared/SeverityBar";
-import { PROJECT_SUBJECT, projectRowName, rowFigures } from "../../utils/copy";
+import { projectRowName, rowFigures } from "../../utils/copy";
 import { namespaceTargets, type LinkContext } from "../../utils/links";
 import { scannedSecrets, thirdPartyImage, type NamespaceEntry, type ProjectRow } from "../../utils/model";
 import { NamespaceNameLink, NamespaceWhere } from "../NamespaceParts";

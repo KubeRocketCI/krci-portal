@@ -1,5 +1,10 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { codebaseSecurityLineSchema, type CodebaseFindingsInput, type CodebaseSecurityLine } from "@my-project/shared";
+import {
+  codebaseSecurityLineSchema,
+  type CodebaseFindingsInput,
+  type CodebaseSecurityLine,
+  type SecurityLineLevels,
+} from "@my-project/shared";
 import { withAppProviders } from "@sb/index";
 import { codebaseSecurityLineKey } from "../hooks/useCodebaseSecurityLine";
 import testbed from "./testbed.json";
@@ -12,6 +17,13 @@ export type RecordedCodebase = keyof typeof testbed.codebases;
 export interface Answer {
   input: CodebaseFindingsInput;
   line: CodebaseSecurityLine;
+}
+
+export function levelsOf({ input, line }: Answer): SecurityLineLevels {
+  if (line.state !== "data") {
+    throw new Error(`The recording of ${input.name} has no data`);
+  }
+  return line.levels;
 }
 
 /**

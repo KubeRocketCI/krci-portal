@@ -1,6 +1,7 @@
-import type { DefectDojoLevel } from "@my-project/shared";
+import type { DefectDojoLevel, StageRef } from "@my-project/shared";
 import { pluralNoun } from "@/core/utils/format/plural";
 import { LEVEL_META } from "./constants";
+import { environmentLabel } from "./utils";
 
 export function formatNoScanSentence({
   producer,
@@ -30,6 +31,16 @@ export function levelCaption(level: DefectDojoLevel, ...parts: readonly string[]
 
 /** An Environment in the copy of its own runtime findings: the "No scan data" sentence, link names and captions. */
 export const ENVIRONMENT_SUBJECT = "this Environment";
+
+/** One project in the copy of its own findings: the "No scan data" sentence. */
+export const PROJECT_SUBJECT = "this project";
+
+/** What a link to a project's "Security Findings" tab opens, the end of its accessible name. */
+export function projectFindingsLabel(project: string, environment?: StageRef | null): string {
+  return environment
+    ? `security findings of ${project} in ${environmentLabel(environment)}`
+    : `security findings of ${project}`;
+}
 
 /** What the runtime verdict of an Environment covers, the start of the names of its links. */
 export const ENVIRONMENT_CAPTION = levelCaption("runtime", `all containers of ${ENVIRONMENT_SUBJECT}`);

@@ -4,8 +4,7 @@ import {
   moreSeverePart,
   type FindingCandidate,
   type FindingsVerdict,
-  type RuntimeContainer,
-  type RuntimeEnvironment,
+  type SecurityLineEnvironment,
   type StageRef,
   type VerdictKind,
 } from "@my-project/shared";
@@ -39,9 +38,12 @@ export function runtimeCaption({
     : `containers in ${environment}`;
 }
 
-function candidatesOf(environments: readonly RuntimeEnvironment[], kind: VerdictKind): FindingCandidate<StageRef>[] {
+function candidatesOf(
+  environments: readonly SecurityLineEnvironment[],
+  kind: VerdictKind
+): FindingCandidate<StageRef>[] {
   return environments.flatMap(({ cdPipeline, stage, containers }, order) =>
-    containers.map((container: RuntimeContainer) => {
+    containers.map((container) => {
       const base = { name: `${container.workload}/${container.container}`, order, ref: { cdPipeline, stage } };
       if (container.state !== "running") return { ...base, counts: null, running: false };
       const report = kind === "vulnerabilities" ? container.vulnerabilities : container.secrets;
@@ -54,7 +56,7 @@ function candidatesOf(environments: readonly RuntimeEnvironment[], kind: Verdict
  * The Runtime verdict of a project: each report kind from its most severe running container of every Environment,
  * the Environment as the part's `ref`; of equal counts the earlier Environment.
  */
-function projectRuntimeVerdict(environments: readonly RuntimeEnvironment[]): FindingsVerdict<StageRef> {
+function projectRuntimeVerdict(environments: readonly SecurityLineEnvironment[]): FindingsVerdict<StageRef> {
   return findingsVerdict({
     vulnerabilities: candidatesOf(environments, "vulnerabilities"),
     secrets: candidatesOf(environments, "secrets"),
@@ -69,6 +71,8 @@ export interface ProjectRuntimeStatus {
   whereByKind?: Partial<Record<VerdictKind, string>>;
   /** Where the project runs in several Environments: where the figures come from, and every Environment. */
   extraLines?: readonly [TipLine];
+  /** The Environment of the more severe part, where the verdict has data: a link to the findings opens it. */
+  environment?: StageRef;
 }
 
 /**
@@ -76,7 +80,7 @@ export interface ProjectRuntimeStatus {
  * it. With two or more Environments where it runs, the tooltip ends with "In demo / dev, the most severe of demo / dev,
  * demo / prod", and the line of the other part ends with its own Environment where that is another one.
  */
-export function projectRuntimeStatus(environments: readonly RuntimeEnvironment[]): ProjectRuntimeStatus {
+export function projectRuntimeStatus(environments: readonly SecurityLineEnvironment[]): ProjectRuntimeStatus {
   const verdict = projectRuntimeVerdict(environments);
   const runningIn = environments.filter(({ containers }) => containers.some(({ state }) => state === "running"));
   const lead = verdict.state === "data" ? moreSeverePart(verdict) : null;
@@ -107,5 +111,6 @@ export function projectRuntimeStatus(environments: readonly RuntimeEnvironment[]
     covers: caption,
     ...(Object.keys(whereByKind).length > 0 ? { whereByKind } : {}),
     ...(across ? { extraLines: [{ kind: "plain", text: across }] as const } : {}),
+    ...(leadPlace ? { environment: leadPlace } : {}),
   };
 }

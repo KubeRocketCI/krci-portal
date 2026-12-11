@@ -1,112 +1,64 @@
-import {
-  mostSevereScan,
-  worstOf,
-  type CodebaseScanLevel,
-  type CodebaseSecurityLine,
-  type RuntimeReportKind,
-  type SecurityLineRuntime,
-  type SecurityLineScanLevel,
-  type SeverityCounts,
-  type StageRef,
-} from "@my-project/shared";
+import type { CodebaseSecurityLine, SecurityLineContainer, SeverityCounts } from "@my-project/shared";
 import { outageOf } from "../../../clients/defectDojo/index.js";
-import {
-  countActive,
-  countAll,
-  readDefaultBranchScans,
-  readEnvironmentContainers,
-  type EnvironmentContainers,
-} from "./compose.js";
+import { countActive, countAll, readCodebaseTargets } from "./compose.js";
 import type { CodebaseFacts } from "./facts.js";
-import { runtimeReportTests } from "./runtime.js";
+import type { RuntimeContainerEntry, RuntimeReportTest } from "./runtime.js";
+import type { ScanEntry } from "./scans.js";
 import type { CodebaseFindingsSource } from "./source.js";
 
 type ActiveCountOf = ReadonlyMap<number, SeverityCounts | null>;
 
-/** The candidate with the most severe counts; a candidate the client had no data for is none. */
-function mostSevereCounted<T extends { testId: number }>(candidates: readonly T[], countOf: ActiveCountOf) {
-  return mostSevereScan(
-    candidates.flatMap((candidate) => {
-      const counts = countOf.get(candidate.testId);
-      return counts ? [{ ...candidate, counts }] : [];
-    })
-  );
-}
-
-function levelOf<T extends { testId: number }, D extends object>(
-  candidates: readonly T[],
-  countOf: ActiveCountOf,
-  detail: (worst: T) => D
-) {
-  const worst = mostSevereCounted(candidates, countOf);
-  if (worst === undefined) {
-    return { state: "noScanData" } as const;
-  }
-
-  const finding = worstOf(worst.counts);
-  return finding ? { state: "data" as const, ...finding, ...detail(worst) } : ({ state: "clean" } as const);
-}
-
-interface RuntimeReport {
-  testId: number;
-  reportKind: RuntimeReportKind;
-  environment: StageRef;
-}
-
-/** The open reports of the running containers, the Environments in their order. */
-function runtimeReports(environmentContainers: readonly EnvironmentContainers[]): RuntimeReport[] {
-  return environmentContainers.flatMap(({ environment: { cdPipeline, stage }, containers }) => {
-    const environment = { cdPipeline, stage };
-    return containers.flatMap(runtimeReportTests).map((report) => ({ ...report, environment }));
+/** The scans with their counts, in their order; a scan the client had no data for is left out, as on the tab. */
+function countedScans(scans: readonly ScanEntry[], countOf: ActiveCountOf) {
+  return scans.flatMap(({ ref, date, testId }) => {
+    const counts = countOf.get(testId);
+    return counts ? [{ ref, date, counts }] : [];
   });
 }
 
-function runtimeLevel(
-  hasContainers: boolean,
-  reports: readonly RuntimeReport[],
-  countOf: ActiveCountOf
-): SecurityLineRuntime {
-  if (!hasContainers) {
-    return { state: "noScanData" };
-  }
-  if (reports.length === 0) {
-    return { state: "notRunning" };
-  }
-  return levelOf(reports, countOf, ({ reportKind, environment }) => ({ reportKind, environment }));
+function countedReport(report: RuntimeReportTest | null, countOf: ActiveCountOf) {
+  const counts = report && countOf.get(report.testId);
+  return counts ? { counts } : null;
 }
 
-/**
- * The security line of a codebase: per level the one scan with the most severe active finding, Code and Image on the
- * default branch. Any failed read makes the whole line unreachable or not configured: no partial data.
- */
+function toLineContainer(entry: RuntimeContainerEntry, countOf: ActiveCountOf): SecurityLineContainer {
+  const { workload, container } = entry;
+  if (entry.state !== "running") {
+    return { state: "notRunning", workload, container };
+  }
+
+  return {
+    state: "running",
+    workload,
+    container,
+    date: entry.date,
+    vulnerabilities: countedReport(entry.vulnerabilities, countOf),
+    secrets: countedReport(entry.secrets, countOf),
+  };
+}
+
+/** The security line of a codebase: the reads of its "Security Findings" tab, the triaged findings left uncounted. */
 export async function composeCodebaseSecurityLine(
   source: CodebaseFindingsSource,
   facts: CodebaseFacts
 ): Promise<CodebaseSecurityLine> {
   try {
-    const [scans, environmentContainers] = await Promise.all([
-      readDefaultBranchScans(source, facts),
-      readEnvironmentContainers(source, facts),
-    ]);
-    const reports = runtimeReports(environmentContainers);
-    const countOf = await countAll([...scans, ...reports], ({ testId }) => countActive(source, testId));
-    const scanLevelOf = (level: CodebaseScanLevel): SecurityLineScanLevel =>
-      levelOf(
-        scans.filter((scan) => scan.ref.level === level),
-        countOf,
-        (scan) => ({ scanner: scan.ref.scanner })
-      );
+    const { scans, environmentContainers, targets } = await readCodebaseTargets(source, facts);
+    const countOf = await countAll(targets, ({ testId }) => countActive(source, testId));
+    const counted = countedScans(scans, countOf);
 
     return {
       state: "data",
       levels: {
-        code: scanLevelOf("code"),
-        image: scanLevelOf("image"),
-        runtime: runtimeLevel(
-          environmentContainers.some(({ containers }) => containers.length > 0),
-          reports,
-          countOf
-        ),
+        code: { scans: counted.filter((scan) => scan.ref.level === "code") },
+        image: { scans: counted.filter((scan) => scan.ref.level === "image") },
+        runtime: {
+          environments: environmentContainers.map(({ environment: { cdPipeline, stage }, containers }) => ({
+            cdPipeline,
+            stage,
+            containers: containers.map((entry) => toLineContainer(entry, countOf)),
+          })),
+        },
       },
     };
   } catch (error) {

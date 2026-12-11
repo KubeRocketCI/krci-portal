@@ -127,11 +127,14 @@ const withTrpcCalls = (onCall: (observer: Observer<never, TRPCClientError<AppRou
 };
 
 /**
- * Makes every tRPC call fail with an error that carries `message`. List it before `withAppProviders()`: the
- * decorator listed first is the innermost, and the nearest `TRPCContext` provider wins.
+ * Makes every tRPC call fail with an error that carries `message`, after `onCall`. List it before `withAppProviders()`:
+ * the decorator listed first is the innermost, and the nearest `TRPCContext` provider wins.
  */
-export const withFailingTrpc = (message: string): Decorator =>
-  withTrpcCalls((observer) => observer.error(TRPCClientError.from(new Error(message))));
+export const withFailingTrpc = (message: string, onCall?: () => void): Decorator =>
+  withTrpcCalls((observer) => {
+    onCall?.();
+    observer.error(TRPCClientError.from(new Error(message)));
+  });
 
 /** Leaves every tRPC call pending. Listed before `withAppProviders()`, as `withFailingTrpc`. */
 export const withPendingTrpc = (): Decorator => withTrpcCalls(() => {});

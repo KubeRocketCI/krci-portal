@@ -6,7 +6,7 @@ import { findingsQueryOptions } from "@/modules/platform/security/components/def
 export const codebaseSecurityLineKey = (input: CodebaseFindingsInput) =>
   ["defectDojo", "getCodebaseSecurityLine", input] as const;
 
-/** The security line of a codebase in one call. The server derives every DefectDojo lookup from the codebase. */
+/** The facts of the security card of a codebase in one call. The server derives every DefectDojo lookup from the codebase. */
 export function useCodebaseSecurityLine(input: CodebaseFindingsInput) {
   const trpc = useTRPCClient();
 

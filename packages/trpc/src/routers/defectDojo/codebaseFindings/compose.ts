@@ -62,23 +62,20 @@ export function readBranchScans(
 }
 
 /** The scans of the default branch; none, and no request, when no CodebaseBranch has the default branch. */
-export function readDefaultBranchScans(
-  source: CodebaseFindingsSource,
-  facts: CodebaseBranchFacts
-): Promise<ScanEntry[]> {
+function readDefaultBranchScans(source: CodebaseFindingsSource, facts: CodebaseBranchFacts): Promise<ScanEntry[]> {
   const { defaultBranch } = facts;
   return defaultBranch === null
     ? Promise.resolve([])
     : readScans(source, facts, { tags: ciTestTags(facts), branchTag: defaultBranch });
 }
 
-export interface EnvironmentContainers {
+interface EnvironmentContainers {
   environment: CodebaseEnvironment;
   containers: RuntimeContainerEntry[];
 }
 
 /** The containers of each Environment of the codebase, in the order of the facts. */
-export function readEnvironmentContainers(
+function readEnvironmentContainers(
   source: CodebaseFindingsSource,
   facts: CodebaseFacts
 ): Promise<EnvironmentContainers[]> {
@@ -87,6 +84,28 @@ export function readEnvironmentContainers(
     environment,
     containers: buildRuntimeContainers(await readTests(source, runtimeTestsFilter(environment)), isOwnImage),
   }));
+}
+
+export interface CodebaseTargets {
+  scans: ScanEntry[];
+  environmentContainers: EnvironmentContainers[];
+  targets: { testId: number }[];
+}
+
+/** The reads that the "Security Findings" tab and the security line share: the same requests for both. */
+export async function readCodebaseTargets(
+  source: CodebaseFindingsSource,
+  facts: CodebaseFacts
+): Promise<CodebaseTargets> {
+  const [scans, environmentContainers] = await Promise.all([
+    readDefaultBranchScans(source, facts),
+    readEnvironmentContainers(source, facts),
+  ]);
+  const targets = [
+    ...scans,
+    ...environmentContainers.flatMap(({ containers }) => containers.flatMap(runtimeReportTests)),
+  ];
+  return { scans, environmentContainers, targets };
 }
 
 export async function countAll<T extends { testId: number }, R>(
@@ -210,15 +229,7 @@ export async function composeCodebaseFindings(
   facts: CodebaseFacts
 ): Promise<CodebaseFindings> {
   try {
-    const [scans, environmentContainers] = await Promise.all([
-      readDefaultBranchScans(source, facts),
-      readEnvironmentContainers(source, facts),
-    ]);
-
-    const targets = [
-      ...scans,
-      ...environmentContainers.flatMap(({ containers }) => containers.flatMap(runtimeReportTests)),
-    ];
+    const { scans, environmentContainers, targets } = await readCodebaseTargets(source, facts);
     const countOf = await countTests(source, targets);
 
     const countedScans = toCodebaseScans(scans, countOf);

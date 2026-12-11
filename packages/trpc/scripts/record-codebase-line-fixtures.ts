@@ -1,15 +1,14 @@
 /**
- * Records the Storybook data of the security line of the codebase Overview tab from the testbed.
+ * Records the Storybook data of the security card of the codebase Overview tab from the testbed.
  *
  * Writes apps/client/src/modules/platform/codebases/pages/details/components/Overview/__fixtures__/testbed.json: the
  * answers of `defectDojo.getCodebaseSecurityLine` for every Codebase of the namespace krci, composed by the server code
  * against the live DefectDojo of the testbed and the Codebase, CodebaseBranch, CodebaseImageStream, Stage and
  * Application objects of that namespace (a `kubectl get -o json` dump, read through the same code the procedure uses);
  * then DefectDojo not configured and DefectDojo at an address that refuses the connection, for the first Codebase.
+ * It fails, writing nothing, when the answer of `getCodebaseFindings` for a Codebase, composed in the same run and
+ * reduced by `securityLineLevelsSchema`, differs from its line.
  * The script fails when the output holds the token or the address it read from.
- * The story NotRunning reads the Codebase line-fixture, which the testbed lacks: add it to the dump with a
- * CodebaseBranch and an Application of demo / dev, and give DefectDojo runtime tests with the `app` tag of that
- * Application, all closed (empty `build_id`).
  *
  * Run from packages/trpc, with the portal's DefectDojo user (not staff, Product Type KubeRocketCI only):
  *   kubectl -n defectdojo port-forward svc/defectdojo-django <port>:80
@@ -21,8 +20,10 @@
  * The host is localhost: DefectDojo answers 400 to 127.0.0.1.
  */
 import { resolve } from "node:path";
-import type { CodebaseSecurityLine } from "@my-project/shared";
+import { isDeepStrictEqual } from "node:util";
+import { securityLineLevelsSchema, type CodebaseFindings, type CodebaseSecurityLine } from "@my-project/shared";
 import { DefectDojoClient } from "../src/clients/defectDojo/index.js";
+import { composeCodebaseFindings } from "../src/routers/defectDojo/codebaseFindings/compose.js";
 import { readCodebaseFacts } from "../src/routers/defectDojo/codebaseFindings/facts.js";
 import { composeCodebaseSecurityLine } from "../src/routers/defectDojo/codebaseFindings/line.js";
 import { outageClients, readRecorderSettings } from "./lib/defectDojoRecorder.js";
@@ -43,11 +44,17 @@ function describeLine(line: CodebaseSecurityLine): string {
   if (line.state !== "data") {
     return line.state;
   }
-  return Object.entries(line.levels)
-    .map(([level, phrase]) =>
-      phrase.state === "data" ? `${level} ${phrase.severity} ${phrase.count}` : `${level} ${phrase.state}`
-    )
-    .join(", ");
+  const { code, image, runtime } = line.levels;
+  const running = runtime.environments.flatMap(({ containers }) =>
+    containers.filter(({ state }) => state === "running")
+  );
+  return `code ${code.scans.length} scans, image ${image.scans.length} scans, ${runtime.environments.length} Environments, ${running.length} running containers`;
+}
+
+function readsLikeTheTab(line: CodebaseSecurityLine, tab: CodebaseFindings): boolean {
+  return line.state === "data" && tab.state === "data"
+    ? isDeepStrictEqual(line.levels, securityLineLevelsSchema.parse(tab.levels))
+    : line.state === tab.state;
 }
 
 const factsOf = await Promise.all(
@@ -56,8 +63,13 @@ const factsOf = await Promise.all(
 
 const codebases: Record<string, CodebaseSecurityLine> = {};
 for (const facts of factsOf) {
-  codebases[facts.name] = await composeCodebaseSecurityLine(defectDojo, facts);
-  console.log(`${facts.name}: ${describeLine(codebases[facts.name])}`);
+  const line = await composeCodebaseSecurityLine(defectDojo, facts);
+  if (!readsLikeTheTab(line, await composeCodebaseFindings(defectDojo, facts))) {
+    console.error(`${facts.name}: the line differs from the answer of the tab reduced to its facts; nothing written`);
+    process.exit(1);
+  }
+  codebases[facts.name] = line;
+  console.log(`${facts.name}: ${describeLine(line)}, as the tab`);
 }
 
 const outage = outageClients();
