@@ -1,4 +1,4 @@
-import { isSafeCELStringContent, reviewRunHistorySchema } from "@my-project/shared";
+import { getStageResourceName, isSafeCELStringContent, reviewRunHistorySchema } from "@my-project/shared";
 import { z } from "zod";
 import { pipelineRunObjectSchema, pipelineRunStatusSchema } from "./pipelineRunObject.js";
 import { MAX_LABEL_VALUE_LENGTH, tektonInputSchemas } from "./tektonInput.js";
@@ -17,11 +17,6 @@ const literalText = (max: number) =>
     .refine(isSafeCELStringContent, {
       params: { rule: "must not hold quotes, backticks, backslashes or control characters" },
     });
-
-/** The `app.edp.epam.com/cdstage` label value: the Stage resource name. */
-export function environmentLabelOf(deployment: string, environment: string): string {
-  return `${deployment}-${environment}`;
-}
 
 /** Each rule of a custom issue is public text: `invalidInputParams` sends it. */
 function needs(ctx: z.RefinementCtx, field: string, other: string): void {
@@ -46,6 +41,12 @@ export const pipelineRunListInputSchema = z
         "The Git branch name, as the Git server names it. For a Review run, the target branch. Needs `project`."
       )
       .optional(),
+    sourceBranch: tektonInputSchemas.gitBranchName
+      .describe(
+        "The Git branch that a change comes from, as the Git server names it. Matches each run type with a change " +
+          "number. Needs `project`. The Portal does not check the name against the Git server."
+      )
+      .optional(),
     type: labelName.describe("The pipeline type, for example `build`, `review`, `deploy`.").optional(),
     status: pipelineRunStatusSchema.optional(),
     deployment: labelName.optional(),
@@ -68,11 +69,12 @@ export const pipelineRunListInputSchema = z
   .superRefine((input, ctx) => {
     if (input.changeNumber !== undefined && input.project === undefined) needs(ctx, "changeNumber", "project");
     if (input.branch !== undefined && input.project === undefined) needs(ctx, "branch", "project");
+    if (input.sourceBranch !== undefined && input.project === undefined) needs(ctx, "sourceBranch", "project");
     if (input.environment !== undefined && input.deployment === undefined) needs(ctx, "environment", "deployment");
     if (
       input.environment !== undefined &&
       input.deployment !== undefined &&
-      environmentLabelOf(input.deployment, input.environment).length > MAX_LABEL_VALUE_LENGTH
+      getStageResourceName(input.deployment, input.environment).length > MAX_LABEL_VALUE_LENGTH
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

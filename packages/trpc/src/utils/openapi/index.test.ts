@@ -260,8 +260,8 @@ describe("generated document", () => {
     expect(paramsSchema["x-krci-managed-params"]).toEqual([...BUILD_MANAGED_PARAM_NAMES]);
   });
 
-  it("has the contract version 1.1.0", () => {
-    expect(buildOpenApiDocument(EMPTY_FRAGMENT).info.version).toBe("1.1.0");
+  it("has the contract version 1.2.0", () => {
+    expect(buildOpenApiDocument(EMPTY_FRAGMENT).info.version).toBe("1.2.0");
   });
 
   it("takes project in the build request and keeps codebase as a deprecated alias, neither required", () => {
@@ -306,11 +306,14 @@ describe("generated document", () => {
       "namespace",
       "project",
       "branch",
+      "sourceBranch",
       "changeNumber",
       "changeUrl",
       "author",
       "type",
       "pipeline",
+      "deployment",
+      "environment",
       "status",
       "message",
       "startTime",

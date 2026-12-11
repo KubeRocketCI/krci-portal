@@ -33,11 +33,23 @@ export const pipelineRunObjectSchema = z.object({
   namespace: z.string(),
   project: z.string().nullable(),
   branch: z.string().nullable().describe("Git branch name. For a Review run, the target Branch of the change."),
+  sourceBranch: z
+    .string()
+    .nullable()
+    .describe(
+      "The Git branch that the change comes from, for a run with a change number: a Review run, and a Build run " +
+        "that Git starts after the merge. Null for a run with no change number, and for a Gerrit change."
+    ),
   changeNumber: z.string().nullable(),
   changeUrl: z.string().nullable(),
   author: z.string().nullable(),
   type: z.string().nullable(),
   pipeline: z.string().nullable(),
+  deployment: z.string().nullable().describe("The Deployment of a deploy or clean run."),
+  environment: z
+    .string()
+    .nullable()
+    .describe("The Environment name in the Deployment: the value that the list filter `environment` takes."),
   status: pipelineRunStatusSchema,
   message: z.string().nullable(),
   startTime: time,
@@ -60,6 +72,14 @@ export const pipelineRunStepSchema = z.object({
 export const pipelineRunTaskSchema = z.object({
   name: z.string(),
   status: pipelineRunStatusSchema,
+  message: z
+    .string()
+    .nullable()
+    .describe(
+      "The message of the TaskRun condition, for each status, as Tekton gives it; a Task that passed has a " +
+        "standard text. It holds the cause when a Task fails or does not start and no Step failed: a pod that " +
+        "cannot be created, an image that cannot be pulled. Null with no condition or an empty message."
+    ),
   startTime: time,
   completionTime: time,
   retries: z.number().int().min(0),

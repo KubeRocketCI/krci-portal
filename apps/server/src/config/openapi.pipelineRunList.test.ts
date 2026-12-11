@@ -1,12 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
-import type { TektonResultStatus } from "@my-project/shared";
+import {
+  createResultAnnotations,
+  type TektonResultStatus,
+} from "@my-project/shared";
 import { HttpNetworkError, notConfiguredError } from "@my-project/trpc";
 import { k8sApiError } from "@my-project/trpc/__mocks__/k8sApiError.js";
 import { matchesSelector } from "./__fixtures__/labelSelector.js";
 import {
   INTERNAL,
   pageOf,
+  refuseUnsafeFilter,
   RESULT_ANNOTATIONS,
   type Json,
 } from "./__fixtures__/pipelineRunStores.js";
@@ -287,6 +291,7 @@ class FakeRunHistory {
         if (orderBy !== "create_time desc") {
           throw new Error(`fake run history: order ${orderBy}`);
         }
+        refuseUnsafeFilter(filter);
         this.pageSizes.push(pageSize ?? 0);
         if (this.emptyPagesWithToken) {
           return { results: [], next_page_token: btoa("0") };
@@ -487,11 +492,14 @@ describe("GET /rest/v1/pipelineruns", () => {
           namespace: "edp",
           project: "my-app",
           branch: "main",
+          sourceBranch: "feature/login",
           changeNumber: "42",
           changeUrl: "https://git.example.com/team/my-app/-/merge_requests/42",
           author: "jdoe",
           type: "review",
           pipeline: "github-review",
+          deployment: null,
+          environment: null,
           status: "Running",
           message: null,
           startTime: "2026-12-10T11:00:02Z",
@@ -506,11 +514,14 @@ describe("GET /rest/v1/pipelineruns", () => {
           namespace: "edp",
           project: "my-app",
           branch: "main",
+          sourceBranch: "feature/login",
           changeNumber: "42",
           changeUrl: "https://git.example.com/team/my-app/-/merge_requests/42",
           author: "jdoe",
           type: "review",
           pipeline: "github-review",
+          deployment: null,
+          environment: null,
           status: "Failed",
           message: null,
           startTime: "2026-12-10T09:00:02Z",
@@ -569,6 +580,22 @@ const ended = (completionTime: string) => ({
   condition: { status: "True", reason: "Succeeded" },
   completionTime,
 });
+
+function portalBuildOf(
+  name: string,
+  branch: string,
+  created: string
+): RunFixture {
+  return {
+    name,
+    creationTimestamp: created,
+    project: "my-app",
+    type: "build",
+    pipeline: "github-build",
+    git: { ...createResultAnnotations(branch, "team/my-app") },
+    ...ended(created),
+  };
+}
 
 describe("GET /rest/v1/pipelineruns: the Review run of a change", () => {
   const query = { project: "my-app", changeNumber: "42", type: "review" };
@@ -760,6 +787,247 @@ describe("GET /rest/v1/pipelineruns: the branch filter", () => {
   });
 });
 
+describe("GET /rest/v1/pipelineruns: the sourceBranch filter", () => {
+  const changeFrom = (sourceBranch: string, changeNumber: string) => ({
+    ...GIT_REVIEW,
+    "app.edp.epam.com/git-branch": sourceBranch,
+    "app.edp.epam.com/git-change-number": changeNumber,
+    "app.edp.epam.com/git-commit-sha": SHA_NEW,
+  });
+
+  const rows = (body: ListBody) =>
+    body.items.map((item) => [item.name, item.sourceBranch, item.branch]);
+
+  it("gives the runs of the changes from that branch, the same runs before and after the archive step", async () => {
+    const live = [
+      reviewRun("review-feature-x-rev2", {
+        sha: SHA_NEW,
+        created: "2026-12-10T10:00:00Z",
+        git: changeFrom("feature-x", "42"),
+        ...ended("2026-12-10T10:05:00Z"),
+      }),
+      {
+        ...reviewRun("build-from-merge-of-feature-x", {
+          sha: SHA_NEW,
+          created: "2026-12-10T11:00:00Z",
+          git: changeFrom("feature-x", "42"),
+          ...ended("2026-12-10T11:05:00Z"),
+        }),
+        type: "build",
+      },
+      reviewRun("review-feature-y", {
+        sha: SHA_NEW,
+        created: "2026-12-10T10:30:00Z",
+        git: changeFrom("feature-y", "43"),
+        ...ended("2026-12-10T10:35:00Z"),
+      }),
+      portalBuildOf(
+        "build-of-branch-feature-x",
+        "feature-x",
+        "2026-12-10T10:40:00Z"
+      ),
+    ];
+    cluster.add(...live);
+    history.archive({
+      ...reviewRun("review-feature-x-rev1", {
+        sha: SHA_OLD,
+        created: "2026-12-10T09:00:00Z",
+        git: changeFrom("feature-x", "42"),
+      }),
+      status: "FAILURE",
+    });
+    const query = { project: "my-app", sourceBranch: "feature-x" };
+    const before = (await list(query)).json() as ListBody;
+
+    history.archive(
+      ...live.map((run) => ({ ...run, status: "SUCCESS" as const }))
+    );
+    for (const run of live) cluster.remove(run.name);
+    const after = (await list(query)).json() as ListBody;
+
+    expect(rows(before)).toEqual([
+      ["build-from-merge-of-feature-x", "feature-x", "main"],
+      ["review-feature-x-rev2", "feature-x", "main"],
+      ["review-feature-x-rev1", "feature-x", "main"],
+    ]);
+    expect(before.items.map((item) => item.origin)).toEqual([
+      "live",
+      "live",
+      "archived",
+    ]);
+    expect(rows(after)).toEqual(rows(before));
+    expect(after.items.map((item) => item.origin)).toEqual([
+      "archived",
+      "archived",
+      "archived",
+    ]);
+    expect(await names({ ...query, type: "review" })).toEqual([
+      "review-feature-x-rev2",
+      "review-feature-x-rev1",
+    ]);
+  });
+
+  it("finds the one run of the branch behind 120 newer archived runs of other branches in one call", async () => {
+    for (let i = 0; i < 120; i++) {
+      history.archive({
+        ...reviewRun(`review-other-${String(i).padStart(3, "0")}`, {
+          sha: SHA_OLD,
+          created: `2026-12-10T10:${String(i % 60).padStart(2, "0")}:00Z`,
+          git: changeFrom(`feature-${i}`, String(100 + i)),
+        }),
+        status: "SUCCESS",
+      });
+    }
+    history.archive({
+      ...reviewRun("review-feature-x", {
+        sha: SHA_OLD,
+        created: "2026-12-09T09:00:00Z",
+        git: changeFrom("feature-x", "42"),
+      }),
+      status: "SUCCESS",
+    });
+
+    const body = (
+      await list({ project: "my-app", sourceBranch: "feature-x", limit: 1 })
+    ).json() as ListBody;
+
+    expect(body.items.map((item) => item.name)).toEqual(["review-feature-x"]);
+    expect(body.nextCursor).toBeNull();
+  });
+
+  it("takes a branch name with a quote, on the two stores", async () => {
+    cluster.add(
+      reviewRun("review-obrien-live", {
+        sha: SHA_NEW,
+        created: "2026-12-10T10:00:00Z",
+        git: changeFrom("feature/o'brien", "42"),
+      }),
+      reviewRun("review-darcy-live", {
+        sha: SHA_NEW,
+        created: "2026-12-10T10:01:00Z",
+        git: changeFrom("feature/d'arcy", "43"),
+      })
+    );
+    history.archive(
+      {
+        ...reviewRun("review-obrien-old", {
+          sha: SHA_OLD,
+          created: "2026-12-10T09:00:00Z",
+          git: changeFrom("feature/o'brien", "42"),
+        }),
+        status: "SUCCESS",
+      },
+      {
+        ...reviewRun("review-darcy-old", {
+          sha: SHA_OLD,
+          created: "2026-12-10T09:01:00Z",
+          git: changeFrom("feature/d'arcy", "43"),
+        }),
+        status: "SUCCESS",
+      }
+    );
+
+    expect(
+      await names({ project: "my-app", sourceBranch: "feature/o'brien" })
+    ).toEqual(["review-obrien-live", "review-obrien-old"]);
+  });
+
+  it("gives an empty list for a branch with no change, with no Branch lookup", async () => {
+    const gerritBuildOf = (name: string, created: string): RunFixture => ({
+      ...portalBuildOf(name, "main", created),
+      git: {
+        "app.edp.epam.com/git-branch": "main",
+        "app.edp.epam.com/git-target-branch": "main",
+        "app.edp.epam.com/git-change-number": "42",
+        "app.edp.epam.com/git-patchset-number": "3",
+      },
+    });
+    cluster.add(
+      portalBuildOf("build-of-branch-main", "main", "2026-12-10T10:00:00Z"),
+      gerritBuildOf("build-of-gerrit-change", "2026-12-10T10:01:00Z")
+    );
+    history.archive(
+      {
+        ...portalBuildOf(
+          "build-of-branch-main-old",
+          "main",
+          "2026-12-09T10:00:00Z"
+        ),
+        status: "SUCCESS",
+      },
+      {
+        ...gerritBuildOf("build-of-gerrit-change-old", "2026-12-09T10:01:00Z"),
+        status: "SUCCESS",
+      }
+    );
+
+    for (const sourceBranch of ["main", "not-a-branch-of-the-project"]) {
+      const response = await list({ project: "my-app", sourceBranch });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({
+        items: [],
+        nextCursor: null,
+        archive: "ready",
+      });
+    }
+  });
+
+  it("takes a branch name of 253 characters and refuses 254 with invalid_input", async () => {
+    const longest = `feature/${"x".repeat(245)}`;
+    history.archive({
+      ...reviewRun("review-longest", {
+        sha: SHA_OLD,
+        created: "2026-12-10T09:00:00Z",
+        git: changeFrom(longest, "42"),
+      }),
+      status: "SUCCESS",
+    });
+
+    expect(await names({ project: "my-app", sourceBranch: longest })).toEqual([
+      "review-longest",
+    ]);
+    const tooLong = await list({
+      project: "my-app",
+      sourceBranch: `${longest}x`,
+    });
+    expect(tooLong.statusCode).toBe(400);
+    expect((tooLong.json() as RestErrorBody).error).toMatchObject({
+      reason: "invalid_input",
+    });
+    expect((tooLong.json() as RestErrorBody).error.message).toContain(
+      "`sourceBranch`"
+    );
+  });
+
+  it("refuses the cursor of the list of another source branch", async () => {
+    for (const minute of ["01", "02"]) {
+      cluster.add(
+        reviewRun(`review-feature-x-${minute}`, {
+          sha: SHA_NEW,
+          created: `2026-12-10T10:${minute}:00Z`,
+          git: changeFrom("feature-x", "42"),
+        })
+      );
+    }
+    const query = { project: "my-app", sourceBranch: "feature-x", limit: 1 };
+    const { nextCursor } = (await list(query)).json() as ListBody;
+
+    expect(await names({ ...query, cursor: nextCursor as string })).toEqual([
+      "review-feature-x-01",
+    ]);
+    for (const otherList of [
+      { ...query, sourceBranch: "feature-y" },
+      { project: "my-app", limit: 1 },
+    ]) {
+      const other = await list({ ...otherList, cursor: nextCursor as string });
+      expect(other.statusCode).toBe(400);
+      expect((other.json() as RestErrorBody).error.message).toContain(
+        "`cursor`"
+      );
+    }
+  });
+});
+
 describe("GET /rest/v1/pipelineruns: other filters", () => {
   it("selects by status on the two stores and does not ask the run history for a status in progress", async () => {
     cluster.add(
@@ -940,6 +1208,21 @@ describe("GET /rest/v1/pipelineruns: other filters", () => {
     expect(await names({ deployment: "shop", environment: "dev" })).toEqual([
       "deploy-dev",
       "deploy-dev-old",
+    ]);
+    const byDeployment = (
+      await list({ deployment: "shop" })
+    ).json() as ListBody;
+    expect(
+      byDeployment.items.map((item) => [
+        item.name,
+        item.deployment,
+        item.environment,
+        item.origin,
+      ])
+    ).toEqual([
+      ["deploy-dev", "shop", "dev", "live"],
+      ["deploy-qa", "shop", "qa", "live"],
+      ["deploy-dev-old", "shop", "dev", "archived"],
     ]);
     expect(await names({ type: "deploy", deployment: "shop" })).toEqual([
       "deploy-dev",
@@ -1280,6 +1563,37 @@ describe("GET /rest/v1/pipelineruns: pages", () => {
     ]);
   });
 
+  it("moves on after pages whose run history rows have the Git branch and no change", async () => {
+    for (let i = 0; i < 60; i++) {
+      history.archive({
+        ...portalBuildOf(
+          `build-of-branch-${String(i).padStart(2, "0")}`,
+          "feature-x",
+          "2026-12-10T10:00:00Z"
+        ),
+        createTime: `2026-12-10T10:00:00.123${String(i).padStart(3, "0")}Z`,
+        status: "SUCCESS",
+      });
+    }
+    history.archive({
+      ...reviewRun("review-of-the-change", {
+        sha: SHA_OLD,
+        created: "2026-12-10T08:00:00Z",
+        git: { ...GIT_REVIEW, "app.edp.epam.com/git-branch": "feature-x" },
+      }),
+      createTime: "2026-12-10T09:00:00Z",
+      status: "SUCCESS",
+    });
+
+    const pages = await allPages(
+      { project: "my-app", sourceBranch: "feature-x", limit: 1 },
+      80
+    );
+
+    expect(pages.flat()).toEqual(["review-of-the-change"]);
+    expect(pages.length).toBeGreaterThan(1);
+  });
+
   const endedName = (i: number) => `run-ended-${String(i).padStart(2, "0")}`;
 
   it("gives each failed run once to the Failed filter when 12 Results with and without a summary status have one millisecond", async () => {
@@ -1528,6 +1842,7 @@ describe("GET /rest/v1/pipelineruns: errors", () => {
   it.each([
     [{ changeNumber: "42" }, "`changeNumber` needs project."],
     [{ branch: "main" }, "`branch` needs project."],
+    [{ sourceBranch: "feature-x" }, "`sourceBranch` needs project."],
     [{ environment: "dev" }, "`environment` needs deployment."],
   ])("gives 400 invalid_input for %o", async (query, rule) => {
     const response = await list(query);

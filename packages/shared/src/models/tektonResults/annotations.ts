@@ -2,6 +2,7 @@ export const tektonResultAnnotations = {
   gitBranch: "app.edp.epam.com/git-branch",
   gitTargetBranch: "app.edp.epam.com/git-target-branch",
   gitChangeNumber: "app.edp.epam.com/git-change-number",
+  gitPatchsetNumber: "app.edp.epam.com/git-patchset-number",
   gitChangeUrl: "app.edp.epam.com/git-change-url",
   gitCommitSha: "app.edp.epam.com/git-commit-sha",
   gitRepository: "app.edp.epam.com/git-repository",
