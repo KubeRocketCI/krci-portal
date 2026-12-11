@@ -651,6 +651,32 @@ describe("POST /rest/v1/pipelineruns/build: the new Build run", () => {
     });
   });
 
+  it("a request with no namespace builds in the default namespace of the Portal", async () => {
+    vi.stubEnv("DEFAULT_CLUSTER_NAMESPACE", "team-a");
+
+    const res = await build({}, { project: "my-app", branch: "main" });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json<CreatedBody>().pipelineRun.namespace).toBe("team-a");
+    expect(k8s.checkSelfSubjectAccess).toHaveBeenCalledWith(
+      expect.objectContaining({ verb: "create", namespace: "team-a" })
+    );
+    expect(k8s.createResource).toHaveBeenCalledWith(
+      expect.anything(),
+      "team-a",
+      expect.anything()
+    );
+  });
+
+  it("a request with a namespace builds there and not in the default namespace", async () => {
+    vi.stubEnv("DEFAULT_CLUSTER_NAMESPACE", "team-a");
+
+    const res = await build({}, { namespace: "edp", project: "my-app" });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json<CreatedBody>().pipelineRun.namespace).toBe("edp");
+  });
+
   it("a dry run answers the manifest only and creates nothing", async () => {
     const res = await build(
       {},
@@ -699,6 +725,10 @@ describe("POST /rest/v1/pipelineruns/build: invalid input", () => {
     sessionUser = mockSession.user;
   });
 
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("a request with no project and no codebase names project as required", async () => {
     const res = await build({}, { namespace: "edp" });
 
@@ -708,6 +738,21 @@ describe("POST /rest/v1/pipelineruns/build: invalid input", () => {
       reason: "invalid_input",
       message: "The input is not valid. `project` is required.",
     });
+  });
+
+  it("a request with no namespace on a Portal with no default namespace names namespace and starts nothing", async () => {
+    vi.stubEnv("DEFAULT_CLUSTER_NAMESPACE", "");
+    primeCluster();
+
+    const res = await build({}, { project: "my-app" });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json<ErrorBody>().error).toMatchObject({
+      code: "BAD_REQUEST",
+      reason: "invalid_input",
+    });
+    expect(res.json<ErrorBody>().error.message).toContain("`namespace`");
+    expect(k8s.createResource).not.toHaveBeenCalled();
   });
 
   it("names 5 bad fields maximum and counts the others", async () => {

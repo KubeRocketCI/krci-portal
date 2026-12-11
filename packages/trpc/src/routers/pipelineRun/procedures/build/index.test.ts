@@ -388,6 +388,22 @@ describe("pipelineRun.build", () => {
       expect(k8s.createResource).not.toHaveBeenCalled();
     });
 
+    it("reports a managed param override before a missing default namespace", async () => {
+      vi.stubEnv("DEFAULT_CLUSTER_NAMESPACE", "");
+
+      try {
+        const caller = createCaller(mockContext);
+        await expect(
+          caller.pipelineRun.build({ codebase: CODEBASE, params: { "git-source-url": "ssh://evil/repo" } })
+        ).rejects.toMatchObject({
+          code: "BAD_REQUEST",
+          cause: { reason: "managed_param_override" },
+        });
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+
     it("rejects unknown input fields", async () => {
       const caller = createCaller(mockContext);
       await expect(

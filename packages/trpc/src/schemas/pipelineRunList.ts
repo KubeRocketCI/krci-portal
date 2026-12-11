@@ -1,5 +1,6 @@
 import { getStageResourceName, isSafeCELStringContent, reviewRunHistorySchema } from "@my-project/shared";
 import { z } from "zod";
+import { optionalNamespaceSchema } from "./pipelineRunNamespace.js";
 import { pipelineRunObjectSchema, pipelineRunStatusSchema } from "./pipelineRunObject.js";
 import { MAX_LABEL_VALUE_LENGTH, tektonInputSchemas } from "./tektonInput.js";
 
@@ -25,7 +26,7 @@ function needs(ctx: z.RefinementCtx, field: string, other: string): void {
 
 export const pipelineRunListInputSchema = z
   .object({
-    namespace: tektonInputSchemas.namespace.describe("Default: the default namespace of the Portal.").optional(),
+    namespace: optionalNamespaceSchema,
     project: labelName.optional(),
     changeNumber: z
       .string()

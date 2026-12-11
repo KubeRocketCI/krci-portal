@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { optionalNamespaceSchema } from "./pipelineRunNamespace.js";
 import { tektonInputSchemas } from "./tektonInput.js";
 
 export const PIPELINE_RUN_LOGS_DEFAULT_LINES = 100;
@@ -12,7 +13,7 @@ export const MAX_LOG_LINE_LENGTH = 64 * 1024;
 export const pipelineRunLogsInputSchema = z
   .object({
     name: tektonInputSchemas.k8sSubdomainName,
-    namespace: tektonInputSchemas.namespace.describe("Default: the default namespace of the Portal.").optional(),
+    namespace: optionalNamespaceSchema,
     task: tektonInputSchemas.dnsLabel.describe(
       "The Task name as the read call of the PipelineRun gives it, not the TaskRun name."
     ),
