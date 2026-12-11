@@ -1,18 +1,12 @@
 /**
  * Color constants for SCA dashboard
  *
- * Re-exports shared severity colors and defines SCA-specific colors
- * (violation colors, CVSS colors, EPSS colors, etc.)
+ * Re-exports the shared severity colors and defines SCA-specific colors
+ * (violation colors, EPSS colors, etc.)
  */
 
 // Re-export shared severity colors
-export {
-  SEVERITY_COLORS,
-  SEVERITY_BG_COLORS,
-  getSeverityColor,
-  getSeverityBgColor,
-  type SeverityLevel,
-} from "@/modules/platform/security/constants/severity";
+export { SEVERITY_COLORS } from "@/modules/platform/security/constants/severity";
 
 // Re-export the status colors the shared bar uses too
 export { STATUS_COLORS, type StatusColor } from "@/modules/platform/security/constants/colors";
@@ -20,7 +14,6 @@ export { STATUS_COLORS, type StatusColor } from "@/modules/platform/security/con
 // Base color palette for SCA-specific colors
 const COLORS = {
   RED_600: "#DC2626",
-  ORANGE_600: "#EA580C",
   AMBER_500: "#F59E0B",
   BLUE_500: "#3B82F6",
   GRAY_500: "#6B7280",
@@ -56,19 +49,16 @@ export const CHART_COLORS = {
 // Chart fill opacity (for area charts)
 export const CHART_FILL_OPACITY = "40" as const;
 
+/**
+ * For the `ResponsiveContainer` of a chart with a legend: Recharts prints each legend name in its series color, as an
+ * inline style; this prints the names in the text color and leaves each icon in its series color.
+ */
+export const CHART_LEGEND_CLASS = "[&_.recharts-legend-item-text]:text-foreground!";
+
 // Risk score colors (informational/neutral)
 export const RISK_SCORE_COLORS = {
   BORDER: COLORS.BLUE_500,
   BACKGROUND: COLORS.BLUE_100,
-} as const;
-
-// CVSS score range colors (0-10 scale)
-export const CVSS_COLORS = {
-  CRITICAL: COLORS.RED_600, // 9.0-10.0
-  HIGH: COLORS.ORANGE_600, // 7.0-8.9
-  MEDIUM: COLORS.AMBER_500, // 4.0-6.9
-  LOW: COLORS.BLUE_500, // 0.1-3.9
-  NONE: COLORS.GRAY_500, // 0.0
 } as const;
 
 // EPSS chart colors
@@ -79,4 +69,3 @@ export const EPSS_COLORS = {
 // Type exports
 export type ViolationColor = (typeof VIOLATION_COLORS)[keyof typeof VIOLATION_COLORS];
 export type VariantColor = (typeof VARIANT_COLORS)[keyof typeof VARIANT_COLORS];
-export type CvssColor = (typeof CVSS_COLORS)[keyof typeof CVSS_COLORS];

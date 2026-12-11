@@ -81,16 +81,16 @@ export function VulnerabilitiesTabContent({
           </Card>
 
           {/* Project Vulnerabilities Card */}
-          <Card className="border-slate-200 bg-white shadow-sm">
+          <Card className="shadow-sm">
             <div className="p-6">
               <div className="mb-6 flex items-center justify-between">
-                <h3 className="text-slate-900">Project Vulnerabilities</h3>
-                <div className="flex gap-6 text-sm text-slate-600">
+                <h3 className="text-foreground">Project Vulnerabilities</h3>
+                <div className="text-muted-foreground flex gap-6 text-sm">
                   <div>
-                    Last BOM Import: <span className="text-slate-900">{lastBomImport}</span>
+                    Last BOM Import: <span className="text-foreground">{lastBomImport}</span>
                   </div>
                   <div>
-                    Last Measurement: <span className="text-slate-900">{lastMeasurement}</span>
+                    Last Measurement: <span className="text-foreground">{lastMeasurement}</span>
                   </div>
                 </div>
               </div>

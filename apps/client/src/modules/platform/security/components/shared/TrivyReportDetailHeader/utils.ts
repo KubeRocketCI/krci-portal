@@ -1,3 +1,5 @@
+import { getSeverityBadgeClasses } from "@/modules/platform/security/constants/severity";
+
 interface SummaryStatItem {
   label: string;
   value: number;
@@ -15,18 +17,21 @@ interface VulnSummary extends AuditSummary {
   unknownCount: number;
 }
 
+const stat = (label: string, value: number, severity: string): SummaryStatItem => ({
+  label,
+  value,
+  colorClass: getSeverityBadgeClasses(severity).text,
+});
+
 export function getAuditSummaryStats(summary: AuditSummary): SummaryStatItem[] {
   return [
-    { label: "Critical", value: summary.criticalCount, colorClass: "text-red-600 dark:text-red-400" },
-    { label: "High", value: summary.highCount, colorClass: "text-orange-500 dark:text-orange-400" },
-    { label: "Medium", value: summary.mediumCount, colorClass: "text-yellow-500 dark:text-yellow-400" },
-    { label: "Low", value: summary.lowCount, colorClass: "text-blue-500 dark:text-blue-400" },
+    stat("Critical", summary.criticalCount, "CRITICAL"),
+    stat("High", summary.highCount, "HIGH"),
+    stat("Medium", summary.mediumCount, "MEDIUM"),
+    stat("Low", summary.lowCount, "LOW"),
   ];
 }
 
 export function getVulnSummaryStats(summary: VulnSummary): SummaryStatItem[] {
-  return [
-    ...getAuditSummaryStats(summary),
-    { label: "Unknown", value: summary.unknownCount, colorClass: "text-gray-500 dark:text-gray-400" },
-  ];
+  return [...getAuditSummaryStats(summary), stat("Unknown", summary.unknownCount, "UNKNOWN")];
 }

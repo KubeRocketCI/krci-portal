@@ -2,6 +2,7 @@ import { Card, CardContent, CardHeader } from "@/core/components/ui/card";
 import { PortfolioMetrics } from "@my-project/shared";
 import { Loader2 } from "lucide-react";
 import { useMemo } from "react";
+import { ColorSwatch } from "@/modules/platform/security/components/shared/ColorSwatch";
 import { getLatestMetrics, formatNumber } from "../../utils/metrics";
 import { SparklineChart } from "../shared/SparklineChart";
 import { SEVERITY_COLORS, VIOLATION_COLORS } from "../../constants/colors";
@@ -30,7 +31,8 @@ function WidgetCard({ title, value, data, color, isLoading }: WidgetCardProps) {
           </div>
         ) : (
           <>
-            <h4 className="text-2xl font-bold" style={{ color }}>
+            <h4 className="text-foreground flex items-center gap-2 text-2xl font-bold">
+              <ColorSwatch color={color} className="size-3" />
               {formatNumber(value)}
             </h4>
             <p className="text-muted-foreground text-sm">{title}</p>

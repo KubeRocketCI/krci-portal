@@ -1,4 +1,5 @@
 import * as React from "react";
+import { ColorSwatch } from "@/modules/platform/security/components/shared/ColorSwatch";
 import { formatNumber } from "../../../utils/metrics";
 
 /**
@@ -48,7 +49,7 @@ export function SimpleChartTooltip({ active, payload }: SimpleChartTooltipProps)
 export interface LabeledValueChartTooltipProps {
   active?: boolean;
   payload?: Array<{ payload: { timestamp: string; [key: string]: number | string } }>;
-  labels: Array<{ key: string; label: string; color: string }>;
+  labels: ReadonlyArray<{ key: string; label: string; color: string }>;
   valueFormatter?: (key: string, value: number) => string;
 }
 
@@ -72,7 +73,7 @@ export function LabeledValueChartTooltip({
 
           return (
             <div key={key} className="flex items-center gap-2 text-xs">
-              <div className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: color }} />
+              <ColorSwatch color={color} />
               <span className="text-muted-foreground">{label}</span>
               <span className="text-foreground ml-auto font-medium">{valueFormatter(key, value as number)}</span>
             </div>

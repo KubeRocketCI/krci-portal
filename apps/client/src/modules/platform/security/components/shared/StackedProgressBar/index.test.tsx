@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { STATUS_COLORS } from "@/modules/platform/security/constants/colors";
 import { StackedProgressBar } from "./index";
 
 describe("StackedProgressBar, default form", () => {
@@ -14,7 +15,7 @@ describe("StackedProgressBar, default form", () => {
             fillClassName: "bg-severity-critical",
             labelClassName: "text-severity-critical-foreground",
           },
-          { label: "High", value: 2, color: "#EA580C" },
+          { label: "Failed", value: 2, color: STATUS_COLORS.FAILED },
         ]}
       />
     );

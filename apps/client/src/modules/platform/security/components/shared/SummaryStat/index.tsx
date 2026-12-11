@@ -17,7 +17,7 @@ interface SummaryStatProps {
  *
  * @example
  * // Without icon (severity counts)
- * <SummaryStat label="Critical" value={5} colorClass="text-red-600 dark:text-red-400" />
+ * <SummaryStat label="Critical" value={5} colorClass="text-severity-critical-soft-foreground" />
  *
  * @example
  * // With icon (pass/fail counts)

@@ -1,5 +1,6 @@
 import { Badge } from "@/core/components/ui/badge";
-import { SEVERITY_COLORS, SEVERITY_BG_COLORS } from "@/modules/platform/security/constants/severity";
+import { cn } from "@/core/utils/classname";
+import { getSeverityBadgeClasses, type SeverityLevel } from "@/modules/platform/security/constants/severity";
 import { STATUS_COLOR } from "@/k8s/constants/colors";
 import { ShieldCheck, ShieldAlert, AlertTriangle } from "lucide-react";
 import { LoadingState } from "@/modules/platform/overview/components/LoadingState";
@@ -9,20 +10,18 @@ import { useLatestPortfolioMetrics } from "@/modules/platform/overview/hooks/use
 interface SeverityRowProps {
   label: string;
   count: number;
-  color: string;
-  bgColor: string;
+  severity: SeverityLevel;
 }
 
-function SeverityRow({ label, count, color, bgColor }: SeverityRowProps) {
+function SeverityRow({ label, count, severity }: SeverityRowProps) {
   return (
     <div className="flex items-center justify-between">
       <span className="text-foreground text-sm">{label}</span>
       <span
-        className="min-w-[2rem] rounded px-2 py-0.5 text-center text-xs font-medium"
-        style={{
-          color,
-          backgroundColor: bgColor,
-        }}
+        className={cn(
+          "min-w-[2rem] rounded px-2 py-0.5 text-center text-xs font-medium",
+          getSeverityBadgeClasses(severity).combined
+        )}
       >
         {count}
       </span>
@@ -70,20 +69,10 @@ export function DependencyTrackSummary() {
       ) : (
         <>
           <div className="space-y-2.5">
-            <SeverityRow
-              label="Critical"
-              count={critical}
-              color={SEVERITY_COLORS.CRITICAL}
-              bgColor={SEVERITY_BG_COLORS.CRITICAL}
-            />
-            <SeverityRow label="High" count={high} color={SEVERITY_COLORS.HIGH} bgColor={SEVERITY_BG_COLORS.HIGH} />
-            <SeverityRow
-              label="Medium"
-              count={medium}
-              color={SEVERITY_COLORS.MEDIUM}
-              bgColor={SEVERITY_BG_COLORS.MEDIUM}
-            />
-            <SeverityRow label="Low" count={low} color={SEVERITY_COLORS.LOW} bgColor={SEVERITY_BG_COLORS.LOW} />
+            <SeverityRow label="Critical" count={critical} severity="CRITICAL" />
+            <SeverityRow label="High" count={high} severity="HIGH" />
+            <SeverityRow label="Medium" count={medium} severity="MEDIUM" />
+            <SeverityRow label="Low" count={low} severity="LOW" />
           </div>
 
           {policyViolations > 0 && (

@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { TableColumn } from "@/core/components/Table/types";
 import { SonarQubeIssue, IssueComponent } from "@my-project/shared";
 import { Badge } from "@/core/components/ui/badge";
-import { getSeverityConfig } from "../utils/severityConfig";
+import { IssueSeverityBadge } from "../components/IssueSeverityBadge";
 import { formatDebtTime, formatDate } from "../utils/formatters";
 
 function getComponentName(componentKey: string, components?: IssueComponent[]): string {
@@ -29,16 +29,7 @@ export function useIssuesColumns(components?: IssueComponent[]): TableColumn<Son
         label: "Severity",
         data: {
           columnSortableValuePath: "severity",
-          render: ({ data }) => {
-            const severityConfig = getSeverityConfig(data.severity);
-            const SeverityIcon = severityConfig.icon;
-            return (
-              <Badge variant={severityConfig.badgeVariant} className="gap-1">
-                <SeverityIcon className="h-3 w-3" />
-                {data.severity}
-              </Badge>
-            );
-          },
+          render: ({ data }) => <IssueSeverityBadge severity={data.severity} />,
         },
         cell: {
           baseWidth: 12,
