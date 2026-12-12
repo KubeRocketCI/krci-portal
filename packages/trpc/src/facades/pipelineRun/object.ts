@@ -6,7 +6,6 @@ import {
   getTaskRunStepStatus,
   PIPELINE_RUN_NO_MESSAGE,
   pipelineRunLabels,
-  stripTrailingSlash,
   taskRunLabels,
   tektonResultAnnotations,
   type PipelineRun,
@@ -18,6 +17,7 @@ import type {
   PipelineRunTaskObject,
 } from "../../schemas/pipelineRunObject.js";
 import { httpUrlOf } from "../../utils/httpUrl/index.js";
+import { portalPageUrl } from "../../utils/portalUrl/index.js";
 import { pipelineRunStatusOf, stepStatusOf, taskRunStatusOf } from "./status.js";
 
 const FULL_COMMIT_SHA = /^[0-9a-f]{40}$/;
@@ -28,14 +28,6 @@ export type Origin = PipelineRunObject["origin"];
 function commitShaOf(run: PipelineRun): string | null {
   const value = getPipelineRunAnnotation(run, tektonResultAnnotations.gitCommitSha)?.toLowerCase();
   return value !== undefined && FULL_COMMIT_SHA.test(value) ? value : null;
-}
-
-/** `DEFAULT_CLUSTER_NAME` is the cluster segment of each Portal route; no cluster name gives null. */
-function portalUrlOf(portalUrl: string, namespace: string, name: string): string | null {
-  const cluster = process.env.DEFAULT_CLUSTER_NAME;
-  if (!cluster || !portalUrl) return null;
-  const path = ["c", cluster, "cicd", "pipelineruns", namespace, name].map(encodeURIComponent).join("/");
-  return `${stripTrailingSlash(portalUrl)}/${path}`;
 }
 
 /**
@@ -83,7 +75,7 @@ export function toPipelineRunObject(run: PipelineRun, origin: Origin, portalUrl:
     completionTime: run.status?.completionTime ?? null,
     commitSha: commitShaOf(run),
     origin,
-    portalUrl: portalUrlOf(portalUrl, namespace, run.metadata.name),
+    portalUrl: portalPageUrl(portalUrl, "cicd", "pipelineruns", namespace, run.metadata.name),
   };
 }
 

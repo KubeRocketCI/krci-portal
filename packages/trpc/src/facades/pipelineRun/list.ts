@@ -1,6 +1,6 @@
 import { isHistoryPipelineRun, pipelineRunTimeMs, type PipelineRun } from "@my-project/shared";
 import { findHttpError, HttpCancelledError } from "../../clients/http/index.js";
-import { withPipelineRunAccess } from "../../routers/pipelineRun/apiErrors.js";
+import { withAccess } from "../../routers/pipelineRun/apiErrors.js";
 import { findCodebaseBranch, getCodebase } from "../../routers/pipelineRun/lookup.js";
 import type { PipelineRunObject } from "../../schemas/pipelineRunObject.js";
 import type { PipelineRunList, PipelineRunListInput, RunHistoryState } from "../../schemas/pipelineRunList.js";
@@ -69,7 +69,7 @@ export async function listRuns(
     limit,
   };
 
-  const live = await withPipelineRunAccess("list", namespace, () =>
+  const live = await withAccess("PipelineRuns", "list", namespace, () =>
     listLiveRuns(stores.k8sClient, namespace, liveSelectorOf(scope.query))
   );
   if (project !== undefined) {

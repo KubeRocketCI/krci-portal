@@ -260,8 +260,54 @@ describe("generated document", () => {
     expect(paramsSchema["x-krci-managed-params"]).toEqual([...BUILD_MANAGED_PARAM_NAMES]);
   });
 
-  it("has the contract version 2.0.0", () => {
-    expect(buildOpenApiDocument(EMPTY_FRAGMENT).info.version).toBe("2.0.0");
+  it("gives each Project route the error envelope of each status that it sends", () => {
+    const doc = generate();
+    const errorSchemas = (path: string) =>
+      Object.fromEntries(
+        Object.entries(doc.paths?.[path]?.get?.responses ?? {})
+          .filter(([status]) => status !== "200")
+          .map(([status, response]) => [
+            status,
+            (response as { content: Record<string, { schema: { $ref: string } }> }).content["application/json"].schema
+              .$ref,
+          ])
+      );
+    const listErrors = {
+      "400": "#/components/schemas/error.BAD_REQUEST",
+      "401": "#/components/schemas/error.UNAUTHORIZED",
+      "403": "#/components/schemas/error.FORBIDDEN",
+      "500": "#/components/schemas/error.INTERNAL_SERVER_ERROR",
+    };
+
+    expect(errorSchemas("/v1/projects")).toEqual(listErrors);
+    expect(errorSchemas("/v1/projects/{project}")).toEqual({
+      ...listErrors,
+      "404": "#/components/schemas/error.NOT_FOUND",
+    });
+  });
+
+  it("states the inputs of the Project list: limit with default 50 and range 1 to 100, the Project types", () => {
+    const parameters = generate().paths?.["/v1/projects"]?.get?.parameters as unknown as {
+      name: string;
+      required?: boolean;
+      schema: Record<string, unknown>;
+    }[];
+    const limit = parameters.find(({ name }) => name === "limit");
+
+    expect(parameters.map(({ name }) => name).sort()).toEqual(["cursor", "limit", "namespace", "search", "type"]);
+    expect(parameters.filter(({ required }) => required)).toEqual([]);
+    expect(limit?.schema).toMatchObject({ type: "integer", minimum: 1, maximum: 100, default: 50 });
+    expect(parameters.find(({ name }) => name === "type")?.schema.enum).toEqual([
+      "application",
+      "autotest",
+      "library",
+      "infrastructure",
+      "system",
+    ]);
+  });
+
+  it("has the contract version 2.1.0", () => {
+    expect(buildOpenApiDocument(EMPTY_FRAGMENT).info.version).toBe("2.1.0");
   });
 
   it("lists the Project, Branch, Deployment and Environment tags in each error schema", () => {

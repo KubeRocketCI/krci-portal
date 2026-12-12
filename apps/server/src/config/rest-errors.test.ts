@@ -49,7 +49,11 @@ const SAMPLE_PARAMS: { [R in RestErrorReason]: RestErrorParams<R> } = {
   list_truncated: { kind: "CodebaseBranch", namespace: "edp" },
   malformed_trigger_template_label: { pipeline: "build" },
   managed_param_override: { param: "git-source-url" },
-  permission_denied: { verb: "get", namespace: "edp" },
+  permission_denied: {
+    verb: "get",
+    namespace: "edp",
+    resource: "PipelineRuns",
+  },
   pipeline_not_found: { pipeline: "build", namespace: "edp" },
   pipelinerun_not_found: { pipelineRun: "build-main-x1", namespace: "edp" },
   project_not_found: { project: "my-app", namespace: "edp" },
