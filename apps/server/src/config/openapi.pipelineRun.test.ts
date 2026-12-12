@@ -33,6 +33,44 @@ function buildFastify(): FastifyInstance {
   return app;
 }
 
+/** An answer of a created run that the output schema of start and build accepts. */
+function createdAnswer(name: string) {
+  return {
+    kind: "created",
+    row: {
+      name,
+      status: "Pending",
+      project: "my-app",
+      pr: "",
+      author: "",
+      type: "build",
+      started: "",
+      duration: "",
+    },
+    pipelineRun: {
+      name,
+      namespace: "edp",
+      project: "my-app",
+      branch: null,
+      sourceBranch: null,
+      changeNumber: null,
+      changeUrl: null,
+      author: null,
+      type: "build",
+      pipeline: "foo-build",
+      deployment: null,
+      environment: null,
+      status: "Pending",
+      message: null,
+      startTime: null,
+      completionTime: null,
+      commitSha: null,
+      origin: "live",
+      portalUrl: null,
+    },
+  };
+}
+
 const BASE_PAYLOAD = {
   namespace: "edp",
   pipeline: "foo-build",
@@ -52,19 +90,8 @@ describe("POST /rest/v1/pipelineruns/start", () => {
   });
 
   it("happy path — forwards body to caller.pipelineRun.start and returns created row", async () => {
-    stubCaller.pipelineRun.start.mockResolvedValue({
-      kind: "created",
-      row: {
-        name: "foo-build-run-x9k2p",
-        status: "Pending",
-        project: "my-app",
-        pr: "",
-        author: "",
-        type: "build",
-        started: "",
-        duration: "",
-      },
-    });
+    const answer = createdAnswer("foo-build-run-x9k2p");
+    stubCaller.pipelineRun.start.mockResolvedValue(answer);
 
     const res = await app.inject({
       method: "POST",
@@ -77,9 +104,7 @@ describe("POST /rest/v1/pipelineruns/start", () => {
     });
 
     expect(res.statusCode).toBe(200);
-    const body = res.json<{ kind: string; row: { name: string } }>();
-    expect(body.kind).toBe("created");
-    expect(body.row.name).toBe("foo-build-run-x9k2p");
+    expect(res.json()).toEqual(answer);
     expect(stubCaller.pipelineRun.start).toHaveBeenCalledWith(
       expect.objectContaining({
         pipeline: "foo-build",
@@ -261,19 +286,8 @@ describe("POST /rest/v1/pipelineruns/build", () => {
   });
 
   it("happy path — forwards body to caller.pipelineRun.build and returns created row", async () => {
-    stubCaller.pipelineRun.build.mockResolvedValue({
-      kind: "created",
-      row: {
-        name: "build-my-app-main-a1b2c-x9k2p",
-        status: "Pending",
-        project: "my-app",
-        pr: "",
-        author: "",
-        type: "build",
-        started: "",
-        duration: "",
-      },
-    });
+    const answer = createdAnswer("build-my-app-main-a1b2c-x9k2p");
+    stubCaller.pipelineRun.build.mockResolvedValue(answer);
 
     const res = await app.inject({
       method: "POST",
@@ -286,9 +300,7 @@ describe("POST /rest/v1/pipelineruns/build", () => {
     });
 
     expect(res.statusCode).toBe(200);
-    const body = res.json<{ kind: string; row: { name: string } }>();
-    expect(body.kind).toBe("created");
-    expect(body.row.name).toBe("build-my-app-main-a1b2c-x9k2p");
+    expect(res.json()).toEqual(answer);
     expect(stubCaller.pipelineRun.build).toHaveBeenCalledWith({
       namespace: "edp",
       codebase: "my-app",
@@ -544,6 +556,59 @@ describe("GET /rest/v1/openapi.json", () => {
       "forbidden",
       "error",
     ]);
+  });
+
+  it("publishes a summary of the start, stop and build routes", async () => {
+    const doc = await getOpenApiDocument();
+
+    expect(doc.paths["/v1/pipelineruns/build"].post.summary).toBe(
+      "Start a Build run of a Project Branch"
+    );
+    expect(doc.paths["/v1/pipelineruns/start"].post.summary).toBe(
+      "Start a PipelineRun of a Pipeline"
+    );
+    expect(doc.paths["/v1/pipelineruns/stop"].post.summary).toBe(
+      "Stop PipelineRuns that are in progress"
+    );
+  });
+
+  it("publishes the namespace as optional on the start request and on each run of the stop request", async () => {
+    const doc = await getOpenApiDocument();
+    const requestSchema = (route: string) =>
+      doc.paths[route].post.requestBody.content["application/json"].schema;
+
+    expect(requestSchema("/v1/pipelineruns/start").required).toEqual([
+      "pipeline",
+    ]);
+    expect(
+      requestSchema("/v1/pipelineruns/stop").properties.runs.items.required
+    ).toEqual(["name"]);
+  });
+
+  it("publishes the namespace as required on each stop outcome", async () => {
+    const doc = await getOpenApiDocument();
+    const outcomeSchema =
+      doc.paths["/v1/pipelineruns/stop"].post.responses["200"].content[
+        "application/json"
+      ].schema.properties.results.items;
+
+    expect(outcomeSchema.required).toEqual(["namespace", "name", "result"]);
+  });
+
+  it("publishes the answer of a created run in one form on the start and build routes", async () => {
+    const doc = await getOpenApiDocument();
+    const created = (route: string) =>
+      doc.paths[route].post.responses["200"].content[
+        "application/json"
+      ].schema.oneOf.find(
+        (member: { properties: { kind: { enum: string[] } } }) =>
+          member.properties.kind.enum[0] === "created"
+      );
+    const start = created("/v1/pipelineruns/start");
+
+    expect(start.required).toEqual(["kind", "row", "pipelineRun"]);
+    expect(start.properties.row.deprecated).toBe(true);
+    expect(start).toEqual(created("/v1/pipelineruns/build"));
   });
 
   it("publishes the build managed params on the live document", async () => {

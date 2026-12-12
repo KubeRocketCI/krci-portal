@@ -30,6 +30,7 @@ describe("pipelineRun.start", () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+    vi.unstubAllEnvs();
   });
 
   const baseInput = {
@@ -87,6 +88,107 @@ describe("pipelineRun.start", () => {
     if (result.kind !== "created") throw new Error("expected created");
     expect(result.row.name).toBe("foo-build-run-x9k2p");
     expect(result.row.type).toBe("build");
+  });
+
+  describe("namespace of the request", () => {
+    it("a request with no namespace starts the Pipeline in the default namespace of the Portal", async () => {
+      vi.stubEnv("DEFAULT_CLUSTER_NAMESPACE", "team-a");
+      mockK8sClientInstance.getResource.mockResolvedValueOnce(minimalPipeline);
+      mockK8sClientInstance.createResource.mockResolvedValueOnce(minimalCreatedPipelineRun);
+
+      const caller = createCaller(mockContext);
+      const result = await caller.pipelineRun.start({ pipeline: "foo-build" });
+
+      expect(result.kind).toBe("created");
+      expect(mockK8sClientInstance.getResource).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "Pipeline" }),
+        "foo-build",
+        "team-a"
+      );
+      const [, namespace, draft] = mockK8sClientInstance.createResource.mock.calls[0];
+      expect(namespace).toBe("team-a");
+      expect((draft as { metadata: { namespace: string } }).metadata.namespace).toBe("team-a");
+    });
+
+    it("a request with a namespace starts the Pipeline there and not in the default namespace", async () => {
+      vi.stubEnv("DEFAULT_CLUSTER_NAMESPACE", "team-a");
+      mockK8sClientInstance.getResource.mockResolvedValueOnce(minimalPipeline);
+      mockK8sClientInstance.createResource.mockResolvedValueOnce(minimalCreatedPipelineRun);
+
+      const caller = createCaller(mockContext);
+      await caller.pipelineRun.start(baseInput);
+
+      expect(mockK8sClientInstance.createResource.mock.calls[0][1]).toBe("edp");
+    });
+
+    it("a request with a namespace works on a Portal with no default namespace", async () => {
+      vi.stubEnv("DEFAULT_CLUSTER_NAMESPACE", "");
+      mockK8sClientInstance.getResource.mockResolvedValueOnce(minimalPipeline);
+      mockK8sClientInstance.createResource.mockResolvedValueOnce(minimalCreatedPipelineRun);
+
+      const caller = createCaller(mockContext);
+      const result = await caller.pipelineRun.start(baseInput);
+
+      expect(result.kind).toBe("created");
+    });
+
+    it("a request with no namespace on a Portal with no default namespace gives invalid_input and starts nothing", async () => {
+      vi.stubEnv("DEFAULT_CLUSTER_NAMESPACE", "");
+
+      const caller = createCaller(mockContext);
+      await expect(caller.pipelineRun.start({ pipeline: "foo-build" })).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        message: "The input is not valid. `namespace` is required: the Portal has no default namespace.",
+        cause: { reason: "invalid_input" },
+      });
+
+      expect(mockK8sClientInstance.getResource).not.toHaveBeenCalled();
+      expect(mockK8sClientInstance.createResource).not.toHaveBeenCalled();
+    });
+  });
+
+  it("the answer of a created run holds the row and the PipelineRun object with the Portal link", async () => {
+    vi.stubEnv("DEFAULT_CLUSTER_NAME", "main");
+    mockK8sClientInstance.getResource.mockResolvedValueOnce(minimalPipeline);
+    mockK8sClientInstance.createResource.mockResolvedValueOnce(minimalCreatedPipelineRun);
+
+    const caller = createCaller(mockContext);
+    const result = await caller.pipelineRun.start(baseInput);
+
+    expect(result).toEqual({
+      kind: "created",
+      row: {
+        name: "foo-build-run-x9k2p",
+        status: "Pending",
+        project: "",
+        pr: "",
+        author: "",
+        type: "build",
+        started: "",
+        duration: "",
+      },
+      pipelineRun: {
+        name: "foo-build-run-x9k2p",
+        namespace: "edp",
+        project: null,
+        branch: null,
+        sourceBranch: null,
+        changeNumber: null,
+        changeUrl: null,
+        author: null,
+        type: "build",
+        pipeline: "foo-build",
+        deployment: null,
+        environment: null,
+        status: "Pending",
+        message: null,
+        startTime: null,
+        completionTime: null,
+        commitSha: null,
+        origin: "live",
+        portalUrl: "http://localhost:8000/c/main/cicd/pipelineruns/edp/foo-build-run-x9k2p",
+      },
+    });
   });
 
   it("Pipeline 404 throws NOT_FOUND with verbatim message and pipeline_not_found reason", async () => {

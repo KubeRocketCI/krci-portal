@@ -63,6 +63,65 @@ describe("pipelineRun.stop", () => {
     expect(mockK8sClientInstance.patchResource.mock.calls[0][4]).toBe("merge");
   });
 
+  describe("namespace of a run", () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it("a run with no namespace is stopped in the default namespace of the Portal, and the outcome holds it", async () => {
+      vi.stubEnv("DEFAULT_CLUSTER_NAMESPACE", "team-a");
+
+      const caller = createCaller(mockContext);
+      const output = await caller.pipelineRun.stop({ runs: [{ name: "run-a" }, { namespace: "edp", name: "run-b" }] });
+
+      expect(output.results).toEqual([
+        { namespace: "team-a", name: "run-a", result: "stopping" },
+        { namespace: "edp", name: "run-b", result: "stopping" },
+      ]);
+      expect(mockK8sClientInstance.patchResource.mock.calls.map(([, name, namespace]) => [namespace, name])).toEqual([
+        ["team-a", "run-a"],
+        ["edp", "run-b"],
+      ]);
+    });
+
+    it("one run given with no namespace and with the default namespace gets one outcome", async () => {
+      vi.stubEnv("DEFAULT_CLUSTER_NAMESPACE", "team-a");
+
+      const caller = createCaller(mockContext);
+      const output = await caller.pipelineRun.stop({
+        runs: [{ name: "run-a" }, { namespace: "team-a", name: "run-a" }],
+      });
+
+      expect(output.results).toEqual([{ namespace: "team-a", name: "run-a", result: "stopping" }]);
+      expect(mockK8sClientInstance.patchResource).toHaveBeenCalledTimes(1);
+    });
+
+    it("runs that all have a namespace are stopped on a Portal with no default namespace", async () => {
+      vi.stubEnv("DEFAULT_CLUSTER_NAMESPACE", "");
+
+      const caller = createCaller(mockContext);
+      const output = await caller.pipelineRun.stop({ runs: [{ namespace: "edp", name: "run-a" }] });
+
+      expect(output.results).toEqual([{ namespace: "edp", name: "run-a", result: "stopping" }]);
+    });
+
+    it("a run with no namespace on a Portal with no default namespace gives invalid_input and stops nothing", async () => {
+      vi.stubEnv("DEFAULT_CLUSTER_NAMESPACE", "");
+
+      const caller = createCaller(mockContext);
+      await expect(
+        caller.pipelineRun.stop({ runs: [{ namespace: "edp", name: "run-a" }, { name: "run-b" }] })
+      ).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        message: "The input is not valid. `namespace` is required: the Portal has no default namespace.",
+        cause: { reason: "invalid_input" },
+      });
+
+      expect(mockK8sClientInstance.getResource).not.toHaveBeenCalled();
+      expect(mockK8sClientInstance.patchResource).not.toHaveBeenCalled();
+    });
+  });
+
   it.each([
     ["an empty list", { runs: [] }],
     [

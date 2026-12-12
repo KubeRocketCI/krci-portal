@@ -3,7 +3,7 @@
   "info": {
     "title": "KubeRocketCI Portal API",
     "description": "Contract rule: a client ignores unknown response fields and accepts an unknown enum value in a response.",
-    "version": "1.3.0"
+    "version": "1.4.0"
   },
   "servers": [
     {
@@ -1349,6 +1349,7 @@
     "/v1/pipelineruns/start": {
       "post": {
         "operationId": "pipelineRun-start",
+        "summary": "Start a PipelineRun of a Pipeline",
         "tags": [
           "pipelinerun"
         ],
@@ -1368,7 +1369,8 @@
                     "type": "string",
                     "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
                     "minLength": 1,
-                    "maxLength": 253
+                    "maxLength": 253,
+                    "description": "Default: the default namespace of the Portal."
                   },
                   "pipeline": {
                     "type": "string",
@@ -1395,7 +1397,6 @@
                   }
                 },
                 "required": [
-                  "namespace",
                   "pipeline"
                 ],
                 "additionalProperties": false
@@ -1456,12 +1457,134 @@
                             "type",
                             "started",
                             "duration"
+                          ],
+                          "deprecated": true,
+                          "description": "Deprecated: `pipelineRun` holds the new run."
+                        },
+                        "pipelineRun": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "namespace": {
+                              "type": "string"
+                            },
+                            "project": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "branch": {
+                              "type": "string",
+                              "nullable": true,
+                              "description": "Git branch name. For a Review run, the target Branch of the change."
+                            },
+                            "sourceBranch": {
+                              "type": "string",
+                              "nullable": true,
+                              "description": "The Git branch that the change comes from, for a run with a change number: a Review run, and a Build run that Git starts after the merge. Null for a run with no change number, and for a Gerrit change."
+                            },
+                            "changeNumber": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "changeUrl": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "author": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "type": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "pipeline": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "deployment": {
+                              "type": "string",
+                              "nullable": true,
+                              "description": "The Deployment of a deploy or clean run."
+                            },
+                            "environment": {
+                              "type": "string",
+                              "nullable": true,
+                              "description": "The Environment name in the Deployment: the value that the list filter `environment` takes."
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "Pending",
+                                "Running",
+                                "Cancelling",
+                                "Succeeded",
+                                "Failed",
+                                "Timeout",
+                                "Cancelled",
+                                "Unknown"
+                              ],
+                              "description": "`Pending`, `Running` and `Cancelling` mean in progress; the other values are end statuses."
+                            },
+                            "message": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "startTime": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "completionTime": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "commitSha": {
+                              "type": "string",
+                              "nullable": true,
+                              "description": "A full commit SHA of 40 hexadecimal characters, or null."
+                            },
+                            "origin": {
+                              "type": "string",
+                              "enum": [
+                                "live",
+                                "archived"
+                              ],
+                              "description": "`live`: the cluster copy of the run. `archived`: the run history copy. An ended run that both stores hold is `live` in a list and `archived` in a read."
+                            },
+                            "portalUrl": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "namespace",
+                            "project",
+                            "branch",
+                            "sourceBranch",
+                            "changeNumber",
+                            "changeUrl",
+                            "author",
+                            "type",
+                            "pipeline",
+                            "deployment",
+                            "environment",
+                            "status",
+                            "message",
+                            "startTime",
+                            "completionTime",
+                            "commitSha",
+                            "origin",
+                            "portalUrl"
                           ]
                         }
                       },
                       "required": [
                         "kind",
-                        "row"
+                        "row",
+                        "pipelineRun"
                       ]
                     },
                     {
@@ -1544,6 +1667,7 @@
     "/v1/pipelineruns/stop": {
       "post": {
         "operationId": "pipelineRun-stop",
+        "summary": "Stop PipelineRuns that are in progress",
         "tags": [
           "pipelinerun"
         ],
@@ -1568,7 +1692,8 @@
                           "type": "string",
                           "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
                           "minLength": 1,
-                          "maxLength": 253
+                          "maxLength": 253,
+                          "description": "Default: the default namespace of the Portal."
                         },
                         "name": {
                           "type": "string",
@@ -1578,7 +1703,6 @@
                         }
                       },
                       "required": [
-                        "namespace",
                         "name"
                       ],
                       "additionalProperties": false

@@ -5,6 +5,10 @@ import { k8sApiError } from "@my-project/trpc/__mocks__/k8sApiError.js";
 import { mockSession } from "@my-project/trpc/__mocks__/session.js";
 import { makeJwt } from "@my-project/trpc/__mocks__/token.js";
 import { matchesSelector } from "./__fixtures__/labelSelector.js";
+import {
+  createdFromDraft,
+  GENERATED_SUFFIX,
+} from "./__fixtures__/pipelineRunStores.js";
 import { createRegisterOpenApiOptions } from "./__fixtures__/registerOpenApiOptions.js";
 import { createRestTestApp } from "./__fixtures__/restTestApp.js";
 
@@ -126,26 +130,6 @@ const HEX_BRANCH = {
     branchName: "4f1c2e9d0b7a3c5e8f6a1b2c3d4e5f60718293a4",
   },
 };
-
-/** Suffix of the apiserver name generator: 5 characters of `bcdfghjklmnpqrstvwxz2456789`. */
-const GENERATED_SUFFIX = "x7k2q";
-
-/** The apiserver answer of a create: the body with the generated name and no status. */
-function createdFromDraft(draft: {
-  metadata: { generateName: string; namespace: string };
-}) {
-  const metadata: Record<string, unknown> = { ...draft.metadata };
-  delete metadata.generateName;
-  return {
-    ...draft,
-    metadata: {
-      ...metadata,
-      name: `${draft.metadata.generateName}${GENERATED_SUFFIX}`,
-      uid: "0d6f3c1e-5b7a-4c2e-9f3d-2a1b4c5d6e7f",
-      creationTimestamp: "2026-12-10T10:00:00Z",
-    },
-  };
-}
 
 function primeCluster(pipelineRuns: unknown[] = []) {
   k8s.checkSelfSubjectAccess.mockResolvedValue(true);
