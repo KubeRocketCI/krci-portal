@@ -7,3 +7,4 @@ GET /v1/sca/components for the `query` request parameter `pageSize`, the `type` 
 GET /v1/sca/components the response body was restructured into a oneOf, so a field that was previously guaranteed may no longer be present
 GET /v1/sca/findings the response body was restructured into a oneOf, so a field that was previously guaranteed may no longer be present
 GET /v1/sca/findings removed the enum constraint from the `items/items/analysis/state` response property for the response status `200`
+the error envelope removed the tags `codebase_branch_ambiguous`, `codebase_branch_not_found`, `codebase_branch_not_ready`, `codebase_not_found`

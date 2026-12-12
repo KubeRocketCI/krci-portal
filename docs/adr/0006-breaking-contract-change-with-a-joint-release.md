@@ -1,0 +1,26 @@
+# A breaking change of the REST contract needs a joint release of the Portal, the CLI and the MCP server
+
+The contract document `packages/trpc/api/openapi.json` has two clients outside this repository: the `krci` CLI and the MCP server. Each generates its Go client from a byte copy of the document at one Portal commit. The first rule of the contract was "additive changes only". The rule is now: a breaking change of the contract is permitted when the Portal, the CLI and the MCP server release together. The path prefix stays `/rest/v1`. The breaking check of CI stays on.
+
+| Change | `info.version` | Breaking check |
+|---|---|---|
+| New route, new optional input, new response field, new error tag | next minor | no finding |
+| Removed or renamed route, field, enum value of an input, error tag; a new required input | next major | ERR, until one entry in `.oasdiff-err-ignore.txt` accepts it |
+
+## Considered Options
+
+- Additive changes only: a wrong name stays in the contract. The error tags said `codebase` while the fields and the messages say Project and Branch.
+- A new path prefix `/rest/v2` for each break: two sets of routes in the server and two generated clients in the CLI and the MCP server, for clients that release from the same platform version.
+- The old and the new name together for one release: the error envelope has one `reason`; a second field is a contract part with its own removal.
+- Breaks with the breaking check off: a break is not a recorded decision.
+
+## Consequences
+
+- `info.version` is the contract version. The path prefix is not: `/rest/v1` serves contract version 2.
+- A break has three records: the major version, the entry in `.oasdiff-err-ignore.txt`, and in the pull request each use of the changed part in `cli` and `krci-mcp-server`. The ignore file holds findings against the last release tag (`err-ignore-base` in `.oasdiff.yaml`) and is emptied at the next release tag.
+- A released CLI or MCP server against a Portal of a later major version is not supported. Example for version 2, on `krci project build` of the released CLI: a 404 with a tag that it does not know is "project not found", also for a wrong Branch; a Branch that is not ready is a general platform reject, not its own error. The MCP server passes the error object unchanged.
+- A client outside these three gets no period with the old and the new form. `info.version` is its notice.
+- `oasdiff` does not compare the `x-krci-reasons` extension, which holds the error tags. `scripts/openapi-breaking.sh` compares the tags: a tag of the last release that the document does not have is an ERR. A new tag is no finding: by the rule in the document description, a client accepts a value that it does not know.
+- The body of the sca 404 (`ScaBranchResolutionError`) is not the error envelope: its tags are an `enum`. `oasdiff` gives a removed enum value of a response the level INFO, so the breaking check does not fail on a renamed sca tag.
+- The Portal UI is not a client of the tags: it shows the message of the tRPC error.
+- Contract version 2.0.0, the first break: `codebase_not_found`, `codebase_branch_not_found`, `codebase_branch_ambiguous` and `codebase_branch_not_ready` are `project_not_found`, `branch_not_found`, `branch_ambiguous` and `branch_not_ready`, in the error envelope and in the sca 404. The HTTP status and the message of each tag are those of version 1.

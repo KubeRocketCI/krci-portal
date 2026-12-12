@@ -436,16 +436,16 @@ describe("pipelineRun.build", () => {
       input?: BuildInputOverrides;
       scenario: () => Scenario;
     }> = [
-      { reason: "codebase_not_found", code: "NOT_FOUND", scenario: () => ({ resources: { Codebase: undefined } }) },
+      { reason: "project_not_found", code: "NOT_FOUND", scenario: () => ({ resources: { Codebase: undefined } }) },
       {
         reason: "branch_not_specified",
         code: "BAD_REQUEST",
         input: {},
         scenario: () => ({ resources: { Codebase: codebaseWithSpec({ defaultBranch: "" }) } }),
       },
-      { reason: "codebase_branch_not_found", code: "NOT_FOUND", scenario: () => ({ codebaseBranches: [] }) },
+      { reason: "branch_not_found", code: "NOT_FOUND", scenario: () => ({ codebaseBranches: [] }) },
       {
-        reason: "codebase_branch_ambiguous",
+        reason: "branch_ambiguous",
         code: "CONFLICT",
         scenario: () => ({
           codebaseBranches: [makeCodebaseBranch(), codebaseBranchWith({ metadata: { name: "my-app-main-z9y8x" } })],
@@ -479,6 +479,16 @@ describe("pipelineRun.build", () => {
         code,
         cause: { reason },
       });
+    });
+
+    it.each<[string, Scenario, string]>([
+      ["Project", { resources: { Codebase: undefined } }, "The namespace edp has no Project my-app."],
+      ["Branch", { codebaseBranches: [] }, "The Project my-app has no Branch main."],
+    ])("the tRPC client gets the public message for a wrong %s", async (_, scenario, message) => {
+      primeK8sClient(scenario);
+
+      const caller = createCaller(mockContext);
+      await expect(caller.pipelineRun.build(buildInput({ branch: BRANCH }))).rejects.toMatchObject({ message });
     });
 
     it("gitlab_ci_not_supported stops after the Codebase read", async () => {
@@ -519,7 +529,7 @@ describe("pipelineRun.build", () => {
   });
 
   describe("create-path preconditions", () => {
-    it("codebase_branch_not_ready when the branch status is not 'created'", async () => {
+    it("branch_not_ready when the branch status is not 'created'", async () => {
       primeK8sClient({
         codebaseBranches: [{ ...makeCodebaseBranch(), status: { status: "failed" } }],
       });
@@ -527,7 +537,7 @@ describe("pipelineRun.build", () => {
       const caller = createCaller(mockContext);
       await expect(caller.pipelineRun.build(buildInput({ branch: BRANCH }))).rejects.toMatchObject({
         code: "CONFLICT",
-        cause: { reason: "codebase_branch_not_ready" },
+        cause: { reason: "branch_not_ready" },
       });
 
       expect(k8s.createResource).not.toHaveBeenCalled();

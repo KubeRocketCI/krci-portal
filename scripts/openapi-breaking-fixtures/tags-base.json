@@ -1,0 +1,26 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "error tag rule fixture",
+    "version": "1.0.0"
+  },
+  "paths": {},
+  "components": {
+    "schemas": {
+      "error.NOT_FOUND": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "reason": {
+                "type": "string",
+                "x-krci-reasons": ["invalid_input", "run_not_found", "widget_not_found"]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -6,8 +6,9 @@
 #        openapi-breaking.sh --check-rules
 #          on scripts/openapi-breaking-fixtures: a removed optional response field
 #          is one error and fails the comparison in the text and githubactions
-#          formats; a new response enum value is no finding
-# Needs oasdiff on PATH.
+#          formats; a new response enum value is no finding; a removed error
+#          tag is one error, and no finding when the ignore file names it
+# Needs oasdiff and node on PATH.
 # Exit: non-zero when the comparison finds an ERR level change, when a
 # comparison cannot run, when --check-rules fails, or when
 # .oasdiff-err-ignore.txt has lines and err-ignore-base in .oasdiff.yaml is not
@@ -49,6 +50,47 @@ no_base() {
   exit 0
 }
 
+# check_reason_tags BASE REVISION IGNORE [SUMMARY]: oasdiff does not compare the
+# x-krci-reasons extension. A tag of BASE that REVISION does not have is an ERR
+# finding, unless a "the error envelope removed the tags" line of IGNORE names
+# it. Prints the line that accepts the finding and appends it to SUMMARY.
+check_reason_tags() {
+  node -e '
+    const fs = require("fs");
+    const [base, revision, ignore, summary, githubActions] = process.argv.slice(1);
+    const accept = "the error envelope removed the tags ";
+    const tagsOf = (file) => {
+      const tags = new Set();
+      const visit = (node) => {
+        if (Array.isArray(node)) {
+          node.forEach(visit);
+        } else if (typeof node === "object" && node !== null) {
+          for (const [key, value] of Object.entries(node)) {
+            if (key === "x-krci-reasons" && Array.isArray(value)) value.forEach((tag) => tags.add(tag));
+            else visit(value);
+          }
+        }
+      };
+      visit(JSON.parse(fs.readFileSync(file, "utf8")));
+      return tags;
+    };
+    const accepted = new Set(
+      (fs.existsSync(ignore) ? fs.readFileSync(ignore, "utf8") : "")
+        .split("\n")
+        .filter((line) => line.startsWith(accept))
+        .flatMap((line) => [...line.matchAll(/`([^`]+)`/g)].map((match) => match[1]))
+    );
+    const kept = tagsOf(revision);
+    const removed = [...tagsOf(base)].filter((tag) => !kept.has(tag) && !accepted.has(tag)).sort();
+    if (removed.length === 0) process.exit(0);
+    const finding = accept + removed.map((tag) => "`" + tag + "`").join(", ");
+    if (githubActions) console.log("::error::openapi-breaking: " + finding);
+    else console.log("error\t[error-tag-removed]\n\t" + finding);
+    if (summary) fs.appendFileSync(summary, "error-tag-removed: " + finding + "\n\n");
+    process.exit(1);
+  ' "$1" "$2" "$3" "${4:-}" "${GITHUB_ACTIONS:-}"
+}
+
 check_rules() {
   fixtures="$root/scripts/openapi-breaking-fixtures"
   oasdiff breaking --config "$config" --format json "$fixtures/base.json" "$fixtures/removed-field.json" > "$tmp/removed-field.out"
@@ -86,6 +128,27 @@ check_rules() {
       exit 1
     fi
   done
+
+  # want_tags NAME REVISION IGNORE STATUS [LINE]: the exit status of the tag
+  # rule for tags-base.json against REVISION; LINE in the output and in the
+  # summary file.
+  want_tags() {
+    status=0
+    : > "$tmp/tags-summary.md"
+    check_reason_tags "$fixtures/tags-base.json" "$fixtures/$2" "$3" "$tmp/tags-summary.md" > "$tmp/tags.out" 2>&1 || status=$?
+    if [ "$status" -ne "$4" ] ||
+      { [ -n "${5:-}" ] && ! { grep -qF -- "$5" "$tmp/tags.out" && grep -qF -- "$5" "$tmp/tags-summary.md"; }; }; then
+      echo "$1: want exit $4${5:+ with $5}, got exit $status:" >&2
+      cat "$tmp/tags.out" "$tmp/tags-summary.md" >&2
+      exit 1
+    fi
+  }
+  want_tags "removed error tags, no ignore file" tags-renamed.json "$tmp/no-such-file" 1 \
+    'the error envelope removed the tags `run_not_found`, `widget_not_found`'
+  want_tags "removed error tags, one of two accepted" tags-renamed.json "$fixtures/tags-ignore-part.txt" 1 \
+    'the error envelope removed the tags `widget_not_found`'
+  want_tags "removed error tags, each accepted" tags-renamed.json "$fixtures/tags-ignore.txt" 0
+  want_tags "equal error tags" tags-base.json "$tmp/no-such-file" 0
 
   echo "openapi-breaking: rules check passed"
 }
@@ -130,11 +193,15 @@ else
   exit 2
 fi
 
+status=0
+check_reason_tags "$base" "$revision" "$root/.oasdiff-err-ignore.txt" "${GITHUB_STEP_SUMMARY:-}" || status=$?
+
 if [ -n "${GITHUB_ACTIONS:-}" ]; then
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     oasdiff breaking --config "$config" --format markdown "$base" "$revision" >> "$GITHUB_STEP_SUMMARY"
   fi
-  oasdiff breaking --config "$config" --fail-on ERR --format githubactions "$base" "$revision"
+  oasdiff breaking --config "$config" --fail-on ERR --format githubactions "$base" "$revision" || status=$?
 else
-  oasdiff breaking --config "$config" --fail-on ERR --format text "$base" "$revision"
+  oasdiff breaking --config "$config" --fail-on ERR --format text "$base" "$revision" || status=$?
 fi
+exit "$status"

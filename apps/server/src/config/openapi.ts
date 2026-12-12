@@ -517,7 +517,7 @@ export function registerOpenApi(
     codebase: string
   ) {
     const body =
-      failure.reason === "codebase_not_found"
+      failure.reason === "project_not_found"
         ? {
             reason: failure.reason,
             message: `Codebase '${codebase}' not found`,

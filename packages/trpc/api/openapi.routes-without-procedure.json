@@ -1539,7 +1539,7 @@
         "properties": {
           "reason": {
             "type": "string",
-            "enum": ["codebase_not_found", "default_branch_missing"]
+            "enum": ["project_not_found", "default_branch_missing"]
           },
           "message": {
             "type": "string"

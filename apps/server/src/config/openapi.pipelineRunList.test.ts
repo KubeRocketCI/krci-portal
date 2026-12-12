@@ -1797,21 +1797,21 @@ describe("GET /rest/v1/pipelineruns: errors", () => {
     expectNoInternalText(response.body);
   });
 
-  it("gives codebase_not_found for a Project that does not exist, with no word codebase", async () => {
+  it("gives project_not_found for a Project that does not exist, with no word codebase", async () => {
     const response = await list({ project: "no-app", changeNumber: "42" });
 
     expect(response.statusCode).toBe(404);
     const { error } = response.json() as RestErrorBody;
-    expect(error).toMatchObject({ reason: "codebase_not_found" });
+    expect(error).toMatchObject({ reason: "project_not_found" });
     expect(error.message).toBe("The namespace edp has no Project no-app.");
   });
 
-  it("gives codebase_branch_not_found for a Branch that the Project does not have", async () => {
+  it("gives branch_not_found for a Branch that the Project does not have", async () => {
     const response = await list({ project: "my-app", branch: "release/9.9" });
 
     expect(response.statusCode).toBe(404);
     const { error } = response.json() as RestErrorBody;
-    expect(error).toMatchObject({ reason: "codebase_branch_not_found" });
+    expect(error).toMatchObject({ reason: "branch_not_found" });
     expect(error.message).toBe("The Project my-app has no Branch release/9.9.");
   });
 
@@ -1835,7 +1835,7 @@ describe("GET /rest/v1/pipelineruns: errors", () => {
     const missing = await list({ project: "my-app", branch: "feature/d'arcy" });
     expect(missing.statusCode).toBe(404);
     expect((missing.json() as RestErrorBody).error.reason).toBe(
-      "codebase_branch_not_found"
+      "branch_not_found"
     );
   });
 

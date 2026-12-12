@@ -126,7 +126,7 @@ async function build(input: BuildInput, ctx: TRPCContext): Promise<StartOutput> 
     throw new TRPCError({
       code: "CONFLICT",
       message: `branch '${codebaseBranch.spec.branchName}' of codebase '${project}' is not ready`,
-      cause: validationCause("codebase_branch_not_ready", { project, branch: codebaseBranch.spec.branchName }),
+      cause: validationCause("branch_not_ready", { project, branch: codebaseBranch.spec.branchName }),
     });
   }
 

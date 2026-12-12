@@ -73,7 +73,7 @@ export function getCodebase(
   return getResourceOrThrowNotFound<Codebase>(
     () => k8sClient.getResource(k8sCodebaseConfig, project, namespace) as Promise<Codebase>,
     `codebase '${project}' not found`,
-    { reason: "codebase_not_found", params: { project, namespace } }
+    { reason: "project_not_found", params: { project, namespace } }
   );
 }
 
@@ -96,7 +96,7 @@ export async function findCodebaseBranch(
     throw new TRPCError({
       code: "NOT_FOUND",
       message: `branch '${branchName}' of codebase '${project}' not found`,
-      cause: validationCause("codebase_branch_not_found", { project, branch: branchName }),
+      cause: validationCause("branch_not_found", { project, branch: branchName }),
     });
   }
 
@@ -104,7 +104,7 @@ export async function findCodebaseBranch(
     throw new TRPCError({
       code: "CONFLICT",
       message: `branch '${branchName}' of codebase '${project}' matches more than one CodebaseBranch`,
-      cause: validationCause("codebase_branch_ambiguous", { project, branch: branchName }),
+      cause: validationCause("branch_ambiguous", { project, branch: branchName }),
     });
   }
 

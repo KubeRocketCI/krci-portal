@@ -118,7 +118,7 @@ export function parseBoolQuery(raw: string | undefined): boolean | undefined {
 
 export type ResolvedBranch =
   | { ok: true; branch: string }
-  | { ok: false; reason: "codebase_not_found" | "default_branch_missing" };
+  | { ok: false; reason: "project_not_found" | "default_branch_missing" };
 
 /**
  * Classify the branch-resolution outcome given the caller's branch input and
@@ -138,13 +138,13 @@ export async function classifyBranchResolution(
     resource = await fetchResource();
   } catch (error) {
     if (error instanceof TRPCError && error.code === "NOT_FOUND") {
-      return { ok: false, reason: "codebase_not_found" };
+      return { ok: false, reason: "project_not_found" };
     }
     throw error;
   }
 
   if (!resource) {
-    return { ok: false, reason: "codebase_not_found" };
+    return { ok: false, reason: "project_not_found" };
   }
   const spec = resource.spec as { defaultBranch?: unknown } | null | undefined;
   const defaultBranch = spec?.defaultBranch;

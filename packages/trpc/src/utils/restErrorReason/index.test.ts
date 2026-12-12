@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { REST_ERROR_REASONS, toRestErrorReason, validationCause } from "./index.js";
+import { REST_ERROR_REASONS, restErrorMessage, toRestErrorReason, validationCause } from "./index.js";
 
 describe("toRestErrorReason", () => {
   it.each(REST_ERROR_REASONS)("maps the public tag %s to itself", (reason) => {
@@ -10,16 +10,44 @@ describe("toRestErrorReason", () => {
     "SENTINEL-LEAK",
     "NotFound",
     "Forbidden",
-    "codebase_not_found ",
-    "CODEBASE_NOT_FOUND",
+    "project_not_found ",
+    "PROJECT_NOT_FOUND",
     "",
     42,
     null,
     undefined,
     {},
-    ["codebase_not_found"],
+    ["project_not_found"],
   ])("rejects %j", (value) => {
     expect(toRestErrorReason(value)).toBeUndefined();
+  });
+
+  it.each([
+    "codebase_not_found",
+    "codebase_branch_not_found",
+    "codebase_branch_ambiguous",
+    "codebase_branch_not_ready",
+  ])("rejects the tag %s of contract version 1", (value) => {
+    expect(toRestErrorReason(value)).toBeUndefined();
+    expect(REST_ERROR_REASONS).not.toContain(value);
+  });
+});
+
+describe("restErrorMessage", () => {
+  const params = { project: "my-app", branch: "main" };
+
+  it.each([
+    [
+      "branch_ambiguous",
+      "More than one Branch resource of the Project my-app has the Git branch main. " +
+        "A platform administrator removes the duplicate.",
+    ],
+    [
+      "branch_not_ready",
+      "The Branch main of the Project my-app is not ready. A build can start when the status of the Branch is created.",
+    ],
+  ] as const)("gives the text of %s", (reason, message) => {
+    expect(restErrorMessage(reason, params)).toBe(message);
   });
 });
 
