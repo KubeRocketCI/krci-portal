@@ -15,7 +15,7 @@ import { LevelDataTable } from "../LevelDataTable";
 import { LevelTable } from "../LevelTable";
 import { RuntimeFindings } from "../RuntimeFindings";
 import { useColumns } from "./hooks/useColumns";
-import { runningContainer, runtimeTableRows, type RuntimeTableRow } from "./rows";
+import { runningContainer, runtimeTableRowName, runtimeTableRows, type RuntimeTableRow } from "./rows";
 
 const RUNTIME = LEVEL_META.runtime;
 
@@ -73,6 +73,7 @@ export function RuntimeTable({ codebase, runtime, focus }: RuntimeTableProps) {
           sectionRef={sectionRef}
           rowProps={(row) => ({ id: row.id === arrivalRow ? arrivalRowId : undefined })}
           renderExpanded={(row) => <ExpandedRow codebase={codebase} row={row} />}
+          getRowName={runtimeTableRowName}
         />
       )}
     </LevelTable>

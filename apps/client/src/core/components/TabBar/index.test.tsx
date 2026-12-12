@@ -90,8 +90,8 @@ describe("TabBar", () => {
     it("marks the active tab", () => {
       renderTabBar(1);
 
-      expect(screen.getByRole("button", { name: "Tab B" })).toHaveClass("text-primary");
-      expect(screen.getByRole("button", { name: "Tab A" })).not.toHaveClass("text-primary");
+      expect(screen.getByRole("button", { name: "Tab B" })).toHaveClass("text-blue-700");
+      expect(screen.getByRole("button", { name: "Tab A" })).not.toHaveClass("text-blue-700");
     });
 
     it("calls the tab's own handler, then reports the index", async () => {

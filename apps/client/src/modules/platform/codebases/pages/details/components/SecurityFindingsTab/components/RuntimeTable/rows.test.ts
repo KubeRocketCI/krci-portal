@@ -1,6 +1,6 @@
 import { NO_FINDING_COUNTS, type RuntimeContainer, type RuntimeEnvironment } from "@my-project/shared";
 import { describe, expect, it } from "vitest";
-import { runningContainer, runtimeTableRows } from "./rows";
+import { runningContainer, runtimeTableRowName, runtimeTableRows } from "./rows";
 
 const base = {
   workload: "deployment.app",
@@ -51,5 +51,14 @@ describe("runningContainer", () => {
     expect(runningContainer(runningRow)).toBe(running);
     expect(runningContainer(stoppedRow)).toBeNull();
     expect(runningContainer(emptyRow)).toBeNull();
+  });
+});
+
+describe("runtimeTableRowName", () => {
+  it("names a container row by the container and its Environment, and an empty Environment by itself", () => {
+    const [containerRow, emptyRow] = runtimeTableRows([environment("dev", [running]), environment("qa", [])]);
+
+    expect(runtimeTableRowName(containerRow)).toBe("app in demo / dev");
+    expect(runtimeTableRowName(emptyRow)).toBe("demo / qa");
   });
 });
