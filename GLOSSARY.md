@@ -146,6 +146,10 @@ Terms shared with `krci-mcp-server/GLOSSARY.md`.
 A unit of source code that KubeRocketCI builds and deploys: one Codebase resource, identified by its namespace and its name. A library and a service are both Projects.
 _Avoid_: Codebase (the Kubernetes resource name only), repository, application, component
 
+**Branch**:
+A Git branch of a Project that KubeRocketCI builds: one CodebaseBranch resource, identified by its Project and its Git branch name. The name of the resource does not identify it.
+_Avoid_: CodebaseBranch (the Kubernetes resource name only), codebase branch, ref
+
 ### PipelineRuns
 
 Terms shared with `krci-mcp-server/GLOSSARY.md`.

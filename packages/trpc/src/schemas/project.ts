@@ -1,11 +1,9 @@
 import { codebaseTypeEnum } from "@my-project/shared";
 import { z } from "zod";
 import { collectionInputShape, collectionSchema } from "../utils/collection/index.js";
+import { nullableTextSchema as text, statusMessageSchema, statusSchema } from "./nullableText.js";
 import { optionalNamespaceSchema } from "./pipelineRunNamespace.js";
 import { tektonInputSchemas } from "./tektonInput.js";
-
-/** Not an enum, and nullable: a Codebase value that the Portal does not know must not fail a list. */
-const text = z.string().nullable();
 
 export const projectObjectSchema = z.object({
   name: z.string(),
@@ -19,8 +17,8 @@ export const projectObjectSchema = z.object({
   defaultBranch: text.describe("The Git branch name of the default Branch."),
   ciTool: text.describe("`tekton` or `gitlab`. The build call starts a build only for `tekton`."),
   versioningType: text,
-  status: text.describe("The status that the platform reports, for example `created`, `in_progress`, `failed`."),
-  message: text.describe("The detailed message of the status."),
+  status: statusSchema,
+  message: statusMessageSchema,
   available: z.boolean().describe("False until the platform has set up the Project."),
   portalUrl: text,
 });
@@ -45,11 +43,11 @@ export const projectListInputSchema = z
 
 export const projectListSchema = collectionSchema(projectObjectSchema);
 
-export const projectGetInputSchema = z
-  .object({
-    project: tektonInputSchemas.k8sSubdomainName,
-    namespace: optionalNamespaceSchema,
-  })
-  .strict();
+export const projectRefShape = {
+  project: tektonInputSchemas.k8sSubdomainName,
+  namespace: optionalNamespaceSchema,
+};
+
+export const projectGetInputSchema = z.object(projectRefShape).strict();
 
 export type ProjectList = z.infer<typeof projectListSchema>;

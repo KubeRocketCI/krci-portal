@@ -61,7 +61,7 @@ export const ACCESS_VERBS = ["list", "get", "create"] as const;
 
 export type AccessVerb = (typeof ACCESS_VERBS)[number];
 
-const ACCESS_RESOURCES = ["PipelineRuns", "Projects", "TaskRuns"] as const;
+const ACCESS_RESOURCES = ["Branches", "PipelineRuns", "Projects", "TaskRuns"] as const;
 
 export type AccessResource = (typeof ACCESS_RESOURCES)[number];
 

@@ -225,6 +225,18 @@ export function registerOpenApi(
     buildCaller,
   });
 
+  registerProcedureRoute(fastify, {
+    router: appRouter,
+    path: "branch.list",
+    buildCaller,
+  });
+
+  registerProcedureRoute(fastify, {
+    router: appRouter,
+    path: "branch.get",
+    buildCaller,
+  });
+
   // ---------------------------------------------------------------------------
   // Tekton Results
   // ---------------------------------------------------------------------------

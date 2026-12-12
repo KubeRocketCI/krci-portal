@@ -1,4 +1,4 @@
-import { BUILD_MANAGED_PARAM_NAMES, codebaseBranchStatus } from "@my-project/shared";
+import { BUILD_MANAGED_PARAM_NAMES } from "@my-project/shared";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { createLiveRun, findBuildInProgress } from "../../../../facades/pipelineRun/liveStore.js";
@@ -7,6 +7,7 @@ import { protectedProcedure } from "../../../../procedures/protected/index.js";
 import { optionalNamespaceSchema } from "../../../../schemas/pipelineRunNamespace.js";
 import { startOutputSchema, type StartOutput } from "../../../../schemas/pipelineRunStartOutput.js";
 import { tektonInputSchemas } from "../../../../schemas/tektonInput.js";
+import { isBranchReady } from "../../../branch/object.js";
 import { getInitializedK8sClient } from "../../../k8s/utils/getInitializedK8sClient/index.js";
 import { mergeDraftParams, projectPipelineRunRow, withGenerateName } from "../../helpers.js";
 import { resolveBuildDraft } from "../../resolveBuild.js";
@@ -122,7 +123,7 @@ async function build(input: BuildInput, ctx: TRPCContext): Promise<StartOutput> 
     };
   }
 
-  if (codebaseBranch.status?.status !== codebaseBranchStatus.created) {
+  if (!isBranchReady(codebaseBranch)) {
     throw new TRPCError({
       code: "CONFLICT",
       message: `branch '${codebaseBranch.spec.branchName}' of codebase '${project}' is not ready`,

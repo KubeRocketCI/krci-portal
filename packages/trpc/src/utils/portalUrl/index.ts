@@ -7,3 +7,9 @@ export function portalPageUrl(portalUrl: string, ...segments: string[]): string 
   const path = ["c", cluster, ...segments].map(encodeURIComponent).join("/");
   return `${stripTrailingSlash(portalUrl)}/${path}`;
 }
+
+/** The client route `PATH_PROJECT_DETAILS_FULL`; `tab` is a value of its `routeSearchTabSchema`. */
+export function projectPageUrl(portalUrl: string, namespace: string, project: string, tab?: "branches"): string | null {
+  const url = portalPageUrl(portalUrl, "projects", namespace, project);
+  return url && tab ? `${url}?tab=${tab}` : url;
+}

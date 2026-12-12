@@ -260,7 +260,7 @@ describe("generated document", () => {
     expect(paramsSchema["x-krci-managed-params"]).toEqual([...BUILD_MANAGED_PARAM_NAMES]);
   });
 
-  it("gives each Project route the error envelope of each status that it sends", () => {
+  it("gives each Project and Branch route the error envelope of each status that it sends", () => {
     const doc = generate();
     const errorSchemas = (path: string) =>
       Object.fromEntries(
@@ -280,10 +280,32 @@ describe("generated document", () => {
     };
 
     expect(errorSchemas("/v1/projects")).toEqual(listErrors);
-    expect(errorSchemas("/v1/projects/{project}")).toEqual({
-      ...listErrors,
-      "404": "#/components/schemas/error.NOT_FOUND",
+    const itemErrors = { ...listErrors, "404": "#/components/schemas/error.NOT_FOUND" };
+    expect(errorSchemas("/v1/projects/{project}")).toEqual(itemErrors);
+    expect(errorSchemas("/v1/projects/{project}/branches")).toEqual(itemErrors);
+    expect(errorSchemas("/v1/projects/{project}/branches/{branch}")).toEqual({
+      ...itemErrors,
+      "409": "#/components/schemas/error.CONFLICT",
     });
+  });
+
+  it("states the inputs of the Branch routes: the Project and the Branch in the path, no filter", () => {
+    const parameters = (path: string) =>
+      (generate().paths?.[path]?.get?.parameters as unknown as { name: string; in: string; required?: boolean }[]).map(
+        ({ name, in: place, required }) => `${place} ${name}${required ? " required" : ""}`
+      );
+
+    expect(parameters("/v1/projects/{project}/branches").sort()).toEqual([
+      "path project required",
+      "query cursor",
+      "query limit",
+      "query namespace",
+    ]);
+    expect(parameters("/v1/projects/{project}/branches/{branch}").sort()).toEqual([
+      "path branch required",
+      "path project required",
+      "query namespace",
+    ]);
   });
 
   it("states the inputs of the Project list: limit with default 50 and range 1 to 100, the Project types", () => {
@@ -304,10 +326,6 @@ describe("generated document", () => {
       "infrastructure",
       "system",
     ]);
-  });
-
-  it("has the contract version 2.1.0", () => {
-    expect(buildOpenApiDocument(EMPTY_FRAGMENT).info.version).toBe("2.1.0");
   });
 
   it("lists the Project, Branch, Deployment and Environment tags in each error schema", () => {

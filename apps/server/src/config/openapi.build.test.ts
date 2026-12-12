@@ -4,6 +4,7 @@ import { createMockPipelineRun, pipelineType } from "@my-project/shared";
 import { k8sApiError } from "@my-project/trpc/__mocks__/k8sApiError.js";
 import { mockSession } from "@my-project/trpc/__mocks__/session.js";
 import { makeJwt } from "@my-project/trpc/__mocks__/token.js";
+import { codebaseBranchObject } from "./__fixtures__/k8sResources.js";
 import { matchesSelector } from "./__fixtures__/labelSelector.js";
 import {
   createdFromDraft,
@@ -131,6 +132,13 @@ const HEX_BRANCH = {
   },
 };
 
+const FOREIGN_BRANCH = codebaseBranchObject({
+  name: "other-app-hotfix",
+  project: "other-app",
+  branch: "hotfix",
+  labelProject: "my-app",
+});
+
 function primeCluster(pipelineRuns: unknown[] = []) {
   k8s.checkSelfSubjectAccess.mockResolvedValue(true);
   k8s.getResource.mockImplementation(
@@ -145,7 +153,7 @@ function primeCluster(pipelineRuns: unknown[] = []) {
     async (config: { kind: string }, _namespace: string, selector?: string) => {
       const items = (
         config.kind === "CodebaseBranch"
-          ? [BRANCH, FEATURE_BRANCH, HEX_BRANCH]
+          ? [BRANCH, FEATURE_BRANCH, HEX_BRANCH, FOREIGN_BRANCH]
           : pipelineRuns
       ) as { metadata: { labels?: Record<string, string> } }[];
       return {
@@ -586,6 +594,20 @@ describe("POST /rest/v1/pipelineruns/build: the new Build run", () => {
       branch: "feature/login",
       commitSha: null,
       changeNumber: null,
+    });
+  });
+
+  it("a Branch resource whose spec names a different Project is not a Branch of the Project", async () => {
+    const res = await build(
+      {},
+      { namespace: "edp", project: "my-app", branch: "hotfix", dryRun: true }
+    );
+
+    expect(res.statusCode).toBe(404);
+    expect(res.json<ErrorBody>().error).toEqual({
+      code: "NOT_FOUND",
+      reason: "branch_not_found",
+      message: "The Project my-app has no Branch hotfix.",
     });
   });
 
