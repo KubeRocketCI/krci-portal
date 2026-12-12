@@ -173,6 +173,26 @@ export function taskRunObject(run: RunFixture, taskRun: TaskRunFixture): Json {
   };
 }
 
+/** Suffix of the apiserver name generator: 5 characters of `bcdfghjklmnpqrstvwxz2456789`. */
+export const GENERATED_SUFFIX = "x7k2q";
+
+/** The apiserver answer of a create: the body with the generated name and no status. */
+export function createdFromDraft(draft: {
+  metadata: { generateName: string; namespace: string };
+}) {
+  const metadata: Record<string, unknown> = { ...draft.metadata };
+  delete metadata.generateName;
+  return {
+    ...draft,
+    metadata: {
+      ...metadata,
+      name: `${draft.metadata.generateName}${GENERATED_SUFFIX}`,
+      uid: "0d6f3c1e-5b7a-4c2e-9f3d-2a1b4c5d6e7f",
+      creationTimestamp: "2026-12-10T10:00:00Z",
+    },
+  };
+}
+
 export interface K8sMock {
   getResource: Mock;
   listResource: Mock;

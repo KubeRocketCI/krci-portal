@@ -17,6 +17,7 @@ const k8s = vi.hoisted(() => ({
   KubeConfig: {},
   getResource: vi.fn(),
   listResource: vi.fn(),
+  patchResource: vi.fn(),
   getSelfSubjectReview: vi.fn(),
 }));
 
@@ -1385,6 +1386,104 @@ describe("POST /rest/v1/pipelineruns/stop", () => {
     expect(res.json<{ results: Json[] }>().results).toEqual([
       expect.objectContaining({ result: "skipped", reason: "not_found" }),
     ]);
+  });
+
+  function stopRuns(runs: { namespace?: string; name: string }[]) {
+    return app.inject({
+      method: "POST",
+      url: "/rest/v1/pipelineruns/stop",
+      payload: { runs },
+    });
+  }
+
+  it("stops a run with no namespace in the default namespace of the Portal, and the outcome holds that namespace", async () => {
+    vi.stubEnv("DEFAULT_CLUSTER_NAMESPACE", "team-a");
+    cluster.add(REVIEW_RUN_IN_PROGRESS);
+
+    const res = await stopRuns([{ name: "review-my-app-x7k2p" }]);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      results: [
+        {
+          namespace: "team-a",
+          name: "review-my-app-x7k2p",
+          result: "stopping",
+        },
+      ],
+      summary: { stopping: 1, skipped: 0, failed: 0 },
+    });
+    expect(k8s.patchResource).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "PipelineRun" }),
+      "review-my-app-x7k2p",
+      "team-a",
+      expect.objectContaining({ spec: { status: "CancelledRunFinally" } }),
+      "merge"
+    );
+  });
+
+  it("stops a run with a namespace there and not in the default namespace", async () => {
+    cluster.add(REVIEW_RUN_IN_PROGRESS);
+
+    const res = await stopRuns([
+      { namespace: "team-a", name: "review-my-app-x7k2p" },
+    ]);
+
+    expect(res.json<{ results: Json[] }>().results).toEqual([
+      { namespace: "team-a", name: "review-my-app-x7k2p", result: "stopping" },
+    ]);
+  });
+
+  it("gives one outcome for one run given with no namespace and with the default namespace", async () => {
+    vi.stubEnv("DEFAULT_CLUSTER_NAMESPACE", "team-a");
+    cluster.add(REVIEW_RUN_IN_PROGRESS);
+
+    const res = await stopRuns([
+      { name: "review-my-app-x7k2p" },
+      { namespace: "team-a", name: "review-my-app-x7k2p" },
+    ]);
+
+    expect(res.json<{ results: Json[] }>().results).toEqual([
+      { namespace: "team-a", name: "review-my-app-x7k2p", result: "stopping" },
+    ]);
+    expect(k8s.patchResource).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops runs that all have a namespace on a Portal with no default namespace", async () => {
+    vi.stubEnv("DEFAULT_CLUSTER_NAMESPACE", "");
+    cluster.add(REVIEW_RUN_IN_PROGRESS);
+
+    const res = await stopRuns([
+      { namespace: "team-a", name: "review-my-app-x7k2p" },
+    ]);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json<{ summary: Json }>().summary).toEqual({
+      stopping: 1,
+      skipped: 0,
+      failed: 0,
+    });
+  });
+
+  it("gives the input error of the build route for a run with no namespace on a Portal with no default namespace, and stops nothing", async () => {
+    vi.stubEnv("DEFAULT_CLUSTER_NAMESPACE", "");
+    cluster.add(REVIEW_RUN_IN_PROGRESS);
+
+    const res = await stopRuns([
+      { namespace: "team-a", name: "review-my-app-x7k2p" },
+      { name: "review-my-app-x7k2p" },
+    ]);
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json<RestErrorBody>().error).toEqual({
+      code: "BAD_REQUEST",
+      reason: "invalid_input",
+      message:
+        "The input is not valid. `namespace` is required: the Portal has no default namespace.",
+    });
+    expect(res.body).not.toContain("DEFAULT_CLUSTER_NAMESPACE");
+    expect(k8s.getResource).not.toHaveBeenCalled();
+    expect(k8s.patchResource).not.toHaveBeenCalled();
   });
 });
 

@@ -5,21 +5,24 @@ import {
   type Pipeline,
   type TriggerTemplate,
 } from "@my-project/shared";
-import { startOutputSchema } from "../../../../schemas/pipelineRunStartOutput.js";
+import { optionalNamespaceSchema } from "../../../../schemas/pipelineRunNamespace.js";
+import { startOutputSchema, type StartOutput } from "../../../../schemas/pipelineRunStartOutput.js";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { K8sClient } from "../../../../clients/k8s/index.js";
 import { createLiveRun } from "../../../../facades/pipelineRun/liveStore.js";
+import { toPipelineRunObject } from "../../../../facades/pipelineRun/object.js";
 import { ERROR_K8S_CLIENT_NOT_INITIALIZED } from "../../../k8s/errors/index.js";
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
 import { tektonInputSchemas } from "../../../../schemas/tektonInput.js";
 import { getTriggerTemplateLabel, prepareStartDraft, projectPipelineRunRow } from "../../helpers.js";
 import { getResourceOrThrowNotFound } from "../../lookup.js";
+import { namespaceOrDefault } from "../../defaultNamespace.js";
 import { validationCause } from "../../../../utils/restErrorReason/index.js";
 
 const startInputSchema = z
   .object({
-    namespace: tektonInputSchemas.namespace,
+    namespace: optionalNamespaceSchema,
     pipeline: tektonInputSchemas.k8sName,
     params: z.record(tektonInputSchemas.paramName, z.string()).optional(),
     labels: z.record(tektonInputSchemas.k8sLabelKey, tektonInputSchemas.k8sLabelValue).optional(),
@@ -34,6 +37,7 @@ export const pipelineRunStartProcedure = protectedProcedure
       path: "/v1/pipelineruns/start",
       protect: true,
       tags: ["pipelinerun"],
+      summary: "Start a PipelineRun of a Pipeline",
       // Statuses this procedure raises itself; K8s API failures pass through
       // handleK8sError with their own status and are not listed.
       // trpc-to-openapi's POST default omits 404.
@@ -42,7 +46,8 @@ export const pipelineRunStartProcedure = protectedProcedure
   })
   .input(startInputSchema)
   .output(startOutputSchema)
-  .mutation(async ({ input, ctx }): Promise<z.infer<typeof startOutputSchema>> => {
+  .mutation(async ({ input, ctx }): Promise<StartOutput> => {
+    const namespace = namespaceOrDefault(input.namespace, ctx);
     const k8sClient = new K8sClient(ctx.session);
 
     if (!k8sClient.KubeConfig) {
@@ -50,9 +55,9 @@ export const pipelineRunStartProcedure = protectedProcedure
     }
 
     const pipeline = await getResourceOrThrowNotFound<Pipeline>(
-      () => k8sClient.getResource(k8sPipelineConfig, input.pipeline, input.namespace) as Promise<Pipeline>,
+      () => k8sClient.getResource(k8sPipelineConfig, input.pipeline, namespace) as Promise<Pipeline>,
       `pipeline '${input.pipeline}' not found`,
-      { reason: "pipeline_not_found", params: { pipeline: input.pipeline, namespace: input.namespace } }
+      { reason: "pipeline_not_found", params: { pipeline: input.pipeline, namespace } }
     );
 
     let triggerTemplate: TriggerTemplate | undefined;
@@ -71,9 +76,9 @@ export const pipelineRunStartProcedure = protectedProcedure
       }
 
       triggerTemplate = await getResourceOrThrowNotFound<TriggerTemplate>(
-        () => k8sClient.getResource(k8sTriggerTemplateConfig, ttLabel, input.namespace) as Promise<TriggerTemplate>,
+        () => k8sClient.getResource(k8sTriggerTemplateConfig, ttLabel, namespace) as Promise<TriggerTemplate>,
         `pipeline '${input.pipeline}' references a TriggerTemplate that does not exist`,
-        { reason: "trigger_template_not_found", params: { triggerTemplate: ttLabel, namespace: input.namespace } }
+        { reason: "trigger_template_not_found", params: { triggerTemplate: ttLabel, namespace } }
       );
     }
 
@@ -81,7 +86,7 @@ export const pipelineRunStartProcedure = protectedProcedure
     // gracefully falls through to a minimal builder when the TriggerTemplate
     // is missing resourcetemplates.
     const baseDraft = createPipelineRunDraftFromPipeline(triggerTemplate, pipeline);
-    const draft = prepareStartDraft(baseDraft, input.pipeline, input.namespace, input.params, input.labels);
+    const draft = prepareStartDraft(baseDraft, input.pipeline, namespace, input.params, input.labels);
 
     // Return the resource as an object so transport layers (tRPC + Fastify)
     // serialise it once and consumers don't pay a double-parse tax. The CLI
@@ -94,10 +99,11 @@ export const pipelineRunStartProcedure = protectedProcedure
       };
     }
 
-    const created = await createLiveRun(k8sClient, input.namespace, draft);
+    const created = await createLiveRun(k8sClient, namespace, draft);
 
     return {
       kind: "created",
       row: projectPipelineRunRow(created),
+      pipelineRun: toPipelineRunObject(created, "live", ctx.portalUrl),
     };
   });

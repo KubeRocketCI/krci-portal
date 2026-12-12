@@ -15,7 +15,7 @@ export const OPENAPI_DOCUMENT_OPTIONS = {
   title: "KubeRocketCI Portal API",
   description:
     "Contract rule: a client ignores unknown response fields and accepts an unknown enum value in a response.",
-  version: "1.3.0",
+  version: "1.4.0",
   baseUrl: "/rest",
   securitySchemes: {
     bearerAuth: {

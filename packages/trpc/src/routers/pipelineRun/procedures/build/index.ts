@@ -5,7 +5,7 @@ import { createLiveRun, findBuildInProgress } from "../../../../facades/pipeline
 import { toPipelineRunObject } from "../../../../facades/pipelineRun/object.js";
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
 import { optionalNamespaceSchema } from "../../../../schemas/pipelineRunNamespace.js";
-import { buildOutputSchema, type BuildOutput } from "../../../../schemas/pipelineRunStartOutput.js";
+import { startOutputSchema, type StartOutput } from "../../../../schemas/pipelineRunStartOutput.js";
 import { tektonInputSchemas } from "../../../../schemas/tektonInput.js";
 import { getInitializedK8sClient } from "../../../k8s/utils/getInitializedK8sClient/index.js";
 import { mergeDraftParams, projectPipelineRunRow, withGenerateName } from "../../helpers.js";
@@ -65,8 +65,8 @@ export const pipelineRunBuildProcedure = protectedProcedure
     },
   })
   .input(buildInputSchema)
-  .output(buildOutputSchema)
-  .mutation(async ({ input, ctx }): Promise<BuildOutput> => {
+  .output(startOutputSchema)
+  .mutation(async ({ input, ctx }): Promise<StartOutput> => {
     try {
       return await build(input, ctx);
     } catch (error) {
@@ -74,7 +74,7 @@ export const pipelineRunBuildProcedure = protectedProcedure
     }
   });
 
-async function build(input: BuildInput, ctx: TRPCContext): Promise<BuildOutput> {
+async function build(input: BuildInput, ctx: TRPCContext): Promise<StartOutput> {
   const { project } = input;
 
   // Checked before any K8s call. These params are the project identity this

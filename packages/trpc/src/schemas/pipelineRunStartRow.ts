@@ -1,9 +1,8 @@
 import { z } from "zod";
 
 /**
- * Row shape returned by the `pipelineRun.start` procedure on the live-create
- * path. Mirrors the `krci pipelinerun list` columns exactly so CLI users
- * pivot directly between the two verbs.
+ * Deprecated field `row` of a created run, on `pipelineRun.start` and `pipelineRun.build`.
+ * Mirrors the `krci pipelinerun list` columns.
  */
 export const pipelineRunStartRowSchema = z.object({
   name: z.string(),
