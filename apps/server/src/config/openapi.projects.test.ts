@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { codebaseObject, FakeResources } from "./__fixtures__/k8sResources.js";
-import { INTERNAL_TEXTS } from "./__fixtures__/pipelineRunStores.js";
 import {
   createRestTestApp,
   expectInvalidInput,
+  expectNoInternalText,
   logLineOf,
   type RestErrorBody,
 } from "./__fixtures__/restTestApp.js";
@@ -430,10 +430,6 @@ describe("GET /rest/v1/projects: pages", () => {
     );
   });
 });
-
-function expectNoInternalText(text: string) {
-  for (const internal of INTERNAL_TEXTS) expect(text).not.toContain(internal);
-}
 
 describe("GET /rest/v1/projects: errors", () => {
   it("gives 403 permission_denied with the namespace, the verb and the resource to a Caller with no list permission", async () => {

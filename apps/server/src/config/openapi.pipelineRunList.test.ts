@@ -124,6 +124,8 @@ interface BranchFixture {
   name: string;
   project: string;
   branchName: string;
+  /** A label that the operator has not corrected yet. */
+  labelProject?: string;
 }
 
 class FakeCluster {
@@ -172,7 +174,10 @@ class FakeCluster {
             metadata: {
               name: branch.name,
               namespace,
-              labels: { "app.edp.epam.com/codebaseName": branch.project },
+              labels: {
+                "app.edp.epam.com/codebaseName":
+                  branch.labelProject ?? branch.project,
+              },
             },
             spec: {
               codebaseName: branch.project,
@@ -1813,6 +1818,23 @@ describe("GET /rest/v1/pipelineruns: errors", () => {
     const { error } = response.json() as RestErrorBody;
     expect(error).toMatchObject({ reason: "branch_not_found" });
     expect(error.message).toBe("The Project my-app has no Branch release/9.9.");
+  });
+
+  it("gives branch_not_found for a Branch resource whose spec names a different Project", async () => {
+    cluster.branches.push({
+      name: "other-app-hotfix",
+      project: "other-app",
+      branchName: "hotfix",
+      labelProject: "my-app",
+    });
+
+    const response = await list({ project: "my-app", branch: "hotfix" });
+
+    expect(response.statusCode).toBe(404);
+    expect((response.json() as RestErrorBody).error).toMatchObject({
+      reason: "branch_not_found",
+      message: "The Project my-app has no Branch hotfix.",
+    });
   });
 
   it("takes a Git branch name with a quote, as the build route does", async () => {

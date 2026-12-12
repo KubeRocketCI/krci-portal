@@ -46,6 +46,7 @@ const byName = (a: KubeObject, b: KubeObject) =>
  */
 export class FakeResources {
   callerHasRbac = true;
+  forbiddenKinds = new Set<string>();
   faultStatus: number | undefined;
   private objects: KubeObject[] = [];
 
@@ -105,7 +106,7 @@ export class FakeResources {
     namespace: string,
     name?: string
   ): void {
-    if (!this.callerHasRbac) {
+    if (!this.callerHasRbac || this.forbiddenKinds.has(config.kind)) {
       throw k8sApiError(
         403,
         statusBody(
@@ -179,6 +180,77 @@ export function codebaseObject(codebase: CodebaseFixture): Json {
             git: "templates_pushed",
             gitWebUrl: `https://git.example.com/team/${codebase.name}`,
             lastTimeUpdated: "2026-12-10T09:18:11Z",
+            result: "success",
+            status: "created",
+            username: "system",
+            value: "active",
+          },
+        }),
+  };
+}
+
+export interface CodebaseBranchFixture {
+  /** `metadata.name`, not the Git branch name. */
+  name: string;
+  project: string;
+  branch: string;
+  namespace?: string;
+  /** `null`: no labels, a manifest before the operator reconciles it. */
+  labelProject?: string | null;
+  /** `null`: a CodebaseBranch with no `spec.pipelines`. */
+  pipelines?: Record<string, string> | null;
+  release?: boolean;
+  /** No value: a Project with the versioning type `default` has no Branch version. */
+  version?: string;
+  /** `null`: a CodebaseBranch just after create; the operator has not set a status yet. */
+  status?: Json | null;
+}
+
+export function codebaseBranchObject(branch: CodebaseBranchFixture): Json {
+  const labelProject =
+    branch.labelProject === undefined ? branch.project : branch.labelProject;
+  return {
+    apiVersion: "v2.edp.epam.com/v1",
+    kind: "CodebaseBranch",
+    metadata: {
+      name: branch.name,
+      namespace: branch.namespace ?? "edp",
+      uid: `uid-${branch.name}`,
+      creationTimestamp: "2026-12-10T09:15:00Z",
+      ...(labelProject === null
+        ? {}
+        : {
+            labels: {
+              "app.edp.epam.com/branch-hash": "102a6837de10ee06",
+              "app.edp.epam.com/codebase": labelProject,
+              "app.edp.epam.com/codebaseName": labelProject,
+            },
+          }),
+    },
+    spec: {
+      branchName: branch.branch,
+      codebaseName: branch.project,
+      fromCommit: "",
+      ...(branch.pipelines === null
+        ? {}
+        : {
+            pipelines: branch.pipelines ?? {
+              build: "gitlab-go-gin-app-build-default",
+              review: "gitlab-go-gin-app-review",
+            },
+          }),
+      release: branch.release ?? false,
+      ...(branch.version === undefined ? {} : { version: branch.version }),
+    },
+    ...(branch.status === null
+      ? {}
+      : {
+          status: branch.status ?? {
+            action: "ci_configuration",
+            build: "0",
+            failureCount: 0,
+            git: "branch-created",
+            lastTimeUpdated: "2026-12-10T09:15:39Z",
             result: "success",
             status: "created",
             username: "system",

@@ -4,6 +4,7 @@ import { mockSession } from "@my-project/trpc/__mocks__/session.js";
 import { registerOpenApi } from "../openapi.js";
 import { ROUTER_OPTIONS } from "../routerOptions.js";
 import { genRequestId, registerServerErrors } from "../serverErrors.js";
+import { INTERNAL_TEXTS } from "./pipelineRunStores.js";
 import { createRegisterOpenApiOptions } from "./registerOpenApiOptions.js";
 
 export interface RestErrorBody {
@@ -50,6 +51,10 @@ export function expectInvalidInput(
     reason: "invalid_input",
     message,
   });
+}
+
+export function expectNoInternalText(text: string): void {
+  for (const internal of INTERNAL_TEXTS) expect(text).not.toContain(internal);
 }
 
 export function logLineOf(

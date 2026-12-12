@@ -2,6 +2,7 @@ import type { inferRouterOutputs, inferRouterInputs } from "@trpc/server";
 import { t } from "../trpc.js";
 import { agentSubstrateRouter } from "./agentSubstrate/index.js";
 import { authRouter } from "./auth/index.js";
+import { branchRouter } from "./branch/index.js";
 import { configRouter } from "./config/index.js";
 import { defectDojoRouter } from "./defectDojo/index.js";
 import { dependencyTrackRouter } from "./dependencyTrack/index.js";
@@ -28,6 +29,8 @@ export const appRouter = t.router({
   prometheus: prometheusRouter,
   pipelineRun: pipelineRunRouter,
   project: projectRouter,
+  // After `config` and `k8s`: trpc-to-openapi takes the description of an error status from the first procedure that sends it.
+  branch: branchRouter,
   sonarqube: sonarqubeRouter,
   tektonResults: tektonResultsRouter,
 });

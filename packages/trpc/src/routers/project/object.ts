@@ -1,9 +1,8 @@
 import type { Codebase } from "@my-project/shared";
+import { textOrNull } from "../../schemas/nullableText.js";
 import type { ProjectObject } from "../../schemas/project.js";
 import { httpUrlOf } from "../../utils/httpUrl/index.js";
-import { portalPageUrl } from "../../utils/portalUrl/index.js";
-
-const textOf = (value: string | null | undefined): string | null => value || null;
+import { projectPageUrl } from "../../utils/portalUrl/index.js";
 
 export function toProjectObject(codebase: Codebase, portalUrl: string): ProjectObject {
   const { metadata, spec, status } = codebase;
@@ -11,19 +10,18 @@ export function toProjectObject(codebase: Codebase, portalUrl: string): ProjectO
   return {
     name: metadata.name,
     namespace,
-    type: textOf(spec.type),
-    language: textOf(spec.lang),
-    buildTool: textOf(spec.buildTool),
-    framework: textOf(spec.framework),
-    gitServer: textOf(spec.gitServer),
+    type: textOrNull(spec.type),
+    language: textOrNull(spec.lang),
+    buildTool: textOrNull(spec.buildTool),
+    framework: textOrNull(spec.framework),
+    gitServer: textOrNull(spec.gitServer),
     gitUrl: httpUrlOf(status?.gitWebUrl),
-    defaultBranch: textOf(spec.defaultBranch),
-    ciTool: textOf(spec.ciTool),
-    versioningType: textOf(spec.versioning?.type),
-    status: textOf(status?.status),
-    message: textOf(status?.detailedMessage),
+    defaultBranch: textOrNull(spec.defaultBranch),
+    ciTool: textOrNull(spec.ciTool),
+    versioningType: textOrNull(spec.versioning?.type),
+    status: textOrNull(status?.status),
+    message: textOrNull(status?.detailedMessage),
     available: status?.available === true,
-    // The client route `PATH_PROJECT_DETAILS_FULL`.
-    portalUrl: portalPageUrl(portalUrl, "projects", namespace, metadata.name),
+    portalUrl: projectPageUrl(portalUrl, namespace, metadata.name),
   };
 }

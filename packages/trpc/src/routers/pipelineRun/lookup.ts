@@ -77,6 +77,24 @@ export function getCodebase(
   );
 }
 
+/**
+ * The operator writes the label from `spec.codebaseName`; until it reconciles, the label can name another Project.
+ * The operator marks this label as deprecated and writes `app.edp.epam.com/codebase` also.
+ */
+export async function listProjectBranches(
+  k8sClient: Pick<K8sClient, "listResource">,
+  namespace: string,
+  project: string
+): Promise<CodebaseBranch[]> {
+  const labelled = await listCompleteOrThrow<CodebaseBranch>(
+    k8sClient,
+    k8sCodebaseBranchConfig,
+    namespace,
+    `${codebaseBranchLabels.codebase}=${project}`
+  );
+  return labelled.filter((item) => item.spec?.codebaseName === project);
+}
+
 /** CodebaseBranch `metadata.name` is not predictable: the Portal appends a random suffix, manifests do not. */
 export async function findCodebaseBranch(
   k8sClient: Pick<K8sClient, "listResource">,
@@ -84,12 +102,7 @@ export async function findCodebaseBranch(
   project: string,
   branchName: string
 ): Promise<CodebaseBranch> {
-  const codebaseBranches = await listCompleteOrThrow<CodebaseBranch>(
-    k8sClient,
-    k8sCodebaseBranchConfig,
-    namespace,
-    `${codebaseBranchLabels.codebase}=${project}`
-  );
+  const codebaseBranches = await listProjectBranches(k8sClient, namespace, project);
   const matching = codebaseBranches.filter((item) => item.spec?.branchName === branchName);
 
   if (matching.length === 0) {
