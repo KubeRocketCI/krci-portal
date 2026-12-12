@@ -182,16 +182,16 @@ describe("classifyBranchResolution", () => {
     expect(result).toEqual({ ok: true, branch: "develop" });
   });
 
-  it("returns codebase_not_found when fetcher returns null", async () => {
+  it("returns project_not_found when fetcher returns null", async () => {
     const result = await classifyBranchResolution(undefined, async () => null);
-    expect(result).toEqual({ ok: false, reason: "codebase_not_found" });
+    expect(result).toEqual({ ok: false, reason: "project_not_found" });
   });
 
-  it("returns codebase_not_found on NOT_FOUND TRPCError", async () => {
+  it("returns project_not_found on NOT_FOUND TRPCError", async () => {
     const result = await classifyBranchResolution(undefined, async () => {
       throw new TRPCError({ code: "NOT_FOUND", message: "nope" });
     });
-    expect(result).toEqual({ ok: false, reason: "codebase_not_found" });
+    expect(result).toEqual({ ok: false, reason: "project_not_found" });
   });
 
   it("returns default_branch_missing when spec.defaultBranch is empty string", async () => {

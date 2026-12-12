@@ -8,19 +8,20 @@ import { z } from "zod";
  * `cause.reason` outside this list is dropped. Published in the OpenAPI
  * document as `x-krci-reasons`; the krci CLI keys on these values
  * (`cli/internal/portal/start.go`, `build.go`).
- * The SCA 404 body (`sendResolveBranchFailure`) has its own tags.
+ * The SCA 404 body (`sendResolveBranchFailure`) is not this envelope; its tags are in `ResolvedBranch`.
  */
 export const REST_ERROR_REASONS = [
   "archive_not_configured",
   "archive_unreachable",
+  "branch_ambiguous",
+  "branch_not_found",
+  "branch_not_ready",
   "branch_not_specified",
   "build_in_progress",
   "build_pipeline_not_configured",
   "build_template_misconfigured",
-  "codebase_branch_ambiguous",
-  "codebase_branch_not_found",
-  "codebase_branch_not_ready",
-  "codebase_not_found",
+  "deployment_not_found",
+  "environment_not_found",
   "git_server_not_found",
   "gitlab_ci_not_supported",
   "invalid_input",
@@ -30,6 +31,7 @@ export const REST_ERROR_REASONS = [
   "permission_denied",
   "pipeline_not_found",
   "pipelinerun_not_found",
+  "project_not_found",
   "task_not_found",
   "trigger_template_not_found",
   "unauthenticated",
@@ -72,14 +74,15 @@ const none = z.object({}).strict();
 const REST_ERROR_PARAMS = {
   archive_not_configured: none,
   archive_unreachable: none,
+  branch_ambiguous: z.object({ project: publicName, branch: publicName }).strict(),
+  branch_not_found: z.object({ project: publicName, branch: publicName }).strict(),
+  branch_not_ready: z.object({ project: publicName, branch: publicName }).strict(),
   branch_not_specified: z.object({ project: publicName }).strict(),
   build_in_progress: z.object({ pipelineRun: publicName, namespace: publicName }).strict(),
   build_pipeline_not_configured: z.object({ project: publicName, branch: publicName }).strict(),
   build_template_misconfigured: z.object({ triggerTemplate: publicName }).strict(),
-  codebase_branch_ambiguous: z.object({ project: publicName, branch: publicName }).strict(),
-  codebase_branch_not_found: z.object({ project: publicName, branch: publicName }).strict(),
-  codebase_branch_not_ready: z.object({ project: publicName, branch: publicName }).strict(),
-  codebase_not_found: z.object({ project: publicName, namespace: publicName }).strict(),
+  deployment_not_found: z.object({ deployment: publicName, namespace: publicName }).strict(),
+  environment_not_found: z.object({ deployment: publicName, environment: publicName }).strict(),
   git_server_not_found: z.object({ project: publicName, gitServer: publicName }).strict(),
   gitlab_ci_not_supported: z.object({ project: publicName }).strict(),
   invalid_input: z.object({ fields: z.array(invalidField).min(1), more: z.number().int().min(0) }).strict(),
@@ -91,6 +94,7 @@ const REST_ERROR_PARAMS = {
     .strict(),
   pipeline_not_found: z.object({ pipeline: publicName, namespace: publicName }).strict(),
   pipelinerun_not_found: z.object({ pipelineRun: publicName, namespace: publicName }).strict(),
+  project_not_found: z.object({ project: publicName, namespace: publicName }).strict(),
   task_not_found: z.object({ task: publicName, pipelineRun: publicName }).strict(),
   trigger_template_not_found: z.object({ triggerTemplate: publicName, namespace: publicName }).strict(),
   unauthenticated: z.object({ token: z.enum(TOKEN_FAULTS) }).strict(),
@@ -109,6 +113,13 @@ const REST_ERROR_MESSAGES: { [R in RestErrorReason]: (params: RestErrorParams<R>
     "The run history is not configured. It is the only source of logs and of PipelineRuns that are not live. " +
     "A later call does not help.",
   archive_unreachable: () => "The run history does not answer. A later call can succeed.",
+  branch_ambiguous: ({ project, branch }) =>
+    `More than one Branch resource of the Project ${project} has the Git branch ${branch}. ` +
+    "A platform administrator removes the duplicate.",
+  branch_not_found: ({ project, branch }) => `The Project ${project} has no Branch ${branch}.`,
+  branch_not_ready: ({ project, branch }) =>
+    `The Branch ${branch} of the Project ${project} is not ready. ` +
+    "A build can start when the status of the Branch is created.",
   branch_not_specified: ({ project }) =>
     `The Project ${project} has no default Branch. Give the Branch in the request.`,
   build_in_progress: ({ pipelineRun, namespace }) =>
@@ -120,14 +131,9 @@ const REST_ERROR_MESSAGES: { [R in RestErrorReason]: (params: RestErrorParams<R>
   build_template_misconfigured: ({ triggerTemplate }) =>
     `The build TriggerTemplate ${triggerTemplate} has no resource template. ` +
     "A platform administrator corrects the TriggerTemplate.",
-  codebase_branch_ambiguous: ({ project, branch }) =>
-    `More than one Branch resource of the Project ${project} has the Git branch ${branch}. ` +
-    "A platform administrator removes the duplicate.",
-  codebase_branch_not_found: ({ project, branch }) => `The Project ${project} has no Branch ${branch}.`,
-  codebase_branch_not_ready: ({ project, branch }) =>
-    `The Branch ${branch} of the Project ${project} is not ready. ` +
-    "A build can start when the status of the Branch is created.",
-  codebase_not_found: ({ project, namespace }) => `The namespace ${namespace} has no Project ${project}.`,
+  deployment_not_found: ({ deployment, namespace }) => `The namespace ${namespace} has no Deployment ${deployment}.`,
+  environment_not_found: ({ deployment, environment }) =>
+    `The Deployment ${deployment} has no Environment ${environment}.`,
   git_server_not_found: ({ project, gitServer }) =>
     `The Git server ${gitServer} of the Project ${project} does not exist. ` +
     "A platform administrator adds the Git server.",
@@ -150,6 +156,7 @@ const REST_ERROR_MESSAGES: { [R in RestErrorReason]: (params: RestErrorParams<R>
   pipeline_not_found: ({ pipeline, namespace }) => `The namespace ${namespace} has no Pipeline ${pipeline}.`,
   pipelinerun_not_found: ({ pipelineRun, namespace }) =>
     `The namespace ${namespace} has no PipelineRun ${pipelineRun}. The list call gives the PipelineRun names.`,
+  project_not_found: ({ project, namespace }) => `The namespace ${namespace} has no Project ${project}.`,
   task_not_found: ({ task, pipelineRun }) =>
     `The PipelineRun ${pipelineRun} has no Task ${task}. The read call of the PipelineRun gives the Task names.`,
   trigger_template_not_found: ({ triggerTemplate, namespace }) =>
@@ -211,6 +218,12 @@ export function toRestErrorReason(value: unknown): RestErrorReason | undefined {
       return "archive_not_configured";
     case "archive_unreachable":
       return "archive_unreachable";
+    case "branch_ambiguous":
+      return "branch_ambiguous";
+    case "branch_not_found":
+      return "branch_not_found";
+    case "branch_not_ready":
+      return "branch_not_ready";
     case "branch_not_specified":
       return "branch_not_specified";
     case "build_in_progress":
@@ -219,14 +232,10 @@ export function toRestErrorReason(value: unknown): RestErrorReason | undefined {
       return "build_pipeline_not_configured";
     case "build_template_misconfigured":
       return "build_template_misconfigured";
-    case "codebase_branch_ambiguous":
-      return "codebase_branch_ambiguous";
-    case "codebase_branch_not_found":
-      return "codebase_branch_not_found";
-    case "codebase_branch_not_ready":
-      return "codebase_branch_not_ready";
-    case "codebase_not_found":
-      return "codebase_not_found";
+    case "deployment_not_found":
+      return "deployment_not_found";
+    case "environment_not_found":
+      return "environment_not_found";
     case "git_server_not_found":
       return "git_server_not_found";
     case "gitlab_ci_not_supported":
@@ -245,6 +254,8 @@ export function toRestErrorReason(value: unknown): RestErrorReason | undefined {
       return "pipeline_not_found";
     case "pipelinerun_not_found":
       return "pipelinerun_not_found";
+    case "project_not_found":
+      return "project_not_found";
     case "task_not_found":
       return "task_not_found";
     case "trigger_template_not_found":

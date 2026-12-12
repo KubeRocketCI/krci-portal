@@ -334,13 +334,13 @@ describe("POST /rest/v1/pipelineruns/build: input faults", () => {
   it.each([
     [
       "a wrong Project",
-      "codebase_not_found",
+      "project_not_found",
       { codebase: "ghost" },
       "The namespace edp has no Project ghost.",
     ],
     [
       "a wrong Branch",
-      "codebase_branch_not_found",
+      "branch_not_found",
       { branch: "ghost" },
       "The Project my-app has no Branch ghost.",
     ],
@@ -861,7 +861,7 @@ describe("POST /rest/v1/pipelineruns/build: request id and log line", () => {
       "a build is already running for branch 'main' of codebase 'my-app'",
     ],
     [
-      "404 codebase_not_found",
+      "404 project_not_found",
       () => undefined,
       { namespace: "edp", project: "ghost" },
       404,

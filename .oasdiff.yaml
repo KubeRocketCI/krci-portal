@@ -5,6 +5,8 @@ severity-levels: .oasdiff-levels.txt
 # tag: then remove the lines of the changes that the new tag holds, every line
 # for a tag of main, and set err-ignore-base to the new tag.
 # Lines match the message text of OASDIFF_VERSION: check them when it changes.
+# A line "the error envelope removed the tags" is read by
+# scripts/openapi-breaking.sh, not by oasdiff.
 # err-ignore-base: v0.10.0
 err-ignore: .oasdiff-err-ignore.txt
 allow-external-refs: false

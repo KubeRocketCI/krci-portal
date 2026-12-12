@@ -1,0 +1,26 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "error tag rule fixture",
+    "version": "1.0.0"
+  },
+  "paths": {},
+  "components": {
+    "schemas": {
+      "error.NOT_FOUND": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "reason": {
+                "type": "string",
+                "x-krci-reasons": ["invalid_input", "pipelinerun_not_found", "part_not_found"]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

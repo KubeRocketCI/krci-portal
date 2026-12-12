@@ -260,8 +260,28 @@ describe("generated document", () => {
     expect(paramsSchema["x-krci-managed-params"]).toEqual([...BUILD_MANAGED_PARAM_NAMES]);
   });
 
-  it("has the contract version 1.4.0", () => {
-    expect(buildOpenApiDocument(EMPTY_FRAGMENT).info.version).toBe("1.4.0");
+  it("has the contract version 2.0.0", () => {
+    expect(buildOpenApiDocument(EMPTY_FRAGMENT).info.version).toBe("2.0.0");
+  });
+
+  it("lists the Project, Branch, Deployment and Environment tags in each error schema", () => {
+    const schemas = buildOpenApiDocument(EMPTY_FRAGMENT).components?.schemas ?? {};
+    const errorSchemas = Object.entries(schemas).filter(([name]) => name.startsWith("error."));
+
+    expect(errorSchemas.length).toBeGreaterThan(0);
+    for (const [, schema] of errorSchemas) {
+      const reasons = (schema as unknown as RewrittenSchema).properties.error.properties.reason["x-krci-reasons"];
+      expect(reasons).toEqual(
+        expect.arrayContaining([
+          "branch_ambiguous",
+          "branch_not_found",
+          "branch_not_ready",
+          "deployment_not_found",
+          "environment_not_found",
+          "project_not_found",
+        ])
+      );
+    }
   });
 
   it("takes project in the build request and keeps codebase as a deprecated alias, no field required", () => {

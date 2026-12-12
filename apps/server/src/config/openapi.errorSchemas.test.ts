@@ -12,14 +12,14 @@ import {
 import { fromMonorepoRoot } from "@/paths";
 import { restErrorResponse } from "./rest-errors.js";
 
+const documentText = fs.readFileSync(
+  fromMonorepoRoot("packages", "trpc", "api", "openapi.json"),
+  "utf8"
+);
+
 const document: {
   components: { schemas: Record<string, { title?: string }> };
-} = JSON.parse(
-  fs.readFileSync(
-    fromMonorepoRoot("packages", "trpc", "api", "openapi.json"),
-    "utf8"
-  )
-);
+} = JSON.parse(documentText);
 
 /** Mirrors tRPC wrapping a thrown non-TRPCError inside a procedure. */
 const wrapped = (cause: unknown) =>
@@ -64,4 +64,13 @@ describe("error schemas of packages/trpc/api/openapi.json", () => {
       ).toBe(`${body.error.code} error envelope (${status})`);
     }
   );
+
+  it.each([
+    "codebase_not_found",
+    "codebase_branch_not_found",
+    "codebase_branch_ambiguous",
+    "codebase_branch_not_ready",
+  ])("the document does not hold the tag %s of contract version 1", (tag) => {
+    expect(documentText).not.toContain(`"${tag}"`);
+  });
 });

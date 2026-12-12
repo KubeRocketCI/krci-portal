@@ -272,8 +272,10 @@ describe("GET /rest/v1/sca/get", () => {
     });
 
     expect(res.statusCode).toBe(404);
-    const body = res.json<{ reason: string }>();
-    expect(body.reason).toBe("codebase_not_found");
+    expect(res.json()).toEqual({
+      reason: "project_not_found",
+      message: "Codebase 'missing-svc' not found",
+    });
   });
 });
 

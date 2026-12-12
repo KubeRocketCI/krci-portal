@@ -31,14 +31,15 @@ function statusError(status: number): HttpStatusError {
 const SAMPLE_PARAMS: { [R in RestErrorReason]: RestErrorParams<R> } = {
   archive_not_configured: {},
   archive_unreachable: {},
+  branch_ambiguous: { project: "my-app", branch: "main" },
+  branch_not_found: { project: "my-app", branch: "main" },
+  branch_not_ready: { project: "my-app", branch: "main" },
   branch_not_specified: { project: "my-app" },
   build_in_progress: { pipelineRun: "build-main-x1", namespace: "edp" },
   build_pipeline_not_configured: { project: "my-app", branch: "main" },
   build_template_misconfigured: { triggerTemplate: "github-build-template" },
-  codebase_branch_ambiguous: { project: "my-app", branch: "main" },
-  codebase_branch_not_found: { project: "my-app", branch: "main" },
-  codebase_branch_not_ready: { project: "my-app", branch: "main" },
-  codebase_not_found: { project: "my-app", namespace: "edp" },
+  deployment_not_found: { deployment: "my-pipe", namespace: "edp" },
+  environment_not_found: { deployment: "my-pipe", environment: "dev" },
   git_server_not_found: { project: "my-app", gitServer: "github" },
   gitlab_ci_not_supported: { project: "my-app" },
   invalid_input: {
@@ -51,6 +52,7 @@ const SAMPLE_PARAMS: { [R in RestErrorReason]: RestErrorParams<R> } = {
   permission_denied: { verb: "get", namespace: "edp" },
   pipeline_not_found: { pipeline: "build", namespace: "edp" },
   pipelinerun_not_found: { pipelineRun: "build-main-x1", namespace: "edp" },
+  project_not_found: { project: "my-app", namespace: "edp" },
   task_not_found: { task: "compile", pipelineRun: "build-main-x1" },
   trigger_template_not_found: {
     triggerTemplate: "github-build-template",
@@ -260,7 +262,7 @@ describe("restErrorResponse — tRPC errors", () => {
       code: "NOT_FOUND",
       message: SENTINEL,
       cause: {
-        reason: "codebase_not_found",
+        reason: "project_not_found",
         params: { project: "my-app", namespace: "edp" },
       },
     });
@@ -268,9 +270,33 @@ describe("restErrorResponse — tRPC errors", () => {
     expect(restErrorResponse(error)?.body).toEqual({
       error: {
         code: "NOT_FOUND",
-        reason: "codebase_not_found",
+        reason: "project_not_found",
         message: "The namespace edp has no Project my-app.",
       },
+    });
+  });
+
+  it.each([
+    [
+      "deployment_not_found",
+      SAMPLE_PARAMS.deployment_not_found,
+      "The namespace edp has no Deployment my-pipe.",
+    ],
+    [
+      "environment_not_found",
+      SAMPLE_PARAMS.environment_not_found,
+      "The Deployment my-pipe has no Environment dev.",
+    ],
+  ])("sends %s as 404 with its public message", (reason, params, message) => {
+    const error = new TRPCError({
+      code: "NOT_FOUND",
+      message: SENTINEL,
+      cause: { reason, params },
+    });
+
+    expect(restErrorResponse(error)).toMatchObject({
+      status: 404,
+      body: { error: { code: "NOT_FOUND", reason, message } },
     });
   });
 
@@ -280,7 +306,7 @@ describe("restErrorResponse — tRPC errors", () => {
       const error = new TRPCError({
         code: "NOT_FOUND",
         cause: {
-          reason: "codebase_branch_not_found",
+          reason: "branch_not_found",
           params: { project: "my-app", branch },
         },
       });
@@ -295,7 +321,7 @@ describe("restErrorResponse — tRPC errors", () => {
     const error = new TRPCError({
       code: "NOT_FOUND",
       cause: {
-        reason: "codebase_branch_not_found",
+        reason: "branch_not_found",
         params: { project: "my-app", branch: "feature/TICKET-1_fix.v2" },
       },
     });
@@ -314,14 +340,14 @@ describe("restErrorResponse — tRPC errors", () => {
     const error = new TRPCError({
       code: "NOT_FOUND",
       cause: {
-        reason: "codebase_branch_not_found",
+        reason: "branch_not_found",
         params: { project: "my-app", branch },
       },
     });
 
     expect(restErrorResponse(error).body.error).toEqual({
       code: "NOT_FOUND",
-      reason: "codebase_branch_not_found",
+      reason: "branch_not_found",
       message: "Not Found",
     });
   });
@@ -356,12 +382,12 @@ describe("restErrorResponse — tRPC errors", () => {
     const error = new TRPCError({
       code: "NOT_FOUND",
       message: SENTINEL,
-      cause: { reason: "codebase_not_found", params },
+      cause: { reason: "project_not_found", params },
     });
 
     expect(restErrorResponse(error).body.error).toEqual({
       code: "NOT_FOUND",
-      reason: "codebase_not_found",
+      reason: "project_not_found",
       message: "Not Found",
     });
   });
@@ -458,6 +484,14 @@ describe("restErrorResponse — tRPC errors", () => {
       },
     ],
     ["a K8s StatusReason", { source: "k8s", reason: "NotFound" }],
+    [
+      "a tag of contract version 1",
+      {
+        source: "validation",
+        reason: "codebase_not_found",
+        params: { project: "my-app", namespace: "edp" },
+      },
+    ],
   ])("drops a reason outside the public list from %s", (_name, cause) => {
     for (const code of ["NOT_FOUND", "INTERNAL_SERVER_ERROR"] as const) {
       const body = restErrorResponse(

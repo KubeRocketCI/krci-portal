@@ -371,7 +371,7 @@ describe("POST /rest/v1/pipelineruns/build", () => {
       error: {
         code: "NOT_FOUND",
         message: "branch 'ghost' of codebase 'my-app' not found",
-        reason: "codebase_branch_not_found",
+        reason: "branch_not_found",
         params: { project: "my-app", branch: "ghost" },
       },
       payload: { ...BUILD_PAYLOAD, branch: "ghost" },
