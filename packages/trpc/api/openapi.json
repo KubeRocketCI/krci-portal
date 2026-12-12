@@ -3,7 +3,7 @@
   "info": {
     "title": "KubeRocketCI Portal API",
     "description": "Contract rule: a client ignores unknown response fields and accepts an unknown enum value in a response.",
-    "version": "2.2.0"
+    "version": "2.3.0"
   },
   "servers": [
     {
@@ -105,6 +105,339 @@
                     "oidcIssuerUrl",
                     "oidcEnabled"
                   ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/deployments": {
+      "get": {
+        "operationId": "deployment-list",
+        "summary": "List the Deployments of a namespace, sorted by name",
+        "tags": [
+          "deployment"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "namespace",
+            "description": "Default: the default namespace of the Portal.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+              "minLength": 1,
+              "maxLength": 253,
+              "description": "Default: the default namespace of the Portal."
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "description": "The maximum number of items. Default 50.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "description": "The maximum number of items. Default 50."
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "description": "The `nextCursor` of the last answer, with the same filters.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8192,
+              "description": "The `nextCursor` of the last answer, with the same filters."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "namespace": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "projects": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "The names of the Projects that the Deployment deploys."
+                          },
+                          "environments": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "The Environment names in the Deployment, by the order of the Environment, then by name. The PipelineRun list filter `environment` finds the runs of an Environment whose resource name is `<deployment>-<name>`: the name that the Portal gives."
+                          },
+                          "status": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "The status that the platform reports, for example `created`, `in_progress`, `failed`."
+                          },
+                          "message": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "The detailed message of the status."
+                          },
+                          "available": {
+                            "type": "boolean",
+                            "description": "False until the platform has set up the Deployment."
+                          },
+                          "portalUrl": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "Link to the Deployment page. Null when the Portal has no cluster name."
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "namespace",
+                          "description",
+                          "projects",
+                          "environments",
+                          "status",
+                          "message",
+                          "available",
+                          "portalUrl"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "Null at the end of the list."
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_REQUEST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization not provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.FORBIDDEN"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/deployments/{deployment}": {
+      "get": {
+        "operationId": "deployment-get",
+        "summary": "Read one Deployment by its name",
+        "tags": [
+          "deployment"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deployment",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$",
+              "minLength": 1,
+              "maxLength": 253
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "namespace",
+            "description": "Default: the default namespace of the Portal.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+              "minLength": 1,
+              "maxLength": 253,
+              "description": "Default: the default namespace of the Portal."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "namespace": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "projects": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The names of the Projects that the Deployment deploys."
+                    },
+                    "environments": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The Environment names in the Deployment, by the order of the Environment, then by name. The PipelineRun list filter `environment` finds the runs of an Environment whose resource name is `<deployment>-<name>`: the name that the Portal gives."
+                    },
+                    "status": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "The status that the platform reports, for example `created`, `in_progress`, `failed`."
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "The detailed message of the status."
+                    },
+                    "available": {
+                      "type": "boolean",
+                      "description": "False until the platform has set up the Deployment."
+                    },
+                    "portalUrl": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "Link to the Deployment page. Null when the Portal has no cluster name."
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "namespace",
+                    "description",
+                    "projects",
+                    "environments",
+                    "status",
+                    "message",
+                    "available",
+                    "portalUrl"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_REQUEST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization not provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.FORBIDDEN"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.NOT_FOUND"
                 }
               }
             }

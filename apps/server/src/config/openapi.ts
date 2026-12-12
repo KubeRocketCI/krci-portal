@@ -238,6 +238,22 @@ export function registerOpenApi(
   });
 
   // ---------------------------------------------------------------------------
+  // Deployments
+  // ---------------------------------------------------------------------------
+
+  registerProcedureRoute(fastify, {
+    router: appRouter,
+    path: "deployment.list",
+    buildCaller,
+  });
+
+  registerProcedureRoute(fastify, {
+    router: appRouter,
+    path: "deployment.get",
+    buildCaller,
+  });
+
+  // ---------------------------------------------------------------------------
   // Tekton Results
   // ---------------------------------------------------------------------------
 

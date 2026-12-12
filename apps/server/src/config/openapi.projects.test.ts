@@ -5,7 +5,9 @@ import {
   createRestTestApp,
   expectInvalidInput,
   expectNoInternalText,
+  forgedCursors,
   logLineOf,
+  PERMISSION_ADVICE,
   type RestErrorBody,
 } from "./__fixtures__/restTestApp.js";
 
@@ -387,22 +389,11 @@ describe("GET /rest/v1/projects: pages", () => {
     addProjects(3);
     cluster.add(codebaseObject({ name: "app-001", namespace: "team-b" }));
     const { nextCursor } = await page({ limit: "1" });
-    const forged = (cursor: unknown) =>
-      Buffer.from(JSON.stringify(cursor)).toString("base64url");
-    const decoded = JSON.parse(
-      Buffer.from(nextCursor!, "base64url").toString()
-    ) as Record<string, unknown>;
 
     for (const query of [
-      { cursor: "not-a-cursor" },
-      { cursor: nextCursor!.slice(0, -4) },
-      { cursor: forged("app-001") },
-      { cursor: forged({ ...decoded, q: "AAAAAAAAAAAAAAAAAAAAAA" }) },
-      { cursor: forged({ ...decoded, k: ["app-001"] }) },
-      { cursor: forged({ ...decoded, n: 7 }) },
-      { cursor: forged({ ...decoded, n: "a".repeat(254) }) },
-      { cursor: forged({ ...decoded, admin: true }) },
-      { cursor: forged({ v: 1, q: decoded.q, k: 1, l: null, h: null }) },
+      ...forgedCursors(nextCursor!, [["app-001"]]).map((cursor) => ({
+        cursor,
+      })),
       { cursor: nextCursor!, type: "application" },
       { cursor: nextCursor!, search: "app" },
       { cursor: nextCursor!, namespace: "team-b" },
@@ -442,9 +433,7 @@ describe("GET /rest/v1/projects: errors", () => {
     expect((response.json() as RestErrorBody).error).toEqual({
       code: "FORBIDDEN",
       reason: "permission_denied",
-      message:
-        "The Caller has no permission to list Projects in the namespace team-b. " +
-        "A platform administrator gives this permission. A call with the same token fails.",
+      message: `The Caller has no permission to list Projects in the namespace team-b. ${PERMISSION_ADVICE}`,
     });
     expectNoInternalText(response.body);
     expect(logLineOf(logLines, response, "cannot list resource")).toBeDefined();
@@ -594,9 +583,7 @@ describe("GET /rest/v1/projects/:project", () => {
       expect((response.json() as RestErrorBody).error).toEqual({
         code: "FORBIDDEN",
         reason: "permission_denied",
-        message:
-          "The Caller has no permission to get Projects in the namespace edp. " +
-          "A platform administrator gives this permission. A call with the same token fails.",
+        message: `The Caller has no permission to get Projects in the namespace edp. ${PERMISSION_ADVICE}`,
       });
       expectNoInternalText(response.body);
       expect(

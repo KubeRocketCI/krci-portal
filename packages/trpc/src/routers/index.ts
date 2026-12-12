@@ -5,6 +5,7 @@ import { authRouter } from "./auth/index.js";
 import { branchRouter } from "./branch/index.js";
 import { configRouter } from "./config/index.js";
 import { defectDojoRouter } from "./defectDojo/index.js";
+import { deploymentRouter } from "./deployment/index.js";
 import { dependencyTrackRouter } from "./dependencyTrack/index.js";
 import { gitfusionRouter } from "./gitfusion/index.js";
 import { k8sRouter } from "./k8s/index.js";
@@ -31,6 +32,7 @@ export const appRouter = t.router({
   project: projectRouter,
   // After `config` and `k8s`: trpc-to-openapi takes the description of an error status from the first procedure that sends it.
   branch: branchRouter,
+  deployment: deploymentRouter,
   sonarqube: sonarqubeRouter,
   tektonResults: tektonResultsRouter,
 });

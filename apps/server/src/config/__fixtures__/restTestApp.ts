@@ -53,6 +53,32 @@ export function expectInvalidInput(
   });
 }
 
+export const PERMISSION_ADVICE =
+  "A platform administrator gives this permission. A call with the same token fails.";
+
+/** Cursors in the scope of `nextCursor` that its list refuses. `badKeys`: sort keys that the list does not take. */
+export function forgedCursors(
+  nextCursor: string,
+  badKeys: unknown[]
+): string[] {
+  const forged = (cursor: unknown) =>
+    Buffer.from(JSON.stringify(cursor)).toString("base64url");
+  const decoded = JSON.parse(
+    Buffer.from(nextCursor, "base64url").toString()
+  ) as Record<string, unknown>;
+  return [
+    "not-a-cursor",
+    nextCursor.slice(0, -4),
+    forged(decoded.n),
+    forged({ ...decoded, q: "AAAAAAAAAAAAAAAAAAAAAA" }),
+    ...badKeys.map((k) => forged({ ...decoded, k })),
+    forged({ ...decoded, n: 7 }),
+    forged({ ...decoded, n: "a".repeat(254) }),
+    forged({ ...decoded, admin: true }),
+    forged({ v: 1, q: decoded.q, k: 1, l: null, h: null }),
+  ];
+}
+
 export function expectNoInternalText(text: string): void {
   for (const internal of INTERNAL_TEXTS) expect(text).not.toContain(internal);
 }
