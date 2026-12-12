@@ -1,6 +1,8 @@
 import Fastify, { type FastifyInstance } from "fastify";
+import { expect } from "vitest";
 import { mockSession } from "@my-project/trpc/__mocks__/session.js";
 import { registerOpenApi } from "../openapi.js";
+import { ROUTER_OPTIONS } from "../routerOptions.js";
 import { genRequestId, registerServerErrors } from "../serverErrors.js";
 import { createRegisterOpenApiOptions } from "./registerOpenApiOptions.js";
 
@@ -24,6 +26,7 @@ export async function createRestTestApp(
       stream: { write: (line: string) => logLines.push(line) },
     },
     genReqId: genRequestId,
+    routerOptions: ROUTER_OPTIONS,
   });
   registerServerErrors(app);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -35,4 +38,28 @@ export async function createRestTestApp(
   registerOpenApi(app, createRegisterOpenApiOptions());
   await app.ready();
   return { app, logLines };
+}
+
+export function expectInvalidInput(
+  response: { statusCode: number; json: () => unknown },
+  message: string
+): void {
+  expect(response.statusCode).toBe(400);
+  expect((response.json() as RestErrorBody).error).toEqual({
+    code: "BAD_REQUEST",
+    reason: "invalid_input",
+    message,
+  });
+}
+
+export function logLineOf(
+  logLines: string[],
+  response: { headers: Record<string, unknown> },
+  text: string
+): string | undefined {
+  const requestId = response.headers["x-request-id"];
+  expect(requestId).toEqual(expect.any(String));
+  return logLines.find(
+    (line) => line.includes(`"reqId":"${requestId}"`) && line.includes(text)
+  );
 }

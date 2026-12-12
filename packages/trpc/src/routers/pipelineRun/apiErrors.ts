@@ -57,31 +57,26 @@ export function toPublicApiError(error: unknown, ctx: Pick<TRPCContext, "req">, 
   return publicError;
 }
 
-function pipelineRunAccessDenied(
-  verb: AccessVerb,
-  namespace: string,
-  message: string,
-  resource?: AccessResource
-): TRPCError {
+function accessDenied(resource: AccessResource, verb: AccessVerb, namespace: string, message: string): TRPCError {
   return new TRPCError({
     code: "FORBIDDEN",
     message,
-    cause: publicCause("k8s", "permission_denied", { verb, namespace, ...(resource && { resource }) }),
+    cause: publicCause("k8s", "permission_denied", { verb, namespace, resource }),
   });
 }
 
-export async function withPipelineRunAccess<T>(
+export async function withAccess<T>(
+  resource: AccessResource,
   verb: AccessVerb,
   namespace: string,
-  call: () => Promise<T>,
-  resource?: AccessResource
+  call: () => Promise<T>
 ): Promise<T> {
   try {
     return await call();
   } catch (raw) {
     const error = raw instanceof TRPCError ? raw : handleK8sError(raw);
     if (k8sStatusOf(error) === 403) {
-      throw pipelineRunAccessDenied(verb, namespace, error.message, resource);
+      throw accessDenied(resource, verb, namespace, error.message);
     }
     throw error;
   }
@@ -110,6 +105,6 @@ export async function assertPipelineRunAccess(
   }
 
   if (allowed === false) {
-    throw pipelineRunAccessDenied(verb, namespace, `cannot ${verb} PipelineRuns in namespace '${namespace}'`);
+    throw accessDenied("PipelineRuns", verb, namespace, `cannot ${verb} PipelineRuns in namespace '${namespace}'`);
   }
 }

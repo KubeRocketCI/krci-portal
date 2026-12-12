@@ -23,6 +23,7 @@ import {
   logTRPCError,
   registerServerErrors,
 } from "../serverErrors.js";
+import { ROUTER_OPTIONS } from "../routerOptions.js";
 import { maskEnvValue } from "../env-utils";
 import { registerOpenApi } from "../openapi";
 import { registerInternalEventsRoute } from "../internalEvents";
@@ -49,7 +50,7 @@ export class ProductionFastifyServer {
       genReqId: genRequestId,
       logger: true,
       trustProxy: true,
-      routerOptions: { maxParamLength: 5000 },
+      routerOptions: ROUTER_OPTIONS,
       // Node `server.requestTimeout`: the whole request must arrive within
       // 30 s, else 408. Upstream deadlines are per HTTP client (`timeoutMs`)
       // and surface as 504 through `restErrorResponse`.

@@ -11,7 +11,7 @@ import {
 } from "@my-project/shared";
 import type { K8sClient } from "../../clients/k8s/index.js";
 import { rethrowOrHandleK8sError } from "../../routers/k8s/utils/handleK8sError/index.js";
-import { withPipelineRunAccess } from "../../routers/pipelineRun/apiErrors.js";
+import { withAccess } from "../../routers/pipelineRun/apiErrors.js";
 import { getResourceOrUndefined, listCompleteOrThrow } from "../../routers/pipelineRun/lookup.js";
 
 export type LiveStoreClient = Pick<K8sClient, "getResource" | "listResource" | "listAllResources">;
@@ -36,7 +36,7 @@ export function getLiveRun(
   namespace: string,
   name: string
 ): Promise<PipelineRun | undefined> {
-  return withPipelineRunAccess("get", namespace, () =>
+  return withAccess("PipelineRuns", "get", namespace, () =>
     getResourceOrUndefined(
       async () => (await k8sClient.getResource(k8sPipelineRunConfig, name, namespace)) as PipelineRun
     )
@@ -52,7 +52,7 @@ export async function findBuildInProgress(
   namespace: string,
   codebaseBranchName: string
 ): Promise<PipelineRun | undefined> {
-  const runs = await withPipelineRunAccess("list", namespace, () =>
+  const runs = await withAccess("PipelineRuns", "list", namespace, () =>
     listCompleteOrThrow<PipelineRun>(
       k8sClient,
       k8sPipelineRunConfig,
@@ -80,17 +80,13 @@ export async function createLiveRun(
  */
 export async function listLiveTaskRuns(k8sClient: LiveStoreClient, run: PipelineRun): Promise<TaskRun[]> {
   const namespace = run.metadata.namespace ?? "";
-  const taskRuns = await withPipelineRunAccess(
-    "list",
-    namespace,
-    () =>
-      listCompleteOrThrow<TaskRun>(
-        k8sClient,
-        k8sTaskRunConfig,
-        namespace,
-        `${taskRunLabels.parentPipelineRun}=${run.metadata.name}`
-      ),
-    "TaskRuns"
+  const taskRuns = await withAccess("TaskRuns", "list", namespace, () =>
+    listCompleteOrThrow<TaskRun>(
+      k8sClient,
+      k8sTaskRunConfig,
+      namespace,
+      `${taskRunLabels.parentPipelineRun}=${run.metadata.name}`
+    )
   );
   return taskRuns.filter((taskRun) =>
     (taskRun.metadata.ownerReferences ?? []).some((owner) => owner.uid === run.metadata.uid)

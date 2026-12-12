@@ -61,7 +61,7 @@ export const ACCESS_VERBS = ["list", "get", "create"] as const;
 
 export type AccessVerb = (typeof ACCESS_VERBS)[number];
 
-const ACCESS_RESOURCES = ["PipelineRuns", "TaskRuns"] as const;
+const ACCESS_RESOURCES = ["PipelineRuns", "Projects", "TaskRuns"] as const;
 
 export type AccessResource = (typeof ACCESS_RESOURCES)[number];
 
@@ -90,7 +90,7 @@ const REST_ERROR_PARAMS = {
   malformed_trigger_template_label: z.object({ pipeline: publicName }).strict(),
   managed_param_override: z.object({ param: publicName }).strict(),
   permission_denied: z
-    .object({ verb: z.enum(ACCESS_VERBS), namespace: publicName, resource: z.enum(ACCESS_RESOURCES).optional() })
+    .object({ verb: z.enum(ACCESS_VERBS), namespace: publicName, resource: z.enum(ACCESS_RESOURCES) })
     .strict(),
   pipeline_not_found: z.object({ pipeline: publicName, namespace: publicName }).strict(),
   pipelinerun_not_found: z.object({ pipelineRun: publicName, namespace: publicName }).strict(),
@@ -150,7 +150,7 @@ const REST_ERROR_MESSAGES: { [R in RestErrorReason]: (params: RestErrorParams<R>
     "A platform administrator corrects the label.",
   managed_param_override: ({ param }) =>
     `The parameter ${param} comes from the Project and the Branch. Remove it from the request.`,
-  permission_denied: ({ verb, namespace, resource = "PipelineRuns" }) =>
+  permission_denied: ({ verb, namespace, resource }) =>
     `The Caller has no permission to ${verb} ${resource} in the namespace ${namespace}. ` +
     "A platform administrator gives this permission. A call with the same token fails.",
   pipeline_not_found: ({ pipeline, namespace }) => `The namespace ${namespace} has no Pipeline ${pipeline}.`,

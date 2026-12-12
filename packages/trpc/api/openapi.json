@@ -3,7 +3,7 @@
   "info": {
     "title": "KubeRocketCI Portal API",
     "description": "Contract rule: a client ignores unknown response fields and accepts an unknown enum value in a response.",
-    "version": "2.0.0"
+    "version": "2.1.0"
   },
   "servers": [
     {
@@ -2490,6 +2490,423 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/error.SERVICE_UNAVAILABLE"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects": {
+      "get": {
+        "operationId": "project-list",
+        "summary": "List the Projects of a namespace, sorted by name",
+        "tags": [
+          "project"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "namespace",
+            "description": "Default: the default namespace of the Portal.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+              "minLength": 1,
+              "maxLength": 253,
+              "description": "Default: the default namespace of the Portal."
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "description": "The exact Project type.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "application",
+                "autotest",
+                "library",
+                "infrastructure",
+                "system"
+              ],
+              "description": "The exact Project type."
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "description": "A part of the Project name: letters, digits, hyphens and dots. Not case-sensitive.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9.-]+$",
+              "minLength": 1,
+              "maxLength": 253,
+              "description": "A part of the Project name: letters, digits, hyphens and dots. Not case-sensitive."
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "description": "The maximum number of items. Default 50.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "description": "The maximum number of items. Default 50."
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "description": "The `nextCursor` of the last answer, with the same filters.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8192,
+              "description": "The `nextCursor` of the last answer, with the same filters."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "namespace": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "The value that the list filter `type` takes."
+                          },
+                          "language": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "buildTool": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "framework": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "gitServer": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "The name of the Git server that holds the repository."
+                          },
+                          "gitUrl": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "The web address of the repository. Null until the platform sets it."
+                          },
+                          "defaultBranch": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "The Git branch name of the default Branch."
+                          },
+                          "ciTool": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "`tekton` or `gitlab`. The build call starts a build only for `tekton`."
+                          },
+                          "versioningType": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "status": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "The status that the platform reports, for example `created`, `in_progress`, `failed`."
+                          },
+                          "message": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "The detailed message of the status."
+                          },
+                          "available": {
+                            "type": "boolean",
+                            "description": "False until the platform has set up the Project."
+                          },
+                          "portalUrl": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "namespace",
+                          "type",
+                          "language",
+                          "buildTool",
+                          "framework",
+                          "gitServer",
+                          "gitUrl",
+                          "defaultBranch",
+                          "ciTool",
+                          "versioningType",
+                          "status",
+                          "message",
+                          "available",
+                          "portalUrl"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "Null at the end of the list."
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_REQUEST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization not provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.FORBIDDEN"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{project}": {
+      "get": {
+        "operationId": "project-get",
+        "summary": "Read one Project by its name",
+        "tags": [
+          "project"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$",
+              "minLength": 1,
+              "maxLength": 253
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "namespace",
+            "description": "Default: the default namespace of the Portal.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+              "minLength": 1,
+              "maxLength": 253,
+              "description": "Default: the default namespace of the Portal."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "namespace": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "The value that the list filter `type` takes."
+                    },
+                    "language": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "buildTool": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "framework": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "gitServer": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "The name of the Git server that holds the repository."
+                    },
+                    "gitUrl": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "The web address of the repository. Null until the platform sets it."
+                    },
+                    "defaultBranch": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "The Git branch name of the default Branch."
+                    },
+                    "ciTool": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "`tekton` or `gitlab`. The build call starts a build only for `tekton`."
+                    },
+                    "versioningType": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "status": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "The status that the platform reports, for example `created`, `in_progress`, `failed`."
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "The detailed message of the status."
+                    },
+                    "available": {
+                      "type": "boolean",
+                      "description": "False until the platform has set up the Project."
+                    },
+                    "portalUrl": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "namespace",
+                    "type",
+                    "language",
+                    "buildTool",
+                    "framework",
+                    "gitServer",
+                    "gitUrl",
+                    "defaultBranch",
+                    "ciTool",
+                    "versioningType",
+                    "status",
+                    "message",
+                    "available",
+                    "portalUrl"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_REQUEST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization not provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.FORBIDDEN"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.NOT_FOUND"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
                 }
               }
             }

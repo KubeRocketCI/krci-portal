@@ -1,5 +1,6 @@
 import { getStageResourceName, isSafeCELStringContent, reviewRunHistorySchema } from "@my-project/shared";
 import { z } from "zod";
+import { cursorInputSchema, limitInputSchema, nextCursorSchema } from "../utils/collection/index.js";
 import { optionalNamespaceSchema } from "./pipelineRunNamespace.js";
 import { pipelineRunObjectSchema, pipelineRunStatusSchema } from "./pipelineRunObject.js";
 import { MAX_LABEL_VALUE_LENGTH, tektonInputSchemas } from "./tektonInput.js";
@@ -52,19 +53,8 @@ export const pipelineRunListInputSchema = z
     status: pipelineRunStatusSchema.optional(),
     deployment: labelName.optional(),
     environment: labelName.describe("The Environment name in the Deployment. Needs `deployment`.").optional(),
-    limit: z
-      .number()
-      .int()
-      .min(1)
-      .max(PIPELINE_RUN_LIST_MAX_LIMIT)
-      .default(PIPELINE_RUN_LIST_DEFAULT_LIMIT)
-      .describe(`The maximum number of items. Default ${PIPELINE_RUN_LIST_DEFAULT_LIMIT}.`),
-    cursor: z
-      .string()
-      .min(1)
-      .max(8192)
-      .describe("The `nextCursor` of the last answer, with the same filters.")
-      .optional(),
+    limit: limitInputSchema(PIPELINE_RUN_LIST_DEFAULT_LIMIT, PIPELINE_RUN_LIST_MAX_LIMIT),
+    cursor: cursorInputSchema,
   })
   .strict()
   .superRefine((input, ctx) => {
@@ -94,7 +84,7 @@ export const pipelineRunListSchema = z.object({
         "With `project`, `changeNumber` and type `review`, the run of a Revision is the item with its head SHA " +
         "in `commitSha`. An empty list has two causes: the run does not exist yet, or a filter value is wrong."
     ),
-  nextCursor: z.string().nullable().describe("Null at the end of the list."),
+  nextCursor: nextCursorSchema,
   archive: reviewRunHistorySchema.describe(
     "The state of the run history. With `notConfigured` or `unreachable`, the items are the live runs only."
   ),

@@ -23,6 +23,7 @@ import {
   logTRPCError,
   registerServerErrors,
 } from "../serverErrors.js";
+import { ROUTER_OPTIONS } from "../routerOptions.js";
 import { maskEnvValue } from "../env-utils";
 import { registerOpenApi } from "../openapi";
 import { registerInternalEventsRoute } from "../internalEvents";
@@ -48,7 +49,7 @@ export class LocalFastifyServer {
       genReqId: genRequestId,
       // A 5xx response carries the status phrase only; its error is on this log.
       logger: { level: "error" },
-      routerOptions: { maxParamLength: 5000 },
+      routerOptions: ROUTER_OPTIONS,
       // Same Node `server.requestTimeout` as production.
       requestTimeout: 30_000,
     });

@@ -138,6 +138,14 @@ _Avoid_: agent (for the image)
 The Claude model an agent runs with: the dispatcher's `AGENT_MODEL`, copied into the actor template at actor create; an actor keeps the model it was created with.
 _Avoid_: profile model, LLM, model (alone)
 
+### Source
+
+Terms shared with `krci-mcp-server/GLOSSARY.md`.
+
+**Project**:
+A unit of source code that KubeRocketCI builds and deploys: one Codebase resource, identified by its namespace and its name. A library and a service are both Projects.
+_Avoid_: Codebase (the Kubernetes resource name only), repository, application, component
+
 ### PipelineRuns
 
 Terms shared with `krci-mcp-server/GLOSSARY.md`.
