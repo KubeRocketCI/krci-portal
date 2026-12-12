@@ -260,7 +260,7 @@ describe("generated document", () => {
     expect(paramsSchema["x-krci-managed-params"]).toEqual([...BUILD_MANAGED_PARAM_NAMES]);
   });
 
-  it("gives each Project and Branch route the error envelope of each status that it sends", () => {
+  it("gives each Project, Branch and Deployment route the error envelope of each status that it sends", () => {
     const doc = generate();
     const errorSchemas = (path: string) =>
       Object.fromEntries(
@@ -287,21 +287,39 @@ describe("generated document", () => {
       ...itemErrors,
       "409": "#/components/schemas/error.CONFLICT",
     });
+    expect(errorSchemas("/v1/deployments")).toEqual(listErrors);
+    expect(errorSchemas("/v1/deployments/{deployment}")).toEqual(itemErrors);
+  });
+
+  const parametersOf = (path: string) =>
+    generate().paths?.[path]?.get?.parameters as unknown as {
+      name: string;
+      in: string;
+      required?: boolean;
+      schema: Record<string, unknown>;
+    }[];
+
+  const inputsOf = (path: string) =>
+    parametersOf(path)
+      .map(({ name, in: place, required }) => `${place} ${name}${required ? " required" : ""}`)
+      .sort();
+
+  it("states the inputs of the Deployment routes: the Deployment in the path, no filter, the limit of each collection", () => {
+    const limit = parametersOf("/v1/deployments").find(({ name }) => name === "limit");
+
+    expect(inputsOf("/v1/deployments")).toEqual(["query cursor", "query limit", "query namespace"]);
+    expect(limit?.schema).toMatchObject({ type: "integer", minimum: 1, maximum: 100, default: 50 });
+    expect(inputsOf("/v1/deployments/{deployment}")).toEqual(["path deployment required", "query namespace"]);
   });
 
   it("states the inputs of the Branch routes: the Project and the Branch in the path, no filter", () => {
-    const parameters = (path: string) =>
-      (generate().paths?.[path]?.get?.parameters as unknown as { name: string; in: string; required?: boolean }[]).map(
-        ({ name, in: place, required }) => `${place} ${name}${required ? " required" : ""}`
-      );
-
-    expect(parameters("/v1/projects/{project}/branches").sort()).toEqual([
+    expect(inputsOf("/v1/projects/{project}/branches")).toEqual([
       "path project required",
       "query cursor",
       "query limit",
       "query namespace",
     ]);
-    expect(parameters("/v1/projects/{project}/branches/{branch}").sort()).toEqual([
+    expect(inputsOf("/v1/projects/{project}/branches/{branch}")).toEqual([
       "path branch required",
       "path project required",
       "query namespace",
@@ -309,11 +327,7 @@ describe("generated document", () => {
   });
 
   it("states the inputs of the Project list: limit with default 50 and range 1 to 100, the Project types", () => {
-    const parameters = generate().paths?.["/v1/projects"]?.get?.parameters as unknown as {
-      name: string;
-      required?: boolean;
-      schema: Record<string, unknown>;
-    }[];
+    const parameters = parametersOf("/v1/projects");
     const limit = parameters.find(({ name }) => name === "limit");
 
     expect(parameters.map(({ name }) => name).sort()).toEqual(["cursor", "limit", "namespace", "search", "type"]);

@@ -10,7 +10,9 @@ import {
   createRestTestApp,
   expectInvalidInput,
   expectNoInternalText,
+  forgedCursors,
   logLineOf,
+  PERMISSION_ADVICE,
   type RestErrorBody,
 } from "./__fixtures__/restTestApp.js";
 
@@ -111,9 +113,6 @@ function addGoApp(main: Partial<CodebaseBranchFixture> = {}) {
     })
   );
 }
-
-const PERMISSION_ADVICE =
-  "A platform administrator gives this permission. A call with the same token fails.";
 
 describe("GET /rest/v1/projects/:project/branches", () => {
   it("gives the Branches of the Project, sorted by the Git branch name, with no total count", async () => {
@@ -617,21 +616,12 @@ describe("GET /rest/v1/projects/:project/branches: pages", () => {
       query: { limit: "1" },
     });
     const projectsCursor = (projects.json() as ListBody).nextCursor!;
-    const forged = (cursor: unknown) =>
-      Buffer.from(JSON.stringify(cursor)).toString("base64url");
-    const decoded = JSON.parse(
-      Buffer.from(nextCursor!, "base64url").toString()
-    ) as Record<string, unknown>;
 
     for (const [project, query] of [
-      ["go-app", { cursor: "not-a-cursor" }],
-      ["go-app", { cursor: nextCursor!.slice(0, -4) }],
+      ...forgedCursors(nextCursor!, [[], [7], ["main", "main"]]).map(
+        (cursor) => ["go-app", { cursor }]
+      ),
       ["go-app", { cursor: projectsCursor }],
-      ["go-app", { cursor: forged({ ...decoded, k: [] }) }],
-      ["go-app", { cursor: forged({ ...decoded, k: [7] }) }],
-      ["go-app", { cursor: forged({ ...decoded, k: ["main", "main"] }) }],
-      ["go-app", { cursor: forged({ ...decoded, n: "a".repeat(254) }) }],
-      ["go-app", { cursor: forged({ ...decoded, admin: true }) }],
       ["go-app", { cursor: nextCursor!, namespace: "team-b" }],
       ["java-lib", { cursor: nextCursor! }],
     ] as [string, Record<string, string>][]) {

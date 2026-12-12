@@ -13,3 +13,8 @@ export function projectPageUrl(portalUrl: string, namespace: string, project: st
   const url = portalPageUrl(portalUrl, "projects", namespace, project);
   return url && tab ? `${url}?tab=${tab}` : url;
 }
+
+/** The client route `PATH_CDPIPELINE_DETAILS_FULL`. */
+export function deploymentPageUrl(portalUrl: string, namespace: string, deployment: string): string | null {
+  return portalPageUrl(portalUrl, "cdpipelines", namespace, deployment);
+}

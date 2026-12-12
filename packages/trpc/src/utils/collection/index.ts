@@ -58,32 +58,47 @@ function compareKeys(a: SortKey, b: SortKey): number {
   return 0;
 }
 
+/** The resource name ends the order: it is unique in a namespace, so no two rows have one place. */
+const comparePlaces = (a: Place, b: Place) => compareKeys(a.k, b.k) || compareNames(a.n, b.n);
+
+function placedInOrder<Row extends Named, Key extends SortKey>(
+  { sortKey }: CollectionOrder<Row, Key>,
+  rows: readonly Row[]
+): { row: Row; place: Place }[] {
+  return rows
+    .map((row) => ({ row, place: { k: sortKey?.of(row) ?? [], n: row.metadata.name } }))
+    .sort((a, b) => comparePlaces(a.place, b.place));
+}
+
+/** The rows in the order of the pages of `collectionPager`. */
+export function inCollectionOrder<Row extends Named, Key extends SortKey>(
+  order: CollectionOrder<Row, Key>,
+  rows: readonly Row[]
+): Row[] {
+  return placedInOrder(order, rows).map(({ row }) => row);
+}
+
 /**
- * The resource name ends the order: it is unique in a namespace, so no two rows have one place.
  * The cursor is the place of the last row, not an offset: rows can come or go between two calls.
  * `scope`: each value that selects the rows (namespace, parent, filters).
  * Call it before the Kubernetes read: it throws `invalid_input` for a cursor of another list.
  */
 export function collectionPager<Row extends Named, Key extends SortKey>(
-  { collection, sortKey }: CollectionOrder<Row, Key>,
+  order: CollectionOrder<Row, Key>,
   { limit, cursor }: { limit: number; cursor?: string },
   scope: Record<string, unknown>
 ): { pageOf: (rows: readonly Row[]) => { rows: Row[]; nextCursor: string | null } } {
-  const cursorScope = { ...scope, collection };
-  const keySchema: z.ZodType<SortKey> = sortKey?.schema ?? z.tuple([]);
+  const cursorScope = { ...scope, collection: order.collection };
+  const keySchema: z.ZodType<SortKey> = order.sortKey?.schema ?? z.tuple([]);
   const codec = listCursorCodec<Place>(
     z.object({ k: keySchema, n: z.string().max(K8S_RESOURCE_NAME_MAX_LENGTH) }).strict()
   );
   const after = cursor === undefined ? undefined : codec.decode(cursor, cursorScope);
-  const placeOf = (row: Row): Place => ({ k: sortKey?.of(row) ?? [], n: row.metadata.name });
-  const compare = (a: Place, b: Place) => compareKeys(a.k, b.k) || compareNames(a.n, b.n);
 
   return {
     pageOf: (rows) => {
-      const placed = rows.map((row) => ({ row, place: placeOf(row) }));
-      const rest = (after === undefined ? placed : placed.filter(({ place }) => compare(place, after) > 0)).sort(
-        (a, b) => compare(a.place, b.place)
-      );
+      const placed = placedInOrder(order, rows);
+      const rest = after === undefined ? placed : placed.filter(({ place }) => comparePlaces(place, after) > 0);
       const page = rest.slice(0, limit);
       const last = page.at(-1);
       return {

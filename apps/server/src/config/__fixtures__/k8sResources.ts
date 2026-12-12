@@ -1,3 +1,4 @@
+import { getStageResourceName, stageLabels } from "@my-project/shared";
 import { k8sApiError } from "@my-project/trpc/__mocks__/k8sApiError.js";
 import { matchesSelector } from "./labelSelector.js";
 import type { Json, K8sMock } from "./pipelineRunStores.js";
@@ -47,6 +48,8 @@ const byName = (a: KubeObject, b: KubeObject) =>
 export class FakeResources {
   callerHasRbac = true;
   forbiddenKinds = new Set<string>();
+  /** A list of the kind: its first item and a `continue` token, as a list read with a `limit`. */
+  truncatedKinds = new Set<string>();
   faultStatus: number | undefined;
   private objects: KubeObject[] = [];
 
@@ -90,11 +93,14 @@ export class FakeResources {
               matchesSelector(object.metadata.labels, selector)
           )
           .sort(byName);
+        const truncated = this.truncatedKinds.has(config.kind);
         return {
           apiVersion: `${config.group}/v1`,
           kind: `${config.kind}List`,
-          items: structuredClone(items),
-          metadata: { continue: "" },
+          items: structuredClone(truncated ? items.slice(0, 1) : items),
+          metadata: {
+            continue: truncated ? "eyJ2IjoibWV0YS5rOHMuaW8vdjEifQ" : "",
+          },
         };
       }
     );
@@ -180,6 +186,133 @@ export function codebaseObject(codebase: CodebaseFixture): Json {
             git: "templates_pushed",
             gitWebUrl: `https://git.example.com/team/${codebase.name}`,
             lastTimeUpdated: "2026-12-10T09:18:11Z",
+            result: "success",
+            status: "created",
+            username: "system",
+            value: "active",
+          },
+        }),
+  };
+}
+
+export interface CDPipelineFixture {
+  name: string;
+  namespace?: string;
+  applications?: string[];
+  /** No value: the field is absent, as the operator CRD has `omitempty`. */
+  description?: string;
+  /** `null`: a CDPipeline just after create; the operator has not set a status yet. */
+  status?: Json | null;
+}
+
+export function cdPipelineObject(cdPipeline: CDPipelineFixture): Json {
+  const applications = cdPipeline.applications ?? ["go-app"];
+  return {
+    apiVersion: "v2.edp.epam.com/v1",
+    kind: "CDPipeline",
+    metadata: {
+      name: cdPipeline.name,
+      namespace: cdPipeline.namespace ?? "edp",
+      uid: `uid-${cdPipeline.name}`,
+      creationTimestamp: "2026-12-11T09:30:41Z",
+      finalizers: ["edp.epam.com/ownedStages"],
+    },
+    spec: {
+      applications,
+      applicationsToPromote: applications,
+      deploymentType: "container",
+      ...(cdPipeline.description === undefined
+        ? {}
+        : { description: cdPipeline.description }),
+      inputDockerStreams: applications.map((app) => `${app}-main`),
+      name: cdPipeline.name,
+    },
+    ...(cdPipeline.status === null
+      ? {}
+      : {
+          status: cdPipeline.status ?? {
+            action: "setup_initial_structure",
+            available: true,
+            last_time_updated: "2026-12-11T09:30:42Z",
+            result: "success",
+            status: "created",
+            username: "system",
+            value: "active",
+          },
+        }),
+  };
+}
+
+export interface StageFixture {
+  deployment: string;
+  environment: string;
+  order: number;
+  namespace?: string;
+  /** No value: the name that the Portal gives. */
+  resourceName?: string;
+  /** No value: the label names `deployment`. `null`: no labels, a manifest before the operator reconciles it. */
+  labelDeployment?: string | null;
+  /** `null`: a Stage just after create; the operator has not set a status yet. */
+  status?: Json | null;
+}
+
+export function stageObject(stage: StageFixture): Json {
+  const name =
+    stage.resourceName ??
+    getStageResourceName(stage.deployment, stage.environment);
+  const labelDeployment =
+    stage.labelDeployment === undefined
+      ? stage.deployment
+      : stage.labelDeployment;
+  return {
+    apiVersion: "v2.edp.epam.com/v1",
+    kind: "Stage",
+    metadata: {
+      name,
+      namespace: stage.namespace ?? "edp",
+      uid: `uid-${name}`,
+      creationTimestamp: "2026-12-11T09:30:41Z",
+      finalizers: ["envLabelDeletion"],
+      ...(labelDeployment === null
+        ? {}
+        : { labels: { [stageLabels.cdPipeline]: labelDeployment } }),
+      ownerReferences: [
+        {
+          apiVersion: "v2.edp.epam.com/v1",
+          blockOwnerDeletion: true,
+          controller: true,
+          kind: "CDPipeline",
+          name: stage.deployment,
+          uid: `uid-${stage.deployment}`,
+        },
+      ],
+    },
+    spec: {
+      cdPipeline: stage.deployment,
+      clusterName: "in-cluster",
+      description: `${stage.environment} environment`,
+      name: stage.environment,
+      namespace: `edp-${name}`,
+      order: stage.order,
+      qualityGates: [
+        {
+          autotestName: null,
+          branchName: null,
+          qualityGateType: "manual",
+          stepName: "manual",
+        },
+      ],
+      source: { library: {}, type: "default" },
+      triggerTemplate: "deploy",
+      triggerType: "Manual",
+    },
+    ...(stage.status === null
+      ? {}
+      : {
+          status: stage.status ?? {
+            action: "accept_cd_stage_registration",
+            available: true,
+            last_time_updated: "2026-12-11T09:31:12Z",
             result: "success",
             status: "created",
             username: "system",

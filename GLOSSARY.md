@@ -150,6 +150,14 @@ _Avoid_: Codebase (the Kubernetes resource name only), repository, application, 
 A Git branch of a Project that KubeRocketCI builds: one CodebaseBranch resource, identified by its Project and its Git branch name. The name of the resource does not identify it.
 _Avoid_: CodebaseBranch (the Kubernetes resource name only), codebase branch, ref
 
+### Delivery
+
+Terms shared with `krci-mcp-server/GLOSSARY.md`.
+
+**Deployment**:
+A set of Projects that KubeRocketCI deploys together through a sequence of Environments: one CDPipeline resource, identified by its namespace and its name. Its Environments are the Stage resources whose `spec.cdPipeline` names it. Not a Kubernetes Deployment.
+_Avoid_: CDPipeline (the Kubernetes resource name only), CD pipeline, release
+
 ### PipelineRuns
 
 Terms shared with `krci-mcp-server/GLOSSARY.md`.
