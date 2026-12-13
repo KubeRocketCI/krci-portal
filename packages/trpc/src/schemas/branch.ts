@@ -15,8 +15,21 @@ export const branchObjectSchema = z.object({
   securityPipeline: text,
   lastSuccessfulBuild: text.describe("Build number. Null before the first successful build."),
   status: statusSchema,
-  message: statusMessageSchema,
-  available: z.boolean().describe("True when the status is `created`. The build call starts a build only then."),
+  message: statusMessageSchema.describe(
+    "The detailed message of the status. For a stale Branch with the status `created`: the message of the `Stale` condition, " +
+      "null with no `Stale` condition."
+  ),
+  available: z
+    .boolean()
+    .describe(
+      "True when the status is `created` and the Branch is not stale. The build call starts a build only then."
+    ),
+  stale: z
+    .boolean()
+    .describe(
+      "True when the codebase operator did not find the Git branch in the Git repository at its last check. " +
+        "False for the default Branch of the Project: the operator does not check it."
+    ),
   portalUrl: text.describe("Link to the Branches tab of the Project page. Null when the Portal has no cluster name."),
 });
 

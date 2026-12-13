@@ -46,6 +46,11 @@ describe("restErrorMessage", () => {
       "branch_not_ready",
       "The Branch main of the Project my-app is not ready. A build can start when the status of the Branch is created.",
     ],
+    [
+      "branch_stale",
+      "The codebase operator did not find the Git branch main in the Git repository of the Project my-app at its last check. " +
+        "After a push of the Git branch, a build can start at the next check. A restart of the codebase operator starts a check.",
+    ],
   ] as const)("gives the text of %s", (reason, message) => {
     expect(restErrorMessage(reason, params)).toBe(message);
   });

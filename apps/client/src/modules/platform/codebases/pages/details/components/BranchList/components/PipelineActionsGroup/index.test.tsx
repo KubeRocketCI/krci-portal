@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   triggerGitLabPipeline: vi.fn(),
   openDialog: vi.fn(),
   ciTool: "tekton",
+  defaultBranch: "main",
   create: { allowed: true, reason: "" },
 }));
 
@@ -26,7 +27,13 @@ vi.mock("@/modules/platform/codebases/pages/details/hooks/data", () => {
     useCodebaseWatch: () =>
       watch({
         metadata: { name: "my-app", namespace: "edp" },
-        spec: { ciTool: mocks.ciTool, gitServer: "github", gitUrlPath: "/org/my-app", buildTool: "go" },
+        spec: {
+          ciTool: mocks.ciTool,
+          defaultBranch: mocks.defaultBranch,
+          gitServer: "github",
+          gitUrlPath: "/org/my-app",
+          buildTool: "go",
+        },
       }),
     useGitServerWatch: () =>
       watch({
@@ -93,6 +100,7 @@ describe("PipelineActionsGroup", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.ciTool = "tekton";
+    mocks.defaultBranch = "main";
     mocks.create = { allowed: true, reason: "" };
   });
 
@@ -112,6 +120,39 @@ describe("PipelineActionsGroup", () => {
       expect(buttons[buttons.length - 1]).toBeDisabled();
     }
   );
+
+  const STALE_BRANCH = {
+    ...BRANCH,
+    status: {
+      status: "created",
+      conditions: [{ type: "Stale", status: "True", message: "Branch was not found in the git repository" }],
+    },
+  } as unknown as CodebaseBranch;
+
+  it.each(["tekton", "gitlab"])(
+    "a %s Project: a stale Branch gets a disabled Build and menu, with the message of the Stale condition",
+    async (ciTool) => {
+      mocks.ciTool = ciTool;
+      render(<PipelineActionsGroup codebaseBranch={STALE_BRANCH} />);
+
+      const build = screen.getByRole("button", { name: /build/i });
+      const buttons = screen.getAllByRole("button");
+      expect(build).toBeDisabled();
+      expect(buttons[buttons.length - 1]).toBeDisabled();
+
+      await userEvent.hover(build.parentElement!);
+      expect((await screen.findAllByText("Branch was not found in the git repository")).length).toBeGreaterThan(0);
+    }
+  );
+
+  it("the default Branch with the stale mark keeps the Build: the codebase operator does not check it", () => {
+    mocks.defaultBranch = "feature/login";
+    render(<PipelineActionsGroup codebaseBranch={STALE_BRANCH} />);
+
+    const buttons = screen.getAllByRole("button");
+    expect(screen.getByRole("button", { name: /build/i })).toBeEnabled();
+    expect(buttons[buttons.length - 1]).toBeEnabled();
+  });
 
   it("the plain Build starts the build through the build procedure with the Project and the Git branch", async () => {
     render(<PipelineActionsGroup codebaseBranch={BRANCH} />);

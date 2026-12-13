@@ -1,5 +1,6 @@
-import { CodebaseBranch } from "@my-project/shared";
+import { Codebase, CodebaseBranch } from "@my-project/shared";
 
 export interface StaleBadgeProps {
+  codebase: Codebase;
   codebaseBranch: CodebaseBranch;
 }
