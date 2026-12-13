@@ -14,7 +14,7 @@ const BRANCH = "main";
 const CODEBASE_BRANCH_NAME = "my-app-main-a1b2c";
 const BUILD_PIPELINE = "github-maven-app-build-default";
 
-const BRANCH_SELECTOR = `app.edp.epam.com/codebaseName=${CODEBASE}`;
+const BRANCH_SELECTOR = `app.edp.epam.com/codebase=${CODEBASE}`;
 const RUN_SELECTOR = `app.edp.epam.com/pipelinetype=build,app.edp.epam.com/codebasebranch=${CODEBASE_BRANCH_NAME}`;
 
 const makeCodebase = () => ({
@@ -37,7 +37,7 @@ const makeCodebaseBranch = () => ({
   metadata: {
     name: CODEBASE_BRANCH_NAME,
     namespace: NAMESPACE,
-    labels: { "app.edp.epam.com/codebaseName": CODEBASE },
+    labels: { "app.edp.epam.com/codebase": CODEBASE },
   },
   spec: { branchName: BRANCH, codebaseName: CODEBASE, pipelines: { build: BUILD_PIPELINE } },
   status: { status: "created" },

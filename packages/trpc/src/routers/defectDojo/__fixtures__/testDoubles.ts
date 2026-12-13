@@ -406,7 +406,7 @@ export function makeBranch(branchName: string, codebase = DEMO_CODEBASE, namespa
     metadata: {
       name: `${codebase}-${branchName.replaceAll("/", "-")}`,
       namespace,
-      labels: { "app.edp.epam.com/codebaseName": codebase },
+      labels: { "app.edp.epam.com/codebase": codebase },
     },
     spec: { branchName, codebaseName: codebase },
   };

@@ -105,7 +105,7 @@ const BRANCH = {
   metadata: {
     name: "my-app-main-a1b2c",
     namespace: "edp",
-    labels: { "app.edp.epam.com/codebaseName": "my-app" },
+    labels: { "app.edp.epam.com/codebase": "my-app" },
   },
   spec: {
     branchName: "main",

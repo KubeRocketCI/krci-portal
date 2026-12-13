@@ -10,7 +10,7 @@ export const NAMES = {
   FROM_TYPE: "fromType",
   RELEASE: "release",
   VERSION: "version",
-  CODEBASE_NAME_LABEL: "codebaseNameLabel",
+  CODEBASE_LABEL: "codebaseLabel",
   BUILD_PIPELINE: "buildPipeline",
   REVIEW_PIPELINE: "reviewPipeline",
   SECURITY_PIPELINE: "securityPipeline",
@@ -67,8 +67,8 @@ export const CODEBASE_BRANCH_FORM_NAMES = {
     name: NAMES.SECURITY_PIPELINE,
     path: ["spec", "pipelines", "security"],
   },
-  [NAMES.CODEBASE_NAME_LABEL]: {
-    name: NAMES.CODEBASE_NAME_LABEL,
+  [NAMES.CODEBASE_LABEL]: {
+    name: NAMES.CODEBASE_LABEL,
     path: ["metadata", "labels", codebaseBranchLabels.codebase],
   },
 
@@ -99,7 +99,7 @@ export const CODEBASE_BRANCH_BACKWARDS_FIELD_MAPPING: BackwardNameMapping = {
   labels: {
     children: {
       [codebaseBranchLabels.codebase]: {
-        formItemName: NAMES.CODEBASE_NAME_LABEL,
+        formItemName: NAMES.CODEBASE_LABEL,
       },
     },
   },
