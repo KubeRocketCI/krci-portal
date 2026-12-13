@@ -1,17 +1,44 @@
-import { K8sResourceConfig } from "@my-project/shared";
+import { K8sApiError, K8sResourceConfig } from "@my-project/shared";
 import { CLUSTER_SCOPED_CORE_RESOURCES, isCoreKubernetesResource } from "../../constants/index.js";
 import { createLabelSelectorString } from "../createLabelSelectorString/index.js";
 
+/**
+ * The rule of the API server (`IsValidPathSegmentName`). `fetch` resolves `.` and `..` segments,
+ * also `%2e%2e`: `encodeURIComponent` alone does not keep a value in its segment.
+ * A manifest field reaches here through a cast: a non-string value is refused.
+ */
+function pathSegment(value: string): string {
+  if (typeof value === "string" && value !== "" && value !== "." && value !== ".." && !/[/%]/.test(value)) {
+    try {
+      return encodeURIComponent(value);
+    } catch {
+      // URIError: an unpaired surrogate.
+    }
+  }
+  // The constructor text says the request failed; none is sent.
+  const error = new K8sApiError(400, "Bad Request", "");
+  error.message = "Kubernetes API request refused: a segment of the request path is not valid";
+  throw error;
+}
+
+/** `/api/<version>` for the core group (""), `/apis/<group>/<version>` otherwise. */
+export function apiGroupVersionPath(group: string, version: string): string {
+  return group ? `/apis/${pathSegment(group)}/${pathSegment(version)}` : `/api/${pathSegment(version)}`;
+}
+
+/** Path of a resource or a collection under the API server root. Throws `K8sApiError` 400 for an invalid segment. */
 export const createCustomResourceURL = ({
   resourceConfig,
   namespace,
   labels,
   name,
+  subresource,
 }: {
   resourceConfig: K8sResourceConfig;
   namespace?: string;
   labels?: Record<string, string>;
   name?: string;
+  subresource?: string;
 }): string => {
   const { pluralName, kind } = resourceConfig;
   const labelSelectorString = createLabelSelectorString(labels);
@@ -22,38 +49,20 @@ export const createCustomResourceURL = ({
   // Extract version from either version field or apiVersion field
   const version = resourceConfig.version || resourceConfig.apiVersion?.split("/").pop() || "v1";
 
-  let basePath: string;
-  let resourcePath: string;
+  const basePath = apiGroupVersionPath(isCoreKubernetesResource(resourceConfig) ? "" : resourceConfig.group, version);
 
-  if (isCoreKubernetesResource(resourceConfig)) {
-    basePath = `/api/${version}`;
+  const resourceType = pathSegment(pluralName);
+  const resourcePath =
+    isNamespaced && namespace ? `namespaces/${pathSegment(namespace)}/${resourceType}` : resourceType;
 
-    if (isNamespaced && namespace) {
-      resourcePath = `namespaces/${namespace}/${pluralName}`;
-    } else {
-      resourcePath = pluralName;
-    }
-  } else {
-    // Handle empty group case to avoid double slashes
-    if (resourceConfig.group) {
-      basePath = `/apis/${resourceConfig.group}/${version}`;
-    } else {
-      basePath = `/apis/${version}`;
-    }
+  let path = `${basePath}/${resourcePath}`;
 
-    if (isNamespaced && namespace) {
-      resourcePath = `namespaces/${namespace}/${pluralName}`;
-    } else {
-      resourcePath = pluralName;
-    }
+  if (name) {
+    path += `/${pathSegment(name)}`;
   }
 
-  // Build the complete path and clean up any double slashes
-  let path = `${basePath}/${resourcePath}`.replace(/\/+/g, "/");
-
-  // Add specific resource name if provided
-  if (name) {
-    path += `/${name}`;
+  if (subresource) {
+    path += `/${pathSegment(subresource)}`;
   }
 
   return labelSelectorString ? `${path}?labelSelector=${encodeURIComponent(labelSelectorString)}` : path;

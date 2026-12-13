@@ -8,6 +8,7 @@ import { createCustomResourceURL } from "../../../utils/createCustomResourceURL/
 import { K8sClient } from "../../../../../clients/k8s/index.js";
 import { createK8sWatchSubscription } from "../../../utils/createK8sWatchSubscription/index.js";
 import { filterWatchEventsByName } from "../../../utils/filterWatchEventsByName/index.js";
+import { handleK8sError } from "../../../utils/handleK8sError/index.js";
 
 export const k8sWatchListProcedure = protectedProcedure
   .input(
@@ -30,11 +31,12 @@ export const k8sWatchListProcedure = protectedProcedure
     const watch = new Watch(k8sClient.KubeConfig);
     const { namespace, resourceConfig, resourceVersion, labels, names } = input;
 
-    const watchUrl = createCustomResourceURL({
-      resourceConfig,
-      namespace,
-      labels,
-    });
+    let watchUrl: string;
+    try {
+      watchUrl = createCustomResourceURL({ resourceConfig, namespace, labels });
+    } catch (error) {
+      throw handleK8sError(error);
+    }
 
     const source = createK8sWatchSubscription(watch, {
       watchUrl,

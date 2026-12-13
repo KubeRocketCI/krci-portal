@@ -93,7 +93,8 @@ const REST_ERROR_PARAMS = {
   build_template_misconfigured: z.object({ triggerTemplate: publicName }).strict(),
   deployment_not_found: z.object({ deployment: publicName, namespace: publicName }).strict(),
   environment_not_found: z.object({ deployment: publicName, environment: publicName }).strict(),
-  git_server_not_found: z.object({ project: publicName, gitServer: publicName }).strict(),
+  /** No `gitServer`: the reference is not a Kubernetes name. */
+  git_server_not_found: z.object({ project: publicName, gitServer: publicName.optional() }).strict(),
   gitlab_ci_not_supported: z.object({ project: publicName }).strict(),
   invalid_input: z.object({ fields: z.array(invalidField).min(1), more: z.number().int().min(0) }).strict(),
   list_truncated: z.object({ kind: publicName, namespace: publicName }).strict(),
@@ -148,8 +149,11 @@ const REST_ERROR_MESSAGES: { [R in RestErrorReason]: (params: RestErrorParams<R>
   environment_not_found: ({ deployment, environment }) =>
     `The Deployment ${deployment} has no Environment ${environment}.`,
   git_server_not_found: ({ project, gitServer }) =>
-    `The Git server ${gitServer} of the Project ${project} does not exist. ` +
-    "A platform administrator adds the Git server.",
+    gitServer === undefined
+      ? `The Git server reference of the Project ${project} is not a Kubernetes name. ` +
+        "A platform administrator corrects the Git server of the Project."
+      : `The Git server ${gitServer} of the Project ${project} does not exist. ` +
+        "A platform administrator adds the Git server.",
   gitlab_ci_not_supported: ({ project }) =>
     `The Project ${project} uses GitLab CI. This call starts Tekton builds only.`,
   invalid_input: ({ fields, more }) =>

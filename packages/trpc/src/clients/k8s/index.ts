@@ -5,7 +5,9 @@ import { KubeConfig } from "@kubernetes/client-node";
 import { K8sApiError, K8sResourceConfig, KubeObjectBase, KubeObjectListBase } from "@my-project/shared";
 import fetch from "node-fetch";
 
-import { CLUSTER_SCOPED_CORE_RESOURCES, isCoreKubernetesResource } from "../../routers/k8s/constants/index.js";
+import { isCoreKubernetesResource } from "../../routers/k8s/constants/index.js";
+import { apiGroupVersionPath, createCustomResourceURL } from "../../routers/k8s/utils/createCustomResourceURL/index.js";
+import type { ApiGroupVersion } from "../../schemas/apiGroupVersion.js";
 import { CustomSession } from "../../context/types.js";
 
 export { isCoreKubernetesResource };
@@ -404,7 +406,7 @@ export class K8sClient {
       throw new Error("KubeConfig is not initialized");
     }
 
-    const path = group ? `/apis/${group}/${version}` : `/api/${version}`;
+    const path = apiGroupVersionPath(group, version);
 
     let document: { resources?: unknown };
     try {
@@ -431,26 +433,26 @@ export class K8sClient {
   }
 
   /**
-   * Discover pluralName and scope for a given apiVersion + kind via the K8s discovery API.
+   * Discover pluralName and scope for a given group/version + kind via the K8s discovery API.
    */
-  async discoverResource(apiVersion: string, kind: string): Promise<{ pluralName: string; namespaced: boolean }> {
-    const [group, version] = apiVersion.includes("/") ? apiVersion.split("/") : ["", apiVersion];
-
+  async discoverResource(
+    { group, version }: ApiGroupVersion,
+    kind: string
+  ): Promise<{ pluralName: string; namespaced: boolean }> {
     const document = await this.fetchDiscoveryDocument(group, version);
 
     const resource =
       document.status === "served" ? document.resources.find((candidate) => candidate.kind === kind) : undefined;
 
     if (!resource) {
+      const apiVersion = group ? `${group}/${version}` : version;
       throw new Error(`Resource kind "${kind}" not found in apiVersion "${apiVersion}"`);
     }
 
     return { pluralName: resource.name, namespaced: resource.namespaced };
   }
 
-  /**
-   * Build the appropriate Kubernetes API URL for any resource
-   */
+  /** Throws `K8sApiError` 400 for an invalid path segment; no request is sent. */
   private buildResourceUrl(
     resourceConfig: K8sResourceConfig,
     options: { namespace?: string; name?: string; subresource?: string }
@@ -460,38 +462,7 @@ export class K8sClient {
       throw new Error("No current cluster found");
     }
 
-    const { server } = cluster;
-    const { namespace, name, subresource } = options;
-
-    const isNamespaced =
-      !resourceConfig.clusterScoped &&
-      !CLUSTER_SCOPED_CORE_RESOURCES.has(resourceConfig.kind) &&
-      resourceConfig.kind !== "Namespace";
-
-    // Extract version from either version field or apiVersion field
-    const version = resourceConfig.version || resourceConfig.apiVersion?.split("/").pop() || "v1";
-
-    const basePath = isCoreKubernetesResource(resourceConfig)
-      ? `/api/${version}`
-      : resourceConfig.group
-        ? `/apis/${resourceConfig.group}/${version}`
-        : `/apis/${version}`;
-
-    const resourcePath =
-      isNamespaced && namespace ? `namespaces/${namespace}/${resourceConfig.pluralName}` : resourceConfig.pluralName;
-
-    let url = `${server}${basePath}/${resourcePath}`;
-
-    if (name) {
-      url += `/${name}`;
-    }
-
-    if (subresource) {
-      url += `/${subresource}`;
-    }
-
-    // Ensure no double slashes anywhere in the path (applied after all segments are appended)
-    return url.replace(/([^:])\/{2,}/g, "$1/");
+    return `${cluster.server.replace(/\/+$/, "")}${createCustomResourceURL({ resourceConfig, ...options })}`;
   }
 
   /**

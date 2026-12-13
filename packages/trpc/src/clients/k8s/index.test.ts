@@ -191,7 +191,7 @@ describe("K8sClient", () => {
         ],
       } as never);
 
-      const result = await client.discoverResource("v1", "ConfigMap");
+      const result = await client.discoverResource({ group: "", version: "v1" }, "ConfigMap");
 
       expect(result).toEqual({ pluralName: "configmaps", namespaced: true });
     });
@@ -202,7 +202,7 @@ describe("K8sClient", () => {
         resources: [{ name: "deployments", namespaced: true, kind: "Deployment" }],
       } as never);
 
-      const result = await client.discoverResource("apps/v1", "Deployment");
+      const result = await client.discoverResource({ group: "apps", version: "v1" }, "Deployment");
 
       expect(result).toEqual({ pluralName: "deployments", namespaced: true });
     });
@@ -216,7 +216,7 @@ describe("K8sClient", () => {
         ],
       } as never);
 
-      const result = await client.discoverResource("v1", "Pod");
+      const result = await client.discoverResource({ group: "", version: "v1" }, "Pod");
 
       expect(result.pluralName).toBe("pods");
     });
@@ -225,7 +225,7 @@ describe("K8sClient", () => {
       const client = new K8sClient(validSession);
       (vi.spyOn(client, "fetchApiPath" as never) as unknown as Mock).mockResolvedValue({ resources: [] } as never);
 
-      await expect(client.discoverResource("v1", "Unknown")).rejects.toThrow(
+      await expect(client.discoverResource({ group: "", version: "v1" }, "Unknown")).rejects.toThrow(
         'Resource kind "Unknown" not found in apiVersion "v1"'
       );
     });
@@ -252,6 +252,18 @@ describe("K8sClient", () => {
       await client.fetchDiscoveryDocument("capsule.clastix.io", "v1beta2");
 
       expect(spy).toHaveBeenCalledWith("/apis/capsule.clastix.io/v1beta2");
+    });
+
+    it.each([
+      ["a parent reference group", "..", "v1"],
+      ["a group with a slash", "apps/x", "v1"],
+      ["a parent reference version", "apps", ".."],
+    ])("refuses %s and sends no request", async (_, group, version) => {
+      const client = new K8sClient(validSession);
+      const spy = mockFetchApiPath(client);
+
+      await expect(client.fetchDiscoveryDocument(group, version)).rejects.toMatchObject({ statusCode: 400 });
+      expect(spy).not.toHaveBeenCalled();
     });
 
     it("reports an absent group as not served rather than throwing", async () => {
@@ -334,6 +346,74 @@ describe("K8sClient", () => {
 
       await expect(client.checkSelfSubjectAccess(ATTRIBUTES)).resolves.toBe(answer);
       expect(request.mock.calls[0]![2]).toMatchObject({ spec: { resourceAttributes: ATTRIBUTES } });
+    });
+  });
+
+  describe("path segments", () => {
+    const triggerTemplateConfig = {
+      group: "triggers.tekton.dev",
+      version: "v1beta1",
+      apiVersion: "triggers.tekton.dev/v1beta1",
+      kind: "TriggerTemplate",
+      singularName: "triggertemplate",
+      pluralName: "triggertemplates",
+    };
+
+    const useServer = () =>
+      vi.mocked(KubeConfig).mockImplementationOnce(function () {
+        return {
+          loadFromDefault: vi.fn(),
+          loadFromCluster: vi.fn(),
+          getCurrentCluster: vi.fn().mockReturnValue({ name: "test-cluster", server: "https://k8s.example.com" }),
+          getCurrentContext: vi.fn().mockReturnValue("test-context"),
+          getCurrentUser: vi.fn().mockReturnValue({}),
+          setCurrentContext: vi.fn(),
+          applyToHTTPSOptions: vi.fn(),
+          users: [],
+          contexts: [],
+          clusters: [],
+          currentContext: "test-context",
+        } as unknown as KubeConfig;
+      });
+
+    it.each([
+      ["a parent reference", "../../../../../../api/v1/namespaces/kube-system/configmaps/c"],
+      ["an unpaired surrogate", "a\uD800"],
+    ])("refuses a name with %s and sends no request", async (_, name) => {
+      useServer();
+      const client = new K8sClient(validSession);
+
+      const request = client.getResource(triggerTemplateConfig, name, "ns");
+
+      await expect(request).rejects.toBeInstanceOf(K8sApiError);
+      await expect(request).rejects.toMatchObject({ statusCode: 400 });
+      expect(fetchModule).not.toHaveBeenCalled();
+    });
+
+    it("refuses a non-string namespace of a manifest and sends no request", async () => {
+      useServer();
+      const client = new K8sClient(validSession);
+
+      await expect(client.createResource(triggerTemplateConfig, [".."] as unknown as string, {})).rejects.toMatchObject(
+        { statusCode: 400 }
+      );
+      expect(fetchModule).not.toHaveBeenCalled();
+    });
+
+    it("encodes a query character in a name", async () => {
+      useServer();
+      vi.mocked(fetchModule).mockResolvedValueOnce({
+        ok: true,
+        headers: new Headers({ "content-type": "application/json" }),
+        json: async () => ({}),
+      } as never);
+      const client = new K8sClient(validSession);
+
+      await client.getResource(triggerTemplateConfig, "clean?watch=1", "ns");
+
+      expect(vi.mocked(fetchModule).mock.calls[0][0]).toBe(
+        "https://k8s.example.com/apis/triggers.tekton.dev/v1beta1/namespaces/ns/triggertemplates/clean%3Fwatch%3D1"
+      );
     });
   });
 

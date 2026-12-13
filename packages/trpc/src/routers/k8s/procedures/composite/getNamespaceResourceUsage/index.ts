@@ -4,6 +4,7 @@ import { K8sClient } from "../../../../../clients/k8s/index.js";
 import { TRPCError } from "@trpc/server";
 import { ERROR_K8S_CLIENT_NOT_INITIALIZED } from "../../../errors/index.js";
 import { handleK8sError } from "../../../utils/handleK8sError/index.js";
+import { tektonInputSchemas } from "../../../../../schemas/tektonInput.js";
 
 const TOP_PODS_LIMIT = 5;
 
@@ -58,7 +59,7 @@ export const getNamespaceResourceUsageProcedure = protectedProcedure
   .input(
     z.object({
       clusterName: z.string(),
-      namespace: z.string(),
+      namespace: tektonInputSchemas.namespace,
     })
   )
   .query(async ({ input, ctx }) => {

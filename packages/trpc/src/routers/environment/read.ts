@@ -25,7 +25,7 @@ export function findEnvironment(environments: readonly Stage[], deployment: stri
   return found;
 }
 
-/** A Stage value that is not a Kubernetes name is not read: the Kubernetes client puts the name into the URL path unencoded. */
+/** A Stage value that is not a Kubernetes name is not read: the Kubernetes client refuses some of them with 400, which fails the page. */
 export async function readTemplatePipelines(
   k8sClient: Pick<K8sClient, "getResource">,
   namespace: string,

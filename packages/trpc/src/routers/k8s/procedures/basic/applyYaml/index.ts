@@ -5,6 +5,7 @@ import { z } from "zod";
 import { K8sApiError } from "@my-project/shared";
 import { ERROR_K8S_CLIENT_NOT_INITIALIZED } from "../../../errors/index.js";
 import { K8sClient } from "../../../../../clients/k8s/index.js";
+import { manifestApiVersionSchema } from "../../../../../schemas/apiGroupVersion.js";
 
 const applyResultSchema = z.object({
   success: z.boolean(),
@@ -14,6 +15,18 @@ const applyResultSchema = z.object({
 });
 
 export type ApplyResult = z.infer<typeof applyResultSchema>;
+
+/** The fields that build the request URL and the result. One malformed manifest fails alone, not the batch. */
+const manifestSchema = z
+  .object({
+    apiVersion: manifestApiVersionSchema,
+    kind: z.string().min(1),
+    metadata: z.object({ name: z.string().optional(), namespace: z.string().optional() }).passthrough().optional(),
+  })
+  .passthrough();
+
+const MALFORMED_MANIFEST =
+  "Resource needs apiVersion <version> or <group>/<version> and kind; kind, metadata.name and metadata.namespace are strings";
 
 export const k8sApplyYamlProcedure = protectedProcedure
   .input(
@@ -33,27 +46,26 @@ export const k8sApplyYamlProcedure = protectedProcedure
     const results: ApplyResult[] = [];
 
     for (const resource of input.resources) {
-      const apiVersion = resource["apiVersion"] as string | undefined;
-      const kind = resource["kind"] as string | undefined;
-      const metadata = resource["metadata"] as
-        { name?: string; namespace?: string; resourceVersion?: string } | undefined;
+      const manifest = manifestSchema.safeParse(resource);
 
-      if (!apiVersion || !kind) {
-        results.push({ success: false, error: "Resource is missing apiVersion or kind" });
+      if (!manifest.success) {
+        results.push({ success: false, error: MALFORMED_MANIFEST });
         continue;
       }
 
+      const {
+        apiVersion: { group, version },
+        kind,
+        metadata,
+      } = manifest.data;
+
       try {
-        const { pluralName, namespaced } = await k8sClient.discoverResource(apiVersion, kind);
+        const { pluralName, namespaced } = await k8sClient.discoverResource({ group, version }, kind);
 
         const namespace = namespaced ? metadata?.namespace : undefined;
 
-        const parts = apiVersion.includes("/") ? apiVersion.split("/") : ["", apiVersion];
-        const group = parts.length > 1 ? parts[0] : "";
-        const version = parts[parts.length - 1];
-
         const resourceConfig = {
-          apiVersion,
+          apiVersion: group ? `${group}/${version}` : version,
           kind,
           group,
           version,

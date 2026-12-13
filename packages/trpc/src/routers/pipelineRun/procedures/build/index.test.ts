@@ -481,6 +481,33 @@ describe("pipelineRun.build", () => {
       });
     });
 
+    it.each([".", "..", "../../../../api/v1/namespaces/edp/secrets/s", "a/b", "%2e%2e", "Upper"])(
+      "git_server_not_found for the Git server name %j, with no read of it",
+      async (gitServer) => {
+        primeK8sClient({ resources: { Codebase: codebaseWithSpec({ gitServer }) } });
+
+        const caller = createCaller(mockContext);
+        await expect(caller.pipelineRun.build(buildInput({ branch: BRANCH }))).rejects.toMatchObject({
+          code: "NOT_FOUND",
+          cause: { reason: "git_server_not_found" },
+        });
+
+        const readKinds = k8s.getResource.mock.calls.map(([config]) => (config as { kind: string }).kind);
+        expect(readKinds).not.toContain("GitServer");
+      }
+    );
+
+    it("tells the operator to correct a Git server reference that is not a Kubernetes name, without the value", async () => {
+      primeK8sClient({ resources: { Codebase: codebaseWithSpec({ gitServer: "../../x" }) } });
+
+      const caller = createCaller(mockContext);
+      await expect(caller.pipelineRun.build(buildInput({ branch: BRANCH }))).rejects.toMatchObject({
+        message:
+          "The Git server reference of the Project my-app is not a Kubernetes name. " +
+          "A platform administrator corrects the Git server of the Project.",
+      });
+    });
+
     it.each<[string, Scenario, string]>([
       ["Project", { resources: { Codebase: undefined } }, "The namespace edp has no Project my-app."],
       ["Branch", { codebaseBranches: [] }, "The Project my-app has no Branch main."],

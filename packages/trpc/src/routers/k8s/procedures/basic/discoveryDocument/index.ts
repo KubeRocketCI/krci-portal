@@ -1,11 +1,9 @@
 import { z } from "zod";
-import { k8sResourceNameSchema } from "@my-project/shared";
 import { protectedProcedure } from "../../../../../procedures/protected/index.js";
 import { K8sClient } from "../../../../../clients/k8s/index.js";
+import { apiGroupSchema } from "../../../../../schemas/apiGroupVersion.js";
 import { rethrowOrHandleK8sError } from "../../../utils/handleK8sError/index.js";
 
-// "" is the core group; any other group is a DNS subdomain.
-const apiGroupSchema = z.union([z.literal(""), k8sResourceNameSchema]);
 const apiVersionPattern = /^v[0-9]+((alpha|beta)[0-9]+)?$/;
 
 /**
