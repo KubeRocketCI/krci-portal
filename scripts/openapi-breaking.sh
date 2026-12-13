@@ -4,10 +4,7 @@
 #          default BASE: the document at the highest vX.Y.Z tag
 #          default REVISION: the document of the working tree
 #        openapi-breaking.sh --check-rules
-#          on scripts/openapi-breaking-fixtures: a removed optional response field
-#          is one error and fails the comparison in the text and githubactions
-#          formats; a new response enum value is no finding; a removed error
-#          tag is one error, and no finding when the ignore file names it
+#          the rules of the check on scripts/openapi-breaking-fixtures
 # Needs oasdiff and node on PATH.
 # Exit: non-zero when the comparison finds an ERR level change, when a
 # comparison cannot run, when --check-rules fails, or when
@@ -93,20 +90,31 @@ check_reason_tags() {
 
 check_rules() {
   fixtures="$root/scripts/openapi-breaking-fixtures"
-  oasdiff breaking --config "$config" --format json "$fixtures/base.json" "$fixtures/removed-field.json" > "$tmp/removed-field.out"
-  oasdiff breaking --config "$config" --format json "$fixtures/base.json" "$fixtures/new-enum-value.json" > "$tmp/new-enum-value.out"
 
-  # oasdiff JSON level 3 is ERR.
+  # findings FIXTURE: the oasdiff JSON findings of base.json against FIXTURE.json
+  # in $tmp/FIXTURE.out.
+  findings() {
+    oasdiff breaking --config "$config" --format json "$fixtures/base.json" "$fixtures/$1.json" > "$tmp/$1.out"
+  }
+  findings removed-field
+  findings new-enum-value
+  findings removed-enum-value
+
   node -e '
     const fs = require("fs");
-    const [removedOut, addedOut] = process.argv.slice(1);
-    const read = (f) => JSON.parse(fs.readFileSync(f, "utf8") || "[]");
-    const removed = read(removedOut);
-    const added = read(addedOut);
+    const dir = process.argv[1];
+    const ERR = 3; // oasdiff JSON level
+    const read = (fixture) => JSON.parse(fs.readFileSync(dir + "/" + fixture + ".out", "utf8") || "[]");
     const failures = [];
-    if (removed.length !== 1 || removed[0].id !== "response-optional-property-removed" || removed[0].level !== 3) {
-      failures.push("removed optional response field: want one response-optional-property-removed error, got " + JSON.stringify(removed));
-    }
+    const wantOneError = (name, fixture, id) => {
+      const got = read(fixture);
+      if (got.length !== 1 || got[0].id !== id || got[0].level !== ERR) {
+        failures.push(name + ": want one " + id + " error, got " + JSON.stringify(got));
+      }
+    };
+    wantOneError("removed optional response field", "removed-field", "response-optional-property-removed");
+    wantOneError("removed enum value of a 404 oneOf member", "removed-enum-value", "response-property-enum-value-removed");
+    const added = read("new-enum-value");
     if (added.length !== 0) {
       failures.push("new response enum value: want no finding, got " + JSON.stringify(added));
     }
@@ -114,7 +122,7 @@ check_rules() {
       console.error(failures.join("\n"));
       process.exit(1);
     }
-  ' "$tmp/removed-field.out" "$tmp/new-enum-value.out"
+  ' "$tmp"
 
   # oasdiff exits 1 on a finding at the --fail-on level and with another code
   # on a usage or configuration error.

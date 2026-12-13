@@ -37,6 +37,50 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    { "$ref": "#/components/schemas/Error" },
+                    { "$ref": "#/components/schemas/RunResolutionError" }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "RunResolutionError": {
+        "type": "object",
+        "required": ["reason", "message"],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": ["run_not_found", "pipeline_missing"]
+          },
+          "message": {
+            "type": "string"
           }
         }
       }
