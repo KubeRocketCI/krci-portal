@@ -3,6 +3,7 @@ import { getHTTPStatusCodeFromError } from "@trpc/server/http";
 import { TRPC_ERROR_CODES_BY_KEY } from "@trpc/server/rpc";
 import { generateOpenApiDocument, type OpenAPIObject } from "trpc-to-openapi";
 import { appRouter } from "../../routers/index.js";
+import { CONTRACT_VERSION } from "../contractVersion/index.js";
 import { httpStatusPhrase } from "../httpStatusPhrase/index.js";
 import { REST_ERROR_REASONS } from "../restErrorReason/index.js";
 
@@ -15,7 +16,7 @@ export const OPENAPI_DOCUMENT_OPTIONS = {
   title: "KubeRocketCI Portal API",
   description:
     "Contract rule: a client ignores unknown response fields and accepts an unknown enum value in a response.",
-  version: "2.4.0",
+  version: CONTRACT_VERSION,
   baseUrl: "/rest",
   securitySchemes: {
     bearerAuth: {

@@ -1,5 +1,7 @@
 import { createMockedContext } from "../../__mocks__/context.js";
 import { createCaller } from "../../routers/index.js";
+import { CONTRACT_VERSION } from "../../utils/contractVersion/index.js";
+import { OPENAPI_DOCUMENT_OPTIONS } from "../../utils/openapi/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 describe("config.oidc", () => {
@@ -51,7 +53,17 @@ describe("config.get", () => {
       defaultNamespace: "default-ns",
       sonarWebUrl: "https://sonar.example.com",
       dependencyTrackWebUrl: "https://dt.example.com",
+      contractVersion: CONTRACT_VERSION,
     });
+  });
+
+  it("gives the contract version: info.version of the contract document, in the form major.minor.patch", async () => {
+    const caller = createCaller(createMockedContext());
+
+    const { contractVersion } = await caller.config.get();
+
+    expect(contractVersion).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(contractVersion).toBe(OPENAPI_DOCUMENT_OPTIONS.version);
   });
 
   it("should fallback to empty string when env vars are missing", async () => {
@@ -72,6 +84,7 @@ describe("config.get", () => {
       defaultNamespace: "",
       sonarWebUrl: "",
       dependencyTrackWebUrl: "",
+      contractVersion: CONTRACT_VERSION,
     });
   });
 

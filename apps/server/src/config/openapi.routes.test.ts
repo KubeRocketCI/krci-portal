@@ -3,8 +3,8 @@ import os from "os";
 import path from "path";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { fromMonorepoRoot } from "@/paths";
 import { OPENAPI_DOCUMENT_OPTIONS } from "@my-project/trpc";
+import { readCommittedDocument } from "./__fixtures__/committedDocument.js";
 import { createRegisterOpenApiOptions } from "./__fixtures__/registerOpenApiOptions.js";
 import { registerClientApp } from "./clientApp.js";
 import { registerInternalEventsRoute } from "./internalEvents.js";
@@ -81,15 +81,6 @@ function unservedOperations(
     const [method, url] = operation.split(" ");
     return !app.hasRoute({ method, url });
   });
-}
-
-function readCommittedDocument(): OpenApiDocument {
-  return JSON.parse(
-    fs.readFileSync(
-      fromMonorepoRoot("packages", "trpc", "api", "openapi.json"),
-      "utf8"
-    )
-  );
 }
 
 let clientRoot: string;

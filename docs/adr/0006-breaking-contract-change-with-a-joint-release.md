@@ -17,6 +17,7 @@ The contract document `packages/trpc/api/openapi.json` has two clients outside t
 ## Consequences
 
 - `info.version` is the contract version. The path prefix is not: `/rest/v1` serves contract version 2.
+- A client reads the contract version of a running Portal from `contractVersion` in the answer of `GET /rest/v1/config`. An answer with no `contractVersion` comes from a Portal before contract version 2.5.0. A production Portal does not serve `/rest/v1/openapi.json`.
 - A break has three records: the major version, the entry in `.oasdiff-err-ignore.txt`, and in the pull request each use of the changed part in `cli` and `krci-mcp-server`. The ignore file holds findings against the last release tag (`err-ignore-base` in `.oasdiff.yaml`) and is emptied at the next release tag.
 - A released CLI or MCP server against a Portal of a later major version is not supported. Example for version 2, on `krci project build` of the released CLI: a 404 with a tag that it does not know is "project not found", also for a wrong Branch; a Branch that is not ready is a general platform reject, not its own error. The MCP server passes the error object unchanged.
 - A client outside these three gets no period with the old and the new form. `info.version` is its notice.

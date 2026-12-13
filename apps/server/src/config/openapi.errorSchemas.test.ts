@@ -1,4 +1,3 @@
-import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import { TRPCError } from "@trpc/server";
 import { TRPC_ERROR_CODES_BY_KEY } from "@trpc/server/rpc";
@@ -9,17 +8,11 @@ import {
   HttpStatusError,
   HttpTimeoutError,
 } from "@my-project/trpc";
-import { fromMonorepoRoot } from "@/paths";
+import { readCommittedDocument } from "./__fixtures__/committedDocument.js";
 import { restErrorResponse } from "./rest-errors.js";
 
-const documentText = fs.readFileSync(
-  fromMonorepoRoot("packages", "trpc", "api", "openapi.json"),
-  "utf8"
-);
-
-const document: {
-  components: { schemas: Record<string, { title?: string }> };
-} = JSON.parse(documentText);
+const document = readCommittedDocument();
+const documentText = JSON.stringify(document);
 
 /** Mirrors tRPC wrapping a thrown non-TRPCError inside a procedure. */
 const wrapped = (cause: unknown) =>

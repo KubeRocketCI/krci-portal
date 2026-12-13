@@ -446,6 +446,16 @@ describe("generated document", () => {
     expect(created.required).toEqual(expect.arrayContaining(["kind", "row", "pipelineRun"]));
   });
 
+  it("requires contractVersion, a string, in the config answer", () => {
+    const response = generate().paths?.["/v1/config"]?.get?.responses?.["200"] as {
+      content: Record<string, { schema: { properties: Record<string, Schema>; required: string[] } }>;
+    };
+    const { schema } = response.content["application/json"];
+
+    expect(schema.properties.contractVersion).toMatchObject({ type: "string" });
+    expect(schema.required).toContain("contractVersion");
+  });
+
   function closedObjects(value: unknown, at: string): string[] {
     if (typeof value !== "object" || value === null) return [];
     const own = (value as Schema).additionalProperties === false ? [at] : [];

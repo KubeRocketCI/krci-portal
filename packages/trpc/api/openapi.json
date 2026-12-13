@@ -3,7 +3,7 @@
   "info": {
     "title": "KubeRocketCI Portal API",
     "description": "Contract rule: a client ignores unknown response fields and accepts an unknown enum value in a response.",
-    "version": "2.4.0"
+    "version": "2.5.0"
   },
   "servers": [
     {
@@ -38,13 +38,18 @@
                     },
                     "dependencyTrackWebUrl": {
                       "type": "string"
+                    },
+                    "contractVersion": {
+                      "type": "string",
+                      "description": "Contract version of this Portal, major.minor.patch: `info.version` of its contract document."
                     }
                   },
                   "required": [
                     "clusterName",
                     "defaultNamespace",
                     "sonarWebUrl",
-                    "dependencyTrackWebUrl"
+                    "dependencyTrackWebUrl",
+                    "contractVersion"
                   ]
                 }
               }

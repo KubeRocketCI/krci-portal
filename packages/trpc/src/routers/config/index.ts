@@ -1,5 +1,6 @@
 import { t } from "../../trpc.js";
 import { protectedProcedure } from "../../procedures/protected/index.js";
+import { CONTRACT_VERSION } from "../../utils/contractVersion/index.js";
 import { z } from "zod";
 
 export const configRouter = t.router({
@@ -32,6 +33,9 @@ export const configRouter = t.router({
         defaultNamespace: z.string(),
         sonarWebUrl: z.string(),
         dependencyTrackWebUrl: z.string(),
+        contractVersion: z
+          .string()
+          .describe("Contract version of this Portal, major.minor.patch: `info.version` of its contract document."),
       })
     )
     .query(() => {
@@ -45,6 +49,7 @@ export const configRouter = t.router({
         defaultNamespace,
         sonarWebUrl,
         dependencyTrackWebUrl,
+        contractVersion: CONTRACT_VERSION,
       };
     }),
 });
