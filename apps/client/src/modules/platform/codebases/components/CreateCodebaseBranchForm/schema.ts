@@ -5,7 +5,7 @@ import { NAMES } from "./constants";
 
 const baseSchema = z.object({
   [NAMES.NAME]: z.string().optional(),
-  [NAMES.CODEBASE_NAME_LABEL]: z.string().optional(),
+  [NAMES.CODEBASE_LABEL]: z.string().optional(),
   [NAMES.CODEBASE_NAME]: z.string().optional(),
 
   [NAMES.FROM_TYPE]: z.string().default("branch"),

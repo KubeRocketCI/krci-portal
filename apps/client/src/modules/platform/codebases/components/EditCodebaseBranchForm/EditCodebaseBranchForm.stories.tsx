@@ -24,7 +24,7 @@ const mockCodebaseBranch: CodebaseBranch = {
     uid: "",
     creationTimestamp: "",
     labels: {
-      "app.edp.epam.com/codebaseName": "my-application",
+      "app.edp.epam.com/codebase": "my-application",
     },
   },
   spec: {

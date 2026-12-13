@@ -51,7 +51,7 @@ import { CreateCDPipelineFormProvider } from "../../providers/form/provider";
 import { CreateCDPipelineFormContext, type CreateCDPipelineFormInstance } from "../../providers/form/context";
 import type { CreateCDPipelineFormValues } from "../../types";
 
-const codebaseLabelKey = "app.edp.epam.com/codebaseName";
+const codebaseLabelKey = "app.edp.epam.com/codebase";
 
 type FormRef = { current: CreateCDPipelineFormInstance | null };
 

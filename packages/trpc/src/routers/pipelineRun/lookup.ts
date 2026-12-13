@@ -77,10 +77,7 @@ export function getCodebase(
   );
 }
 
-/**
- * The operator writes the label from `spec.codebaseName`; until it reconciles, the label can name another Project.
- * The operator marks this label as deprecated and writes `app.edp.epam.com/codebase` also.
- */
+/** The operator writes the label from `spec.codebaseName`; until it reconciles, the label can name another Project. */
 export async function listProjectBranches(
   k8sClient: Pick<K8sClient, "listResource">,
   namespace: string,

@@ -223,7 +223,6 @@ export function codebaseBranchObject(branch: CodebaseBranchFixture): Json {
             labels: {
               "app.edp.epam.com/branch-hash": "102a6837de10ee06",
               "app.edp.epam.com/codebase": labelProject,
-              "app.edp.epam.com/codebaseName": labelProject,
             },
           }),
     },

@@ -11,7 +11,7 @@ const mockCodebaseBranch = {
     creationTimestamp: "2023-01-01T00:00:00Z",
     uid: "test-uid-123",
     labels: {
-      "app.edp.epam.com/codebaseName": "test-codebase",
+      "app.edp.epam.com/codebase": "test-codebase",
     },
   },
   spec: {

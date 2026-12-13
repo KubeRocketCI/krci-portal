@@ -175,7 +175,7 @@ class FakeCluster {
               name: branch.name,
               namespace,
               labels: {
-                "app.edp.epam.com/codebaseName":
+                "app.edp.epam.com/codebase":
                   branch.labelProject ?? branch.project,
               },
             },

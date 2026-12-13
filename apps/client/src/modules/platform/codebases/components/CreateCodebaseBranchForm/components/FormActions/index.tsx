@@ -30,7 +30,7 @@ export const FormActions = ({ onClose }: FormActionsProps) => {
   const handleSubmit = React.useCallback(async () => {
     const allFieldNames = [
       NAMES.NAME,
-      NAMES.CODEBASE_NAME_LABEL,
+      NAMES.CODEBASE_LABEL,
       NAMES.CODEBASE_NAME,
       NAMES.FROM_TYPE,
       NAMES.FROM_COMMIT,
