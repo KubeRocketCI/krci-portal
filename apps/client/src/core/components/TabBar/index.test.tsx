@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Tab } from "@/core/providers/Tabs/components/Tabs/types";
 import { setReducedMotion } from "@/test/utils/reduced-motion";
@@ -21,7 +21,7 @@ describe("TabBar", () => {
   let frames: FrameRequestCallback[];
   let scrollTo: ReturnType<typeof vi.fn>;
 
-  const getRow = () => screen.getByRole("button", { name: "Tab A" }).parentElement as HTMLElement;
+  const getRow = () => screen.getByRole("tablist");
 
   const getFades = () => {
     const [left, right] = Array.from(getRow().parentElement!.querySelectorAll('[aria-hidden="true"]'));
@@ -90,8 +90,62 @@ describe("TabBar", () => {
     it("marks the active tab", () => {
       renderTabBar(1);
 
-      expect(screen.getByRole("button", { name: "Tab B" })).toHaveClass("text-primary");
-      expect(screen.getByRole("button", { name: "Tab A" })).not.toHaveClass("text-primary");
+      expect(screen.getByRole("tab", { selected: true })).toHaveAccessibleName("Tab B");
+      expect(screen.getByRole("tab", { name: "Tab B" })).toHaveClass("text-primary");
+      expect(screen.getByRole("tab", { name: "Tab A" })).toHaveAttribute("aria-selected", "false");
+      expect(screen.getByRole("tab", { name: "Tab A" })).not.toHaveClass("text-primary");
+    });
+
+    it("puts the tabs in a tablist that carries the tour anchor", () => {
+      render(<TabBar tabs={buildTabs()} activeIndex={0} onChange={vi.fn()} dataTour="project-tabs" />);
+
+      const tablist = screen.getByRole("tablist");
+
+      expect(within(tablist).getAllByRole("tab")).toHaveLength(3);
+      expect(tablist).toHaveAttribute("data-tour", "project-tabs");
+    });
+
+    it("points each tab at the panel of the shared id prefix", () => {
+      render(<TabBar tabs={buildTabs()} activeIndex={0} onChange={vi.fn()} idPrefix="p" />);
+
+      expect(screen.getByRole("tab", { name: "Tab B" })).toHaveAttribute("id", "p-tab-1");
+      expect(screen.getByRole("tab", { name: "Tab B" })).toHaveAttribute("aria-controls", "p-panel-1");
+    });
+
+    it("points each tab at one shared panel", () => {
+      render(<TabBar tabs={buildTabs()} activeIndex={0} onChange={vi.fn()} idPrefix="p" panelId="table" />);
+
+      for (const tab of screen.getAllByRole("tab")) {
+        expect(tab).toHaveAttribute("aria-controls", "table");
+      }
+    });
+
+    it("sets no aria-controls with no panels", () => {
+      renderTabBar();
+
+      for (const tab of screen.getAllByRole("tab")) {
+        expect(tab).not.toHaveAttribute("aria-controls");
+      }
+    });
+
+    it("names the tablist", () => {
+      render(<TabBar tabs={buildTabs()} activeIndex={0} onChange={vi.fn()} aria-label="Issue type" />);
+
+      expect(screen.getByRole("tablist", { name: "Issue type" })).toBeInTheDocument();
+    });
+
+    it("gives two bars with no id prefix distinct ids", () => {
+      render(
+        <>
+          <TabBar tabs={buildTabs()} activeIndex={0} onChange={vi.fn()} />
+          <TabBar tabs={buildTabs()} activeIndex={0} onChange={vi.fn()} />
+        </>
+      );
+
+      const ids = screen.getAllByRole("tab").map((tab) => tab.id);
+
+      expect(ids.every(Boolean)).toBe(true);
+      expect(new Set(ids).size).toBe(ids.length);
     });
 
     it("calls the tab's own handler, then reports the index", async () => {
@@ -99,10 +153,135 @@ describe("TabBar", () => {
       const onChange = vi.fn(() => calls.push("onChange"));
       renderTabBar(1, onChange, buildTabs(vi.fn(() => calls.push("tab"))));
 
-      await userEvent.click(screen.getByRole("button", { name: "Tab A" }));
+      await userEvent.click(screen.getByRole("tab", { name: "Tab A" }));
 
       expect(onChange).toHaveBeenCalledWith(0);
       expect(calls).toEqual(["tab", "onChange"]);
+    });
+  });
+
+  describe("keyboard", () => {
+    const tab = (name: string) => screen.getByRole("tab", { name });
+
+    const focusTab = (name: string) => act(() => tab(name).focus());
+
+    it("keeps only the active tab in the tab order", async () => {
+      render(
+        <>
+          <TabBar tabs={buildTabs()} activeIndex={1} onChange={vi.fn()} />
+          <button type="button">After</button>
+        </>
+      );
+
+      await userEvent.tab();
+      expect(tab("Tab B")).toHaveFocus();
+
+      await userEvent.tab();
+      expect(screen.getByRole("button", { name: "After" })).toHaveFocus();
+    });
+
+    it("keeps the first tab in the tab order when the active index is out of range", () => {
+      renderTabBar(-1);
+
+      expect(tab("Tab A")).toHaveAttribute("tabindex", "0");
+      expect(tab("Tab B")).toHaveAttribute("tabindex", "-1");
+    });
+
+    it("moves focus with the arrow keys and wraps at both ends, without a change of tab", async () => {
+      const onChange = vi.fn();
+      renderTabBar(0, onChange);
+      focusTab("Tab A");
+
+      await userEvent.keyboard("{ArrowRight}");
+      expect(tab("Tab B")).toHaveFocus();
+
+      await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+      expect(tab("Tab A")).toHaveFocus();
+
+      await userEvent.keyboard("{ArrowLeft}");
+      expect(tab("Tab C")).toHaveFocus();
+
+      expect(onChange).not.toHaveBeenCalled();
+      expect(tab("Tab A")).toHaveAttribute("aria-selected", "true");
+    });
+
+    it("moves focus to the first and the last tab with Home and End", async () => {
+      renderTabBar(1);
+      focusTab("Tab B");
+
+      await userEvent.keyboard("{End}");
+      expect(tab("Tab C")).toHaveFocus();
+
+      await userEvent.keyboard("{Home}");
+      expect(tab("Tab A")).toHaveFocus();
+    });
+
+    it("ignores an arrow key with a modifier", async () => {
+      renderTabBar(1);
+      focusTab("Tab B");
+
+      await userEvent.keyboard("{Alt>}{ArrowLeft}{/Alt}");
+
+      expect(tab("Tab B")).toHaveFocus();
+    });
+
+    it.each([
+      ["Enter", "{Enter}"],
+      ["Space", " "],
+    ])("opens the focused tab with %s", async (_key, keys) => {
+      const calls: string[] = [];
+      renderTabBar(
+        1,
+        vi.fn((idx: number) => calls.push(`onChange:${idx}`)),
+        buildTabs(vi.fn(() => calls.push("tab")))
+      );
+      focusTab("Tab B");
+
+      await userEvent.keyboard("{ArrowLeft}");
+      await userEvent.keyboard(keys);
+
+      expect(calls).toEqual(["tab", "onChange:0"]);
+    });
+
+    it("reveals a tab focused by an arrow key in the row only", async () => {
+      const focus = vi.spyOn(HTMLElement.prototype, "focus");
+      renderTabBar(0);
+      focusTab("Tab A");
+
+      await userEvent.keyboard("{End}");
+
+      expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ left: contentWidth - ROW_WIDTH, behavior: "auto" });
+      expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    describe("disabled tab", () => {
+      const buildDisabledTabs = (onClick = vi.fn()): Tab[] =>
+        buildTabs().map((item) => (item.id === "b" ? { ...item, disabled: true, onClick } : item));
+
+      it("is marked, stays focusable and is reached by the arrow keys", async () => {
+        renderTabBar(0, vi.fn(), buildDisabledTabs());
+        focusTab("Tab A");
+
+        await userEvent.keyboard("{ArrowRight}");
+
+        expect(tab("Tab B")).toHaveFocus();
+        expect(tab("Tab B")).toHaveAttribute("aria-disabled", "true");
+        expect(tab("Tab B")).not.toBeDisabled();
+        expect(tab("Tab A")).not.toHaveAttribute("aria-disabled");
+      });
+
+      it("ignores a click, Enter and Space", async () => {
+        const onClick = vi.fn();
+        const onChange = vi.fn();
+        renderTabBar(0, onChange, buildDisabledTabs(onClick));
+
+        await userEvent.click(tab("Tab B"));
+        await userEvent.keyboard("{Enter} ");
+
+        expect(onClick).not.toHaveBeenCalled();
+        expect(onChange).not.toHaveBeenCalled();
+      });
     });
   });
 
@@ -254,14 +433,14 @@ describe("TabBar", () => {
     it("reveals a focused tab instantly", () => {
       renderTabBar();
 
-      act(() => screen.getByRole("button", { name: "Tab C" }).focus());
+      act(() => screen.getByRole("tab", { name: "Tab C" }).focus());
 
       expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ left: contentWidth - ROW_WIDTH, behavior: "auto" });
     });
 
     it("does not move a tab focused by a pointer press until the press ends", () => {
       renderTabBar();
-      const tab = screen.getByRole("button", { name: "Tab C" });
+      const tab = screen.getByRole("tab", { name: "Tab C" });
 
       act(() => {
         tab.dispatchEvent(new Event("pointerdown", { bubbles: true }));
@@ -281,7 +460,7 @@ describe("TabBar", () => {
       const onChange = vi.fn();
       renderTabBar(0, onChange);
 
-      await userEvent.click(screen.getByRole("button", { name: "Tab C" }));
+      await userEvent.click(screen.getByRole("tab", { name: "Tab C" }));
 
       expect(onChange).toHaveBeenCalledWith(2);
       expect(scrollTo).not.toHaveBeenCalled();
@@ -290,7 +469,7 @@ describe("TabBar", () => {
     it("does not scroll for a focused tab that is already in view", () => {
       renderTabBar();
 
-      act(() => screen.getByRole("button", { name: "Tab A" }).focus());
+      act(() => screen.getByRole("tab", { name: "Tab A" }).focus());
 
       expect(scrollTo).not.toHaveBeenCalled();
     });

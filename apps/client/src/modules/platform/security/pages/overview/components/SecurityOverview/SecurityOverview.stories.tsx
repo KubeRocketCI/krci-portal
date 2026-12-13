@@ -273,9 +273,8 @@ export const UnreachableRuntimePart: Story = {
     ).toBeVisible();
     await expect(canvas.getByRole("region", { name: CODE })).toBeVisible();
     await expect(canvas.getByRole("combobox", { name: "Level" })).toBeVisible();
-    // The tab bar draws its tabs as buttons.
-    await expect(canvas.getByRole("button", { name: "Projects" })).toBeVisible();
-    await expect(canvas.queryByRole("button", { name: "Namespaces" })).not.toBeInTheDocument();
+    await expect(canvas.getByRole("tab", { name: "Projects" })).toBeVisible();
+    await expect(canvas.queryByRole("tab", { name: "Namespaces" })).not.toBeInTheDocument();
   },
 };
 
@@ -288,8 +287,8 @@ export const UnreachableCiPart: Story = {
     ).toBeVisible();
     await expect(canvas.queryByRole("region", { name: CODE })).not.toBeInTheDocument();
     await expect(canvas.getByRole("region", { name: RUNTIME })).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Namespaces" })).toBeVisible();
-    await expect(canvas.queryByRole("button", { name: "Projects" })).not.toBeInTheDocument();
+    await expect(canvas.getByRole("tab", { name: "Namespaces" })).toBeVisible();
+    await expect(canvas.queryByRole("tab", { name: "Projects" })).not.toBeInTheDocument();
   },
 };
 

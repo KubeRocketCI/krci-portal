@@ -388,13 +388,13 @@ export const ChangesToTheDiagram: Story = {
     await expect(await region(canvasElement, "Produced")).toBeTruthy();
     await expect(canvas.queryByRole("region", { name: "Diagram" })).toBeNull();
 
-    await userEvent.click(canvas.getByRole("button", { name: "Diagram" }));
+    await userEvent.click(canvas.getByRole("tab", { name: "Diagram" }));
     await expect(args.onViewChange).toHaveBeenCalledWith("diagram");
     await expect(await region(canvasElement, "Diagram")).toBeTruthy();
     await expect(canvas.queryByRole("region", { name: "Produced" })).toBeNull();
     await expect(await region(canvasElement, "Agent")).toBeTruthy();
 
-    await userEvent.click(canvas.getByRole("button", { name: "Sections" }));
+    await userEvent.click(canvas.getByRole("tab", { name: "Sections" }));
     await expect(args.onViewChange).toHaveBeenLastCalledWith("sections");
     await expect(await region(canvasElement, "Produced")).toBeTruthy();
   },
@@ -575,8 +575,8 @@ export const SelectsABox: Story = {
     await expect(fact(inspector(), "Issue")).toHaveTextContent("krci/test-go-app#32");
     await expect(fact(inspector(), "Codebase")).toHaveTextContent("test-go-app");
 
-    await userEvent.click(canvas.getByRole("button", { name: "Sections" }));
-    await userEvent.click(canvas.getByRole("button", { name: "Diagram" }));
+    await userEvent.click(canvas.getByRole("tab", { name: "Sections" }));
+    await userEvent.click(canvas.getByRole("tab", { name: "Diagram" }));
     await expect(selectButton(await region(canvasElement, "Diagram"), "Issue")).toHaveAttribute("aria-pressed", "true");
   },
 };

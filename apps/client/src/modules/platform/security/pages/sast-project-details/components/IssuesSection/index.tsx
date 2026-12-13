@@ -1,6 +1,8 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useId } from "react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/core/components/ui/card";
-import { TabButton } from "@/core/components/TabButton";
+import { TabBar } from "@/core/components/TabBar";
+import type { Tab } from "@/core/providers/Tabs/components/Tabs/types";
+import { getTabElementIds } from "@/core/providers/Tabs/components/Tabs/utils";
 import { IssueSeverity } from "@my-project/shared";
 import { DataTable } from "@/core/components/Table";
 import { useProjectIssues } from "../../hooks/useProjectIssues";
@@ -10,6 +12,8 @@ import { IssueDetailContent } from "./IssueDetailContent";
 import { ISSUE_TYPES, ISSUE_TYPE_TABS, IssueTypeTab, ISSUES_PAGE_SIZE } from "./constants";
 import { routeSASTProjectDetails, PATH_SAST_PROJECT_DETAILS_FULL, type Search } from "../../route";
 import { router } from "@/core/router";
+
+const TABS: Tab[] = ISSUE_TYPE_TABS.map(({ value, label }) => ({ id: value, label, component: null }));
 
 interface IssuesSectionProps {
   projectKey: string;
@@ -26,6 +30,9 @@ export function IssuesSection({ projectKey }: IssuesSectionProps) {
   const [selectedTab, setSelectedTab] = useState<IssueTypeTab>(ISSUE_TYPES.ALL);
   const [severityFilter, setSeverityFilter] = useState<IssueSeverity[]>([]);
   const [expandedRowIds, setExpandedRowIds] = useState<Set<string | number>>(new Set());
+  const tabIdPrefix = useId();
+  const tablePanelId = `${tabIdPrefix}-panel`;
+  const activeTabIdx = ISSUE_TYPE_TABS.findIndex((tab) => tab.value === selectedTab);
 
   const queryParams = {
     componentKeys: projectKey,
@@ -72,47 +79,49 @@ export function IssuesSection({ projectKey }: IssuesSectionProps) {
         <CardTitle>Issues</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="border-border flex gap-0 border-b">
-          {ISSUE_TYPE_TABS.map((tab) => (
-            <TabButton
-              key={tab.value}
-              label={tab.label}
-              isActive={selectedTab === tab.value}
-              onClick={() => handleTabChange(tab.value)}
-            />
-          ))}
+        <div className="border-border border-b">
+          <TabBar
+            tabs={TABS}
+            activeIndex={activeTabIdx}
+            onChange={(idx) => handleTabChange(ISSUE_TYPE_TABS[idx].value)}
+            idPrefix={tabIdPrefix}
+            panelId={tablePanelId}
+            aria-label="Issue type"
+          />
         </div>
 
-        <DataTable
-          id="sast-issues-table"
-          mode="server"
-          data={data?.issues || []}
-          columns={columns}
-          isLoading={isLoading}
-          blockerError={error ? new Error("Failed to load issues. Please try again later.") : null}
-          expandable={{
-            getRowId: (issue) => issue.key,
-            expandedRowIds,
-            onExpandedRowsChange: setExpandedRowIds,
-            expandedRowRender: (issue) => <IssueDetailContent issue={issue} components={data?.components} />,
-          }}
-          slots={{
-            header: {
-              component: <IssueFilters severities={severityFilter} onSeveritiesChange={handleSeveritiesChange} />,
-            },
-          }}
-          pagination={{
-            show: true,
-            page,
-            rowsPerPage: ISSUES_PAGE_SIZE,
-            totalCount: data?.total,
-            onPageChange: handlePageChange,
-          }}
-          settings={{
-            show: true,
-          }}
-          outlined={false}
-        />
+        <div role="tabpanel" id={tablePanelId} aria-labelledby={getTabElementIds(tabIdPrefix, activeTabIdx).tabId}>
+          <DataTable
+            id="sast-issues-table"
+            mode="server"
+            data={data?.issues || []}
+            columns={columns}
+            isLoading={isLoading}
+            blockerError={error ? new Error("Failed to load issues. Please try again later.") : null}
+            expandable={{
+              getRowId: (issue) => issue.key,
+              expandedRowIds,
+              onExpandedRowsChange: setExpandedRowIds,
+              expandedRowRender: (issue) => <IssueDetailContent issue={issue} components={data?.components} />,
+            }}
+            slots={{
+              header: {
+                component: <IssueFilters severities={severityFilter} onSeveritiesChange={handleSeveritiesChange} />,
+              },
+            }}
+            pagination={{
+              show: true,
+              page,
+              rowsPerPage: ISSUES_PAGE_SIZE,
+              totalCount: data?.total,
+              onPageChange: handlePageChange,
+            }}
+            settings={{
+              show: true,
+            }}
+            outlined={false}
+          />
+        </div>
       </CardContent>
     </Card>
   );

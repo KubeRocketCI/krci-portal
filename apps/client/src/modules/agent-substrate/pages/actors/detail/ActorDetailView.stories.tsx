@@ -56,7 +56,7 @@ export const Summary: Story = {
 
     await expect(within(canvasElement).getByText(PAGE_DESCRIPTION.actorDetail)).toBeVisible();
 
-    await userEvent.click(within(canvasElement).getByRole("button", { name: "Runtime" }));
+    await userEvent.click(within(canvasElement).getByRole("tab", { name: "Runtime" }));
     await expect(args.onTabChange).toHaveBeenCalledWith("runtime");
   },
 };
@@ -149,9 +149,9 @@ export const SnapshotSortKeptAcrossTabs: Story = {
     const changedSort = generationHeader().getAttribute("aria-sort");
     await expect(changedSort).not.toBe(initialSort);
 
-    await userEvent.click(canvas.getByRole("button", { name: "Runtime" }));
+    await userEvent.click(canvas.getByRole("tab", { name: "Runtime" }));
     await panel(canvasElement, "Runtime");
-    await userEvent.click(canvas.getByRole("button", { name: "Snapshot" }));
+    await userEvent.click(canvas.getByRole("tab", { name: "Snapshot" }));
     await panel(canvasElement, "Snapshot");
 
     await expect(generationHeader()).toHaveAttribute("aria-sort", changedSort!);

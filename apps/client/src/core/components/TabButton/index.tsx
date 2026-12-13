@@ -2,23 +2,48 @@ import { cn } from "@/core/utils/classname";
 import type { TourHighlight } from "@/core/providers/Tabs/components/Tabs/types";
 
 interface TabButtonProps {
+  id: string;
+  panelId?: string;
   label: string;
   icon?: React.ReactElement;
   isActive: boolean;
+  tabIndex: 0 | -1;
   disabled?: boolean;
   tourHighlight?: TourHighlight;
-  tabId?: string;
+  tourTabId?: string;
   onClick: () => void;
 }
 
-export function TabButton({ label, icon, isActive, disabled, tourHighlight, tabId, onClick }: TabButtonProps) {
-  const isTourFocusedTab = tourHighlight?.focusedTabId && tabId === tourHighlight.focusedTabId;
+export function TabButton({
+  id,
+  panelId,
+  label,
+  icon,
+  isActive,
+  tabIndex,
+  disabled,
+  tourHighlight,
+  tourTabId,
+  onClick,
+}: TabButtonProps) {
+  const isTourFocusedTab = tourHighlight?.focusedTabId && tourTabId === tourHighlight.focusedTabId;
   const shouldGlow = isActive && isTourFocusedTab;
 
   return (
+    // `aria-disabled` keeps a disabled tab focusable for the arrow keys.
     <button
-      onClick={onClick}
-      disabled={disabled}
+      type="button"
+      role="tab"
+      id={id}
+      aria-controls={panelId}
+      aria-selected={isActive}
+      aria-disabled={disabled || undefined}
+      tabIndex={tabIndex}
+      onClick={() => {
+        if (!disabled) {
+          onClick();
+        }
+      }}
       className={cn(
         "relative flex shrink-0 items-center gap-2 px-4 py-2.5 text-sm whitespace-nowrap transition-all duration-300",
         isActive ? "text-primary" : "text-slate-500 hover:text-slate-700",
