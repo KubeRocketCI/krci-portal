@@ -32,7 +32,7 @@ export const deploymentListSchema = collectionSchema(deploymentObjectSchema);
 
 export type DeploymentList = z.infer<typeof deploymentListSchema>;
 
-const deploymentRefShape = {
+export const deploymentRefShape = {
   deployment: tektonInputSchemas.k8sSubdomainName,
   namespace: optionalNamespaceSchema,
 };

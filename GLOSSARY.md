@@ -158,6 +158,10 @@ Terms shared with `krci-mcp-server/GLOSSARY.md`.
 A set of Projects that KubeRocketCI deploys together through a sequence of Environments: one CDPipeline resource, identified by its namespace and its name. Its Environments are the Stage resources whose `spec.cdPipeline` names it. Not a Kubernetes Deployment.
 _Avoid_: CDPipeline (the Kubernetes resource name only), CD pipeline, release
 
+**Environment**:
+One target of a Deployment, a cluster and a namespace that the Deployment deploys its Projects to: one Stage resource, identified by its Deployment and its name in the Deployment (`spec.name`). The name of the resource does not identify it. Its namespace is the target namespace of the deploy, not the namespace of the Stage resource. An Environment is configuration; the deployed state is in Argo CD.
+_Avoid_: Stage (the Kubernetes resource name only), target, namespace (for the Environment)
+
 ### PipelineRuns
 
 Terms shared with `krci-mcp-server/GLOSSARY.md`.

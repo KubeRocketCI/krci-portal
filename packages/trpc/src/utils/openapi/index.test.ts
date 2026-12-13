@@ -260,7 +260,7 @@ describe("generated document", () => {
     expect(paramsSchema["x-krci-managed-params"]).toEqual([...BUILD_MANAGED_PARAM_NAMES]);
   });
 
-  it("gives each Project, Branch and Deployment route the error envelope of each status that it sends", () => {
+  it("gives each Project, Branch, Deployment and Environment route the error envelope of each status that it sends", () => {
     const doc = generate();
     const errorSchemas = (path: string) =>
       Object.fromEntries(
@@ -289,6 +289,8 @@ describe("generated document", () => {
     });
     expect(errorSchemas("/v1/deployments")).toEqual(listErrors);
     expect(errorSchemas("/v1/deployments/{deployment}")).toEqual(itemErrors);
+    expect(errorSchemas("/v1/deployments/{deployment}/environments")).toEqual(itemErrors);
+    expect(errorSchemas("/v1/deployments/{deployment}/environments/{environment}")).toEqual(itemErrors);
   });
 
   const parametersOf = (path: string) =>
@@ -310,6 +312,23 @@ describe("generated document", () => {
     expect(inputsOf("/v1/deployments")).toEqual(["query cursor", "query limit", "query namespace"]);
     expect(limit?.schema).toMatchObject({ type: "integer", minimum: 1, maximum: 100, default: 50 });
     expect(inputsOf("/v1/deployments/{deployment}")).toEqual(["path deployment required", "query namespace"]);
+  });
+
+  it("states the inputs of the Environment routes: the Deployment and the Environment in the path, no filter", () => {
+    const limit = parametersOf("/v1/deployments/{deployment}/environments").find(({ name }) => name === "limit");
+
+    expect(inputsOf("/v1/deployments/{deployment}/environments")).toEqual([
+      "path deployment required",
+      "query cursor",
+      "query limit",
+      "query namespace",
+    ]);
+    expect(limit?.schema).toMatchObject({ type: "integer", minimum: 1, maximum: 100, default: 50 });
+    expect(inputsOf("/v1/deployments/{deployment}/environments/{environment}")).toEqual([
+      "path deployment required",
+      "path environment required",
+      "query namespace",
+    ]);
   });
 
   it("states the inputs of the Branch routes: the Project and the Branch in the path, no filter", () => {

@@ -7,9 +7,8 @@ import {
 import { getInitializedK8sClient } from "../../../k8s/utils/getInitializedK8sClient/index.js";
 import { toPublicApiError } from "../../../pipelineRun/apiErrors.js";
 import { defaultNamespace } from "../../../pipelineRun/defaultNamespace.js";
-import { environmentsByDeployment } from "../../environments.js";
 import { toDeploymentObject } from "../../object.js";
-import { readDeployment, readNamespaceStages } from "../../read.js";
+import { readDeploymentEnvironments } from "../../read.js";
 
 export const deploymentGetProcedure = protectedProcedure
   .meta({
@@ -28,9 +27,8 @@ export const deploymentGetProcedure = protectedProcedure
     try {
       const namespace = input.namespace ?? defaultNamespace();
       const k8sClient = getInitializedK8sClient(ctx);
-      const cdPipeline = await readDeployment(k8sClient, namespace, input.deployment);
-      const environments = environmentsByDeployment(await readNamespaceStages(k8sClient, namespace));
-      return toDeploymentObject(cdPipeline, environments.get(cdPipeline.metadata.name) ?? [], ctx.portalUrl);
+      const { cdPipeline, environments } = await readDeploymentEnvironments(k8sClient, namespace, input.deployment);
+      return toDeploymentObject(cdPipeline, environments, ctx.portalUrl);
     } catch (error) {
       throw toPublicApiError(error, ctx, "Deployment read refused");
     }

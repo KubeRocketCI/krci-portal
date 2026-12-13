@@ -252,6 +252,18 @@ export interface StageFixture {
   resourceName?: string;
   /** No value: the label names `deployment`. `null`: no labels, a manifest before the operator reconciles it. */
   labelDeployment?: string | null;
+  /** `spec.clusterName`. No value: the CRD default `in-cluster`. */
+  cluster?: string;
+  /** `spec.namespace`. No value: `edp-<resource name>`. */
+  targetNamespace?: string;
+  /** No value: the CRD default `Manual`. */
+  triggerType?: string;
+  /** No value: the CRD default `deploy`. */
+  triggerTemplate?: string;
+  /** No value: the field is absent, as the operator CRD has `omitempty`. */
+  cleanTemplate?: string;
+  /** No value: one manual gate. */
+  qualityGates?: Json[];
   /** `null`: a Stage just after create; the operator has not set a status yet. */
   status?: Json | null;
 }
@@ -289,12 +301,15 @@ export function stageObject(stage: StageFixture): Json {
     },
     spec: {
       cdPipeline: stage.deployment,
-      clusterName: "in-cluster",
+      ...(stage.cleanTemplate === undefined
+        ? {}
+        : { cleanTemplate: stage.cleanTemplate }),
+      clusterName: stage.cluster ?? "in-cluster",
       description: `${stage.environment} environment`,
       name: stage.environment,
-      namespace: `edp-${name}`,
+      namespace: stage.targetNamespace ?? `edp-${name}`,
       order: stage.order,
-      qualityGates: [
+      qualityGates: stage.qualityGates ?? [
         {
           autotestName: null,
           branchName: null,
@@ -303,8 +318,8 @@ export function stageObject(stage: StageFixture): Json {
         },
       ],
       source: { library: {}, type: "default" },
-      triggerTemplate: "deploy",
-      triggerType: "Manual",
+      triggerTemplate: stage.triggerTemplate ?? "deploy",
+      triggerType: stage.triggerType ?? "Manual",
     },
     ...(stage.status === null
       ? {}
@@ -319,6 +334,49 @@ export function stageObject(stage: StageFixture): Json {
             value: "active",
           },
         }),
+  };
+}
+
+export interface TriggerTemplateFixture {
+  name: string;
+  namespace?: string;
+  /** `spec.pipelineRef.name` of the resource template. No value: the TriggerTemplate name. `null`: no `pipelineRef`. */
+  pipeline?: string | null;
+}
+
+/** The shape of the edp-tekton CD TriggerTemplates (`deploy`, `clean`, `deploy-with-approve`). */
+export function triggerTemplateObject(template: TriggerTemplateFixture): Json {
+  const pipeline =
+    template.pipeline === undefined ? template.name : template.pipeline;
+  return {
+    apiVersion: "triggers.tekton.dev/v1beta1",
+    kind: "TriggerTemplate",
+    metadata: {
+      name: template.name,
+      namespace: template.namespace ?? "edp",
+      uid: `uid-${template.name}`,
+    },
+    spec: {
+      params: [{ name: "CDPIPELINE" }, { name: "CDSTAGE" }],
+      resourcetemplates: [
+        {
+          apiVersion: "tekton.dev/v1",
+          kind: "PipelineRun",
+          metadata: {
+            generateName: `${template.name}-$(tt.params.CDPIPELINE)-$(tt.params.CDSTAGE)-`,
+            labels: {
+              "app.edp.epam.com/cdpipeline": "$(tt.params.CDPIPELINE)",
+              "app.edp.epam.com/cdstage":
+                "$(tt.params.CDPIPELINE)-$(tt.params.CDSTAGE)",
+            },
+          },
+          spec: {
+            ...(pipeline === null ? {} : { pipelineRef: { name: pipeline } }),
+            params: [{ name: "CDSTAGE", value: "$(tt.params.CDSTAGE)" }],
+          },
+        },
+      ],
+    },
   };
 }
 

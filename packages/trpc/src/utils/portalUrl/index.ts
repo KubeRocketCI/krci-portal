@@ -18,3 +18,13 @@ export function projectPageUrl(portalUrl: string, namespace: string, project: st
 export function deploymentPageUrl(portalUrl: string, namespace: string, deployment: string): string | null {
   return portalPageUrl(portalUrl, "cdpipelines", namespace, deployment);
 }
+
+/** The client route `PATH_CDPIPELINE_STAGE_DETAILS_FULL`; `environment` is `spec.name` of the Stage. */
+export function environmentPageUrl(
+  portalUrl: string,
+  namespace: string,
+  deployment: string,
+  environment: string
+): string | null {
+  return portalPageUrl(portalUrl, "cdpipelines", namespace, deployment, "stages", environment);
+}
