@@ -5,7 +5,7 @@ The contract document `packages/trpc/api/openapi.json` has two clients outside t
 | Change | `info.version` | Breaking check |
 |---|---|---|
 | New route, new optional input, new response field, new error tag | next minor | no finding |
-| Removed or renamed route, field, enum value of an input, error tag; a new required input | next major | ERR, until one entry in `.oasdiff-err-ignore.txt` accepts it |
+| Removed or renamed route, field, enum value of an input or of a response property, error tag; a new required input | next major | ERR, until one line of `.oasdiff-err-ignore.txt` for each finding accepts it (`oasdiff`: one finding for each operation that sends the changed part) |
 
 ## Considered Options
 
@@ -22,6 +22,7 @@ The contract document `packages/trpc/api/openapi.json` has two clients outside t
 - A released CLI or MCP server against a Portal of a later major version is not supported. Example for version 2, on `krci project build` of the released CLI: a 404 with a tag that it does not know is "project not found", also for a wrong Branch; a Branch that is not ready is a general platform reject, not its own error. The MCP server passes the error object unchanged.
 - A client outside these three gets no period with the old and the new form. `info.version` is its notice.
 - `oasdiff` does not compare the `x-krci-reasons` extension, which holds the error tags. `scripts/openapi-breaking.sh` compares the tags: a tag of the last release that the document does not have is an ERR. A new tag is no finding: by the rule in the document description, a client accepts a value that it does not know.
-- The body of the sca 404 (`ScaBranchResolutionError`) is not the error envelope: its tags are an `enum`. `oasdiff` gives a removed enum value of a response the level INFO, so the breaking check does not fail on a renamed sca tag.
+- The body of the sca 404 (`ScaBranchResolutionError`) is not the error envelope: its tags are an `enum` of the `reason` property. `.oasdiff-levels.txt` gives a removed enum value of a response property the level ERR (`oasdiff` default: INFO): a removed or renamed sca tag is one ERR for each sca route. `v0.10.0` holds no `ScaBranchResolutionError`: the check compares the sca tags from the first release tag that holds it.
+- `oasdiff` gives a removed `oneOf` or `anyOf` member of a response the level INFO, so the breaking check does not fail on a removed member.
 - The Portal UI is not a client of the tags: it shows the message of the tRPC error.
 - Contract version 2.0.0, the first break: `codebase_not_found`, `codebase_branch_not_found`, `codebase_branch_ambiguous` and `codebase_branch_not_ready` are `project_not_found`, `branch_not_found`, `branch_ambiguous` and `branch_not_ready`, in the error envelope and in the sca 404. The HTTP status and the message of each tag are those of version 1.
