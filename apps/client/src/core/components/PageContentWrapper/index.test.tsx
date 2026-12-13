@@ -109,9 +109,26 @@ describe("PageContentWrapper tabs", () => {
     const onTabChange = vi.fn();
     render(<PageContentWrapper tabs={buildTabs(probe(), probe(), onClickB)} activeTab={0} onTabChange={onTabChange} />);
 
-    await userEvent.click(screen.getByRole("button", { name: "Tab B" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Tab B" }));
 
     expect(onClickB).toHaveBeenCalledTimes(1);
     expect(onTabChange).toHaveBeenCalledWith(expect.anything(), 1);
+  });
+
+  it("links the tab bar of the header to the panels of the body", () => {
+    const tabs = buildTabs(probe(), probe());
+    const { rerender } = render(<PageContentWrapper tabs={tabs} activeTab={0} />);
+
+    rerender(<PageContentWrapper tabs={tabs} activeTab={1} />);
+
+    const tab = screen.getByRole("tab", { name: "Tab B" });
+    const panel = screen.getByRole("tabpanel", { name: "Tab B" });
+
+    expect(tab).toHaveAttribute("aria-selected", "true");
+    expect(tab).toHaveAttribute("aria-controls", panel.id);
+    expect(panel).toHaveTextContent("Tab B body");
+    expect(
+      document.getElementById(screen.getByRole("tab", { name: "Tab C" }).getAttribute("aria-controls")!)
+    ).toHaveAttribute("role", "tabpanel");
   });
 });

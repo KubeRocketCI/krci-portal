@@ -119,7 +119,7 @@ function ManyTabsDemo() {
 export const NarrowWithManyTabs: Story = {
   render: () => <ManyTabsDemo />,
   play: async ({ canvasElement }) => {
-    const row = within(canvasElement).getByRole("button", { name: "Overview" }).parentElement as HTMLElement;
+    const row = within(canvasElement).getByRole("tablist");
 
     await waitFor(() => {
       expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);

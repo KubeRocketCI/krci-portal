@@ -1,5 +1,5 @@
 import { Tooltip } from "@/core/components/ui/tooltip";
-import React from "react";
+import React, { useId } from "react";
 import { PageContentWrapperProps } from "./types";
 import { CopyButton } from "../CopyButton";
 import { PinButton } from "../PinButton";
@@ -9,6 +9,7 @@ import { cn } from "@/core/utils/classname";
 import { TabPanel } from "@/core/providers/Tabs/components/Tabs/components/TabPanel";
 import { getTabKey, useVisitedTabs } from "@/core/providers/Tabs/components/Tabs/hooks/useVisitedTabs";
 import type { Tab } from "@/core/providers/Tabs/components/Tabs/types";
+import { getTabElementIds } from "@/core/providers/Tabs/components/Tabs/utils";
 
 const NO_TABS: Tab[] = [];
 
@@ -30,6 +31,7 @@ export const PageContentWrapper: React.FC<PageContentWrapperProps> = ({
   children,
 }) => {
   const { activeTabIdx, isVisited } = useVisitedTabs(tabs ?? NO_TABS, activeTab);
+  const tabIdPrefix = useId();
 
   const hasTabs = tabs && tabs.length > 0;
   const hasHeader = title || description || actions || extraLinks || hasTabs;
@@ -78,6 +80,7 @@ export const PageContentWrapper: React.FC<PageContentWrapperProps> = ({
                 tabs={tabs}
                 activeIndex={activeTabIdx}
                 onChange={(idx) => onTabChange?.({} as React.ChangeEvent<object>, idx)}
+                idPrefix={tabIdPrefix}
                 dataTour={tabDataTour}
                 tourHighlight={tourHighlight}
               />
@@ -93,6 +96,7 @@ export const PageContentWrapper: React.FC<PageContentWrapperProps> = ({
               <TabPanel
                 key={`tab-content::${getTabKey(tab, idx)}`}
                 tab={tab}
+                ids={getTabElementIds(tabIdPrefix, idx)}
                 isActive={activeTabIdx === idx}
                 isVisited={isVisited(tab, idx)}
                 className="flex min-w-0 grow flex-col"

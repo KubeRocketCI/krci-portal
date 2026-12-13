@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { Tabs } from "./index";
@@ -74,8 +74,74 @@ describe("Tabs", () => {
     const handleChangeTab = vi.fn();
     renderTabs(buildTabs(probe(), probe()), 0, handleChangeTab);
 
-    await userEvent.click(screen.getByRole("button", { name: "Tab C" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Tab C" }));
 
     expect(handleChangeTab).toHaveBeenCalledWith(expect.anything(), 2);
+  });
+});
+
+describe("Tabs ARIA", () => {
+  function StatefulTabs({ tabs }: { tabs: Tab[] }) {
+    const [activeTabIdx, setActiveTabIdx] = React.useState(0);
+
+    return <Tabs tabs={tabs} activeTabIdx={activeTabIdx} handleChangeTab={(_event, idx) => setActiveTabIdx(idx)} />;
+  }
+
+  it("moves aria-selected to the clicked tab", async () => {
+    render(<StatefulTabs tabs={buildTabs(probe(), probe())} />);
+
+    expect(screen.getByRole("tablist")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Tab A" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Tab B" })).toHaveAttribute("aria-selected", "false");
+
+    await userEvent.click(screen.getByRole("tab", { name: "Tab B" }));
+
+    expect(screen.getByRole("tab", { name: "Tab A" })).toHaveAttribute("aria-selected", "false");
+    expect(screen.getByRole("tab", { name: "Tab B" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel", { name: "Tab B" })).toHaveTextContent("Tab B body");
+  });
+
+  it("links each tab and its panel in both directions", () => {
+    renderTabs(buildTabs(probe(), probe()), 0);
+
+    for (const tab of screen.getAllByRole("tab")) {
+      const panel = document.getElementById(tab.getAttribute("aria-controls") ?? "");
+
+      expect(tab.id).not.toBe("");
+      expect(panel).toHaveAttribute("role", "tabpanel");
+      expect(panel).toHaveAttribute("aria-labelledby", tab.id);
+    }
+  });
+
+  it("keeps the panel of an unvisited tab empty and hidden", () => {
+    renderTabs(buildTabs(probe(), probe()), 0);
+
+    const panel = document.getElementById(screen.getByRole("tab", { name: "Tab B" }).getAttribute("aria-controls")!);
+
+    expect(panel).toBeEmptyDOMElement();
+    expect(panel).not.toBeVisible();
+  });
+
+  it("opens a tab with the arrow key and Enter", async () => {
+    render(<StatefulTabs tabs={buildTabs(probe(), probe())} />);
+    act(() => screen.getByRole("tab", { name: "Tab A" }).focus());
+
+    await userEvent.keyboard("{ArrowRight}{Enter}");
+
+    expect(screen.getByRole("tab", { selected: true })).toHaveAccessibleName("Tab B");
+    expect(screen.getByRole("tabpanel", { name: "Tab B" })).toBeVisible();
+  });
+
+  it("gives two tab sets on one page distinct ids", () => {
+    render(
+      <>
+        <Tabs tabs={buildTabs(probe(), probe())} activeTabIdx={0} handleChangeTab={vi.fn()} />
+        <Tabs tabs={buildTabs(probe(), probe())} activeTabIdx={0} handleChangeTab={vi.fn()} />
+      </>
+    );
+
+    const ids = screen.getAllByRole("tab").map((tab) => tab.id);
+
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });
