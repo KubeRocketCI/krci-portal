@@ -1,6 +1,7 @@
 import {
   ACTOR_STATE_GROUP,
   actorStateGroupSchema,
+  compareNames,
   sortByName,
   workerStateSchema,
   type ActorRow,
@@ -37,7 +38,7 @@ interface SelectorGroup {
 }
 
 function selectorKey(workerSelector: Labels): string {
-  return JSON.stringify(Object.entries(workerSelector).sort(([a], [b]) => (a < b ? -1 : 1)));
+  return JSON.stringify(Object.entries(workerSelector).sort(([a], [b]) => compareNames(a, b)));
 }
 
 /** By `selectorKey`. An actor whose actor template is gone is in no group. */

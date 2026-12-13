@@ -1,4 +1,8 @@
-import { getStageResourceName, stageLabels } from "@my-project/shared";
+import {
+  compareNames,
+  getStageResourceName,
+  stageLabels,
+} from "@my-project/shared";
 import { k8sApiError } from "@my-project/trpc/__mocks__/k8sApiError.js";
 import { matchesSelector } from "./labelSelector.js";
 import type { Json, K8sMock } from "./pipelineRunStores.js";
@@ -39,7 +43,7 @@ function qualified(config: ResourceConfig, name?: string): string {
 }
 
 const byName = (a: KubeObject, b: KubeObject) =>
-  a.metadata.name < b.metadata.name ? -1 : 1;
+  compareNames(a.metadata.name, b.metadata.name);
 
 /**
  * As the apiserver: RBAC answers 403 before the lookup, also for a name that does not exist;

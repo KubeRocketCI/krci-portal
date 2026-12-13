@@ -1,4 +1,4 @@
-import { isHistoryPipelineRun, pipelineRunTimeMs, type PipelineRun } from "@my-project/shared";
+import { compareNames, isHistoryPipelineRun, pipelineRunTimeMs, type PipelineRun } from "@my-project/shared";
 import { findHttpError, HttpCancelledError } from "../../clients/http/index.js";
 import { withAccess } from "../../routers/pipelineRun/apiErrors.js";
 import { findCodebaseBranch, getCodebase } from "../../routers/pipelineRun/lookup.js";
@@ -16,7 +16,7 @@ import {
   type RunQuery,
 } from "./listQuery.js";
 import { listLiveRuns, type LiveStoreClient } from "./liveStore.js";
-import { compareNames, mergeRuns } from "./merge.js";
+import { mergeRuns } from "./merge.js";
 import { toPipelineRunObject } from "./object.js";
 import { historyTimeUs } from "./runTime.js";
 import { MIN_RUN_HISTORY_PAGE_SIZE, type RunHistory, type RunHistoryPlace } from "./runHistory.js";

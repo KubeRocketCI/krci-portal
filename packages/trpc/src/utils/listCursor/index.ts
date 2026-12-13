@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { compareNames } from "@my-project/shared";
 import type { z } from "zod";
 import { invalidInputError } from "../restErrorReason/index.js";
 
@@ -8,7 +9,7 @@ const CURSOR_VERSION = 1;
 function scopeHashOf(scope: Record<string, unknown>): string {
   const canonical = Object.entries(scope)
     .filter(([, value]) => value !== undefined)
-    .sort(([a], [b]) => (a < b ? -1 : 1));
+    .sort(([a], [b]) => compareNames(a, b));
   return createHash("sha256").update(JSON.stringify(canonical)).digest("base64url").slice(0, 22);
 }
 

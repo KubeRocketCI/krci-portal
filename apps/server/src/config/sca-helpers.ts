@@ -2,6 +2,7 @@
 // they can be unit-tested without spinning up Fastify; the routes in
 // `openapi.ts` delegate to these functions.
 
+import { compareNames } from "@my-project/shared";
 import { TRPCError } from "@trpc/server";
 
 /** Dep-Track-native severity rank for deterministic sort (HIGH value = more severe). */
@@ -60,13 +61,10 @@ export function sortFindings<
     const sb = SCA_SEVERITY_RANK[b.vulnerability.severity] ?? -1;
     if (sa !== sb) return sb - sa;
 
-    const na = a.component.name ?? "";
-    const nb = b.component.name ?? "";
-    if (na !== nb) return na < nb ? -1 : 1;
-
-    const va = a.vulnerability.vulnId ?? "";
-    const vb = b.vulnerability.vulnId ?? "";
-    return va < vb ? -1 : va > vb ? 1 : 0;
+    return (
+      compareNames(a.component.name ?? "", b.component.name ?? "") ||
+      compareNames(a.vulnerability.vulnId ?? "", b.vulnerability.vulnId ?? "")
+    );
   });
 }
 

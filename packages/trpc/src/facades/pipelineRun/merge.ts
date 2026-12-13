@@ -1,7 +1,5 @@
-import { mergeLiveAndHistoryPipelineRuns, type PipelineRun } from "@my-project/shared";
+import { compareNames, mergeLiveAndHistoryPipelineRuns, type PipelineRun } from "@my-project/shared";
 import { historyTimeUs } from "./runTime.js";
-
-export const compareNames = (a: string, b: string): number => a.localeCompare(b);
 
 export const byRunName = (a: PipelineRun, b: PipelineRun) => compareNames(a.metadata.name, b.metadata.name);
 
