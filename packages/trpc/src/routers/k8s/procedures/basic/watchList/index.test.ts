@@ -1,3 +1,4 @@
+import { K8sApiError } from "@my-project/shared";
 import { createMockedContext } from "../../../../../__mocks__/context.js";
 import { createCaller } from "../../../../../routers/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi, Mock } from "vitest";
@@ -147,6 +148,20 @@ describe("k8s.watchList", () => {
         })
       )
     ).rejects.toThrow();
+    expect(createK8sWatchSubscription).not.toHaveBeenCalled();
+  });
+
+  it("maps a refused path segment to BAD_REQUEST and opens no watch", async () => {
+    (createCustomResourceURL as unknown as Mock).mockImplementationOnce(() => {
+      throw new K8sApiError(400, "Bad Request", "");
+    });
+    const caller = createCaller(mockContext);
+
+    await expect(
+      collect(
+        caller.k8s.watchList({ clusterName: "c", namespace: "../kube-system", resourceConfig, resourceVersion: "0" })
+      )
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     expect(createK8sWatchSubscription).not.toHaveBeenCalled();
   });
 });

@@ -209,4 +209,83 @@ describe("createCustomResourceURL", () => {
 
     expect(result).toBe("/apis/example.io/v1/widgets/my-widget");
   });
+
+  describe("path segments", () => {
+    const resourceConfig: K8sResourceConfig = {
+      apiVersion: "apps/v1",
+      group: "apps",
+      version: "v1",
+      kind: "Deployment",
+      singularName: "deployment",
+      pluralName: "deployments",
+    };
+
+    test("appends a subresource after the name", () => {
+      expect(createCustomResourceURL({ resourceConfig, namespace: "ns", name: "web", subresource: "scale" })).toBe(
+        "/apis/apps/v1/namespaces/ns/deployments/web/scale"
+      );
+    });
+
+    test("encodes a query character in a name", () => {
+      expect(createCustomResourceURL({ resourceConfig, namespace: "ns", name: "web?watch=1" })).toBe(
+        "/apis/apps/v1/namespaces/ns/deployments/web%3Fwatch%3D1"
+      );
+    });
+
+    test.each([
+      ["a parent reference", { namespace: "../kube-system" }],
+      ["two dots", { namespace: ".." }],
+      ["a dot", { name: "." }],
+      ["a slash", { name: "a/b" }],
+      ["a percent sign", { name: "%2e%2e" }],
+      ["an unpaired surrogate", { name: "a\uD800" }],
+      ["a non-string value", { namespace: [".."] as unknown as string }],
+      ["a parent reference in the subresource", { name: "web", subresource: ".." }],
+    ])("refuses %s with a 400", (_, segments) => {
+      expect(() => createCustomResourceURL({ resourceConfig, namespace: "ns", ...segments })).toThrow(
+        expect.objectContaining({
+          name: "K8sApiError",
+          statusCode: 400,
+          message: "Kubernetes API request refused: a segment of the request path is not valid",
+        })
+      );
+    });
+
+    test.each([
+      ["a parent reference group", { group: ".." }],
+      ["a group with a slash", { group: "apps/v1/namespaces/kube-system" }],
+      ["a parent reference version", { version: ".." }],
+      ["a parent reference resource type", { pluralName: "../../../api/v1/secrets" }],
+      ["an empty resource type", { pluralName: "" }],
+    ])("refuses %s of the resource config with a 400", (_, fields) => {
+      expect(() =>
+        createCustomResourceURL({ resourceConfig: { ...resourceConfig, ...fields }, namespace: "ns", name: "web" })
+      ).toThrow(expect.objectContaining({ name: "K8sApiError", statusCode: 400 }));
+    });
+
+    test("encodes a query character in a resource type", () => {
+      expect(
+        createCustomResourceURL({
+          resourceConfig: { ...resourceConfig, pluralName: "deployments?watch=1" },
+          namespace: "ns",
+        })
+      ).toBe("/apis/apps/v1/namespaces/ns/deployments%3Fwatch%3D1");
+    });
+
+    test("refuses a parent reference version of a core resource", () => {
+      expect(() =>
+        createCustomResourceURL({
+          resourceConfig: {
+            apiVersion: "v1",
+            group: "",
+            version: "..",
+            kind: "Pod",
+            singularName: "pod",
+            pluralName: "pods",
+          },
+          namespace: "ns",
+        })
+      ).toThrow(expect.objectContaining({ statusCode: 400 }));
+    });
+  });
 });

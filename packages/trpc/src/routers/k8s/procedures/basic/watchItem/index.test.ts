@@ -59,4 +59,30 @@ describe("k8s.watchItem", () => {
       })()
     ).rejects.toThrow();
   });
+
+  it("refuses a namespace with a parent reference with BAD_REQUEST", async () => {
+    const caller = createCaller(mockContext);
+
+    const result = caller.k8s.watchItem({
+      clusterName: "c",
+      namespace: "../kube-system",
+      resourceConfig: {
+        group: "test.io",
+        version: "v1",
+        kind: "Test",
+        singularName: "test",
+        pluralName: "tests",
+        apiVersion: "test.io/v1",
+      },
+      resourceVersion: "0",
+      name: "my-item",
+    });
+
+    await expect(
+      (async () => {
+        const iterable = (await result) as AsyncIterable<unknown>;
+        await iterable[Symbol.asyncIterator]().next();
+      })()
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
 });
