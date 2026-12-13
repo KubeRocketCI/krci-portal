@@ -17,7 +17,7 @@ export default defineConfig({
       `${root}apps/client/src/test/setup.ts`,
       `${root}apps/client/.storybook/**`,
     ],
-    reporters: [process.env.CI ? "verbose" : "dot"],
+    reporters: ["dot"],
     // Console output of a passing test is dropped; a failing test prints its own.
     silent: "passed-only",
     coverage: {

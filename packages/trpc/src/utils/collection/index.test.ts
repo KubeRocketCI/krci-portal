@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { collectionPager, inCollectionOrder, type CollectionOrder } from "./index.js";
+import { collectionComparator, collectionPager, type CollectionOrder } from "./index.js";
 
 interface Resource {
   metadata: { name: string };
@@ -106,21 +106,21 @@ describe("collectionPager", () => {
   });
 });
 
-describe("inCollectionOrder", () => {
-  it("gives the rows in the order of the pages of the collection, and does not change the rows that the caller gave", () => {
+describe("collectionComparator", () => {
+  it("sorts the rows in the order of the pages of the collection", () => {
     const rows = [
       environment(10, "prod"),
-      { ...environment(2, "qa"), metadata: { name: "shop-qa-2" } },
-      environment(-1, "sandbox"),
       environment(2, "qa"),
+      { ...environment(2, "QA"), metadata: { name: "shop-QA-2" } },
+      environment(-1, "sandbox"),
+      environment(2, "perf"),
+      environment(2, "QA"),
       environment(0, "dev"),
     ];
-    const given = [...rows];
 
-    const ordered = inCollectionOrder(ENVIRONMENTS, rows).map((row) => row.metadata.name);
+    const sorted = [...rows].sort(collectionComparator(ENVIRONMENTS)).map((row) => row.metadata.name);
 
-    expect(ordered).toEqual(["shop-sandbox", "shop-dev", "shop-qa", "shop-qa-2", "shop-prod"]);
-    expect([ordered]).toEqual(pagesOf(rows, ENVIRONMENTS, 10));
-    expect(rows).toEqual(given);
+    expect(sorted).toEqual(["shop-sandbox", "shop-dev", "shop-QA", "shop-QA-2", "shop-perf", "shop-qa", "shop-prod"]);
+    expect([sorted]).toEqual(pagesOf(rows, ENVIRONMENTS, 10));
   });
 });

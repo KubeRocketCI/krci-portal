@@ -109,12 +109,12 @@ describe("defectDojo.getCodebaseBranchFindings", () => {
       expect(pages.map(({ hasMore }) => hasMore)).toEqual([true, true, false]);
     });
 
-    it("are ordered by name whatever order the CodebaseBranches come in", async () => {
-      givenCluster([...DEMO_CLUSTER, makeBranch("release-1.0"), makeBranch("Feature-B"), makeBranch("feature-a")]);
+    it("are ordered by name, by code unit, whatever order the CodebaseBranches come in", async () => {
+      givenCluster([...DEMO_CLUSTER, makeBranch("release-1.0"), makeBranch("feature-a"), makeBranch("Feature-B")]);
 
       const { branches } = await getData("code", 0);
 
-      expect(branches.map(({ branch }) => branch)).toEqual(["feature-a", "Feature-B", "release-1.0"]);
+      expect(branches.map(({ branch }) => branch)).toEqual(["Feature-B", "feature-a", "release-1.0"]);
     });
 
     it("answer a page past the last one with no branch, and ask DefectDojo nothing", async () => {

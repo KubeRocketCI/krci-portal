@@ -1,4 +1,4 @@
-import { RUNTIME_REPORT_KINDS, type RuntimeReportKind } from "@my-project/shared";
+import { RUNTIME_REPORT_KINDS, compareNames, type RuntimeReportKind } from "@my-project/shared";
 import type { DefectDojoTest, DefectDojoTestsFilter } from "../../../clients/defectDojo/index.js";
 import type { CodebaseEnvironment } from "./facts.js";
 import { isNewer, latestDate } from "./scans.js";
@@ -159,7 +159,7 @@ export function buildRuntimeContainers(
       (a, b) =>
         Number(isRunning(b)) - Number(isRunning(a)) ||
         Number(b.ownImage) - Number(a.ownImage) ||
-        a.workload.localeCompare(b.workload) ||
-        a.container.localeCompare(b.container)
+        compareNames(a.workload, b.workload) ||
+        compareNames(a.container, b.container)
     );
 }

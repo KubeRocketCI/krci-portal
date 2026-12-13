@@ -1,4 +1,4 @@
-import type { FindingsScope, FindingsScopeNamespace } from "@my-project/shared";
+import { compareNames, type FindingsScope, type FindingsScopeNamespace } from "@my-project/shared";
 import { isOutage, type DefectDojoProduct, type DefectDojoResult } from "../../../clients/defectDojo/index.js";
 import { TAG_KEY, tagValue } from "../codebaseFindings/tags.js";
 import { clustersOfStages, defaultRuntimeClusters, sortedUnique, type PlatformFacts } from "./facts.js";
@@ -60,7 +60,7 @@ export function findingsScopeOf(
   }
 
   const namespaces = [...options.values()].sort(
-    (a, b) => a.cluster.localeCompare(b.cluster) || a.namespace.localeCompare(b.namespace)
+    (a, b) => compareNames(a.cluster, b.cluster) || compareNames(a.namespace, b.namespace)
   );
 
   const clusters = sortedUnique(namespaces.map((option) => option.cluster));

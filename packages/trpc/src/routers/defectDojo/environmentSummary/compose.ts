@@ -1,5 +1,6 @@
 import {
   NO_FINDING_COUNTS,
+  compareNames,
   hasActiveEnvironmentFindings,
   isRunningEnvironmentContainer,
   runtimeStateOf,
@@ -23,14 +24,14 @@ function applicationsOfStage({ applications, cdPipeline, stage }: EnvironmentFac
     .filter(
       (application) => application.codebase && application.cdPipeline === cdPipeline && application.stage === stage
     )
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => compareNames(a.name, b.name));
   const byCodebase = new Map<string, string>();
   for (const { codebase, name } of ofStage) {
     if (codebase && !byCodebase.has(codebase)) {
       byCodebase.set(codebase, name);
     }
   }
-  return [...byCodebase].sort(([a], [b]) => a.localeCompare(b));
+  return [...byCodebase].sort(([a], [b]) => compareNames(a, b));
 }
 
 function countedTestIds(entry: RuntimeContainerEntry): number[] {

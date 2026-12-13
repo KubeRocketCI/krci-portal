@@ -457,6 +457,7 @@ export interface StageOptions {
   cdPipeline?: string;
   /** `spec.name`. */
   name?: string;
+  resourceName?: string;
   /** `spec.clusterName`. Left out: the default of the CRD, `in-cluster`. */
   clusterName?: string;
   /** `spec.namespace`: where the Stage deploys. */
@@ -471,6 +472,7 @@ export interface StageOptions {
 export function makeStage({
   cdPipeline = DEMO_PIPELINE,
   name = DEMO_STAGE,
+  resourceName = getStageResourceName(cdPipeline, name),
   clusterName,
   namespace = DEMO_STAGE_NAMESPACE,
   order = 0,
@@ -480,7 +482,7 @@ export function makeStage({
   return {
     kind: k8sStageConfig.kind,
     metadata: {
-      name: getStageResourceName(cdPipeline, name),
+      name: resourceName,
       namespace: platformNamespace,
       ...(labelled ? { labels: { [stageLabels.cdPipeline]: cdPipeline } } : {}),
     },

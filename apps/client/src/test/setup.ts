@@ -76,3 +76,5 @@ Element.prototype.scrollIntoView = vi.fn();
 Element.prototype.hasPointerCapture = vi.fn(() => false);
 Element.prototype.setPointerCapture = vi.fn();
 Element.prototype.releasePointerCapture = vi.fn();
+// TanStack Router scroll restoration calls it; jsdom prints "Not implemented" to stderr.
+window.scrollTo = vi.fn();

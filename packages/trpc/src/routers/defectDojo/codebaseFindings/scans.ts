@@ -1,4 +1,4 @@
-import { isCodebaseScanLevel, scanRefKey, type CodebaseScanRef } from "@my-project/shared";
+import { compareNames, isCodebaseScanLevel, scanRefKey, type CodebaseScanRef } from "@my-project/shared";
 import {
   DEFECTDOJO_LEVEL_SCAN_TYPES,
   toTagCase,
@@ -115,7 +115,7 @@ export function compareScans(branches: readonly string[]) {
   return (a: ScanOrder, b: ScanOrder): number =>
     branches.indexOf(a.ref.branch) - branches.indexOf(b.ref.branch) ||
     Number(b.ownImage) - Number(a.ownImage) ||
-    (a.ref.image ?? "").localeCompare(b.ref.image ?? "") ||
+    compareNames(a.ref.image ?? "", b.ref.image ?? "") ||
     scannerRank(a) - scannerRank(b);
 }
 
