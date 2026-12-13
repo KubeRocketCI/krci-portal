@@ -2,7 +2,7 @@ import type { Stage } from "@my-project/shared";
 import { z } from "zod";
 import { inCollectionOrder, type CollectionOrder } from "../../utils/collection/index.js";
 
-const ENVIRONMENTS: CollectionOrder<Stage, [number, string]> = {
+export const ENVIRONMENTS: CollectionOrder<Stage, [number, string]> = {
   collection: "environments",
   // The CRD sets no maximum on `spec.order` or `spec.name`, and no minimum on `spec.order`.
   sortKey: { schema: z.tuple([z.number(), z.string()]), of: ({ spec }) => [spec.order, spec.name] },
