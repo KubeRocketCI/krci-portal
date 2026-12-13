@@ -1,6 +1,8 @@
-import { K8sApiError, inClusterName, type K8sResourceConfig } from "@my-project/shared";
+import { K8sApiError, compareNames, inClusterName, type K8sResourceConfig } from "@my-project/shared";
 import { z } from "zod";
 import type { CustomSession } from "../../context/types.js";
+import { collectionComparator } from "../../utils/collection/index.js";
+import { ENVIRONMENTS } from "../deployment/environments.js";
 import { getInitializedK8sClient } from "../k8s/utils/getInitializedK8sClient/index.js";
 import { rethrowOrHandleK8sError } from "../k8s/utils/handleK8sError/index.js";
 
@@ -15,6 +17,7 @@ export const applicationSchema = z.object({
 });
 
 export const stageSchema = z.object({
+  metadata: z.object({ name: z.string() }),
   spec: z.object({
     cdPipeline: z.string(),
     name: z.string(),
@@ -48,13 +51,10 @@ export function stageKey(cdPipeline: string, stage: string): string {
   return JSON.stringify([cdPipeline, stage]);
 }
 
-/** The order Environments are shown in. */
+const compareEnvironments = collectionComparator(ENVIRONMENTS);
+
 export function compareStages(a: Stage, b: Stage): number {
-  return (
-    a.spec.cdPipeline.localeCompare(b.spec.cdPipeline) ||
-    a.spec.order - b.spec.order ||
-    a.spec.name.localeCompare(b.spec.name)
-  );
+  return compareNames(a.spec.cdPipeline, b.spec.cdPipeline) || compareEnvironments(a, b);
 }
 
 /** Runs `read` with a client of the signed-in user's access; a Kubernetes error it throws becomes a tRPC error. */

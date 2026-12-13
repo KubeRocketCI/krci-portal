@@ -1,8 +1,10 @@
 import type { Stage } from "@my-project/shared";
 import { z } from "zod";
-import { inCollectionOrder, type CollectionOrder } from "../../utils/collection/index.js";
+import { collectionComparator, type CollectionOrder } from "../../utils/collection/index.js";
 
-export const ENVIRONMENTS: CollectionOrder<Stage, [number, string]> = {
+type OrderedStage = { metadata: { name: string }; spec: Pick<Stage["spec"], "order" | "name"> };
+
+export const ENVIRONMENTS: CollectionOrder<OrderedStage, [number, string]> = {
   collection: "environments",
   // The CRD sets no maximum on `spec.order` or `spec.name`, and no minimum on `spec.order`.
   sortKey: { schema: z.tuple([z.number(), z.string()]), of: ({ spec }) => [spec.order, spec.name] },
@@ -11,8 +13,8 @@ export const ENVIRONMENTS: CollectionOrder<Stage, [number, string]> = {
 export function environmentsByDeployment(namespaceStages: readonly Stage[]): Map<string, Stage[]> {
   const groups = new Map<string, Stage[]>();
   // The CRD does not require `spec`; the API server admits a Stage with none.
-  const members = namespaceStages.filter((stage) => stage.spec?.cdPipeline);
-  for (const stage of inCollectionOrder(ENVIRONMENTS, members)) {
+  const members = namespaceStages.filter((stage) => stage.spec?.cdPipeline).sort(collectionComparator(ENVIRONMENTS));
+  for (const stage of members) {
     // Not the `cdPipelineName` label: the operator does not correct a set label.
     const deployment = stage.spec.cdPipeline;
     const group = groups.get(deployment);

@@ -61,21 +61,14 @@ function compareKeys(a: SortKey, b: SortKey): number {
 /** The resource name ends the order: it is unique in a namespace, so no two rows have one place. */
 const comparePlaces = (a: Place, b: Place) => compareKeys(a.k, b.k) || compareNames(a.n, b.n);
 
-function placedInOrder<Row extends Named, Key extends SortKey>(
-  { sortKey }: CollectionOrder<Row, Key>,
-  rows: readonly Row[]
-): { row: Row; place: Place }[] {
-  return rows
-    .map((row) => ({ row, place: { k: sortKey?.of(row) ?? [], n: row.metadata.name } }))
-    .sort((a, b) => comparePlaces(a.place, b.place));
+function placeOf<Row extends Named, Key extends SortKey>({ sortKey }: CollectionOrder<Row, Key>, row: Row): Place {
+  return { k: sortKey?.of(row) ?? [], n: row.metadata.name };
 }
 
-/** The rows in the order of the pages of `collectionPager`. */
-export function inCollectionOrder<Row extends Named, Key extends SortKey>(
-  order: CollectionOrder<Row, Key>,
-  rows: readonly Row[]
-): Row[] {
-  return placedInOrder(order, rows).map(({ row }) => row);
+export function collectionComparator<Row extends Named, Key extends SortKey>(
+  order: CollectionOrder<Row, Key>
+): (a: Row, b: Row) => number {
+  return (a, b) => comparePlaces(placeOf(order, a), placeOf(order, b));
 }
 
 /**
@@ -87,23 +80,24 @@ export function collectionPager<Row extends Named, Key extends SortKey>(
   order: CollectionOrder<Row, Key>,
   { limit, cursor }: { limit: number; cursor?: string },
   scope: Record<string, unknown>
-): { pageOf: (rows: readonly Row[]) => { rows: Row[]; nextCursor: string | null } } {
+): { pageOf: <R extends Row>(rows: readonly R[]) => { rows: R[]; nextCursor: string | null } } {
   const cursorScope = { ...scope, collection: order.collection };
   const keySchema: z.ZodType<SortKey> = order.sortKey?.schema ?? z.tuple([]);
   const codec = listCursorCodec<Place>(
     z.object({ k: keySchema, n: z.string().max(K8S_RESOURCE_NAME_MAX_LENGTH) }).strict()
   );
   const after = cursor === undefined ? undefined : codec.decode(cursor, cursorScope);
+  const compareRows = collectionComparator(order);
 
   return {
-    pageOf: (rows) => {
-      const placed = placedInOrder(order, rows);
-      const rest = after === undefined ? placed : placed.filter(({ place }) => comparePlaces(place, after) > 0);
+    pageOf: <R extends Row>(rows: readonly R[]) => {
+      const sorted = [...rows].sort(compareRows);
+      const rest = after === undefined ? sorted : sorted.filter((row) => comparePlaces(placeOf(order, row), after) > 0);
       const page = rest.slice(0, limit);
       const last = page.at(-1);
       return {
-        rows: page.map(({ row }) => row),
-        nextCursor: last && rest.length > limit ? codec.encode(last.place, cursorScope) : null,
+        rows: page,
+        nextCursor: last && rest.length > limit ? codec.encode(placeOf(order, last), cursorScope) : null,
       };
     },
   };

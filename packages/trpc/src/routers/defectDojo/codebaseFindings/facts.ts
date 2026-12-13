@@ -1,6 +1,7 @@
 import {
   applicationLabels,
   codebaseBranchLabels,
+  compareNames,
   k8sApplicationConfig,
   k8sCodebaseBranchConfig,
   k8sCodebaseConfig,
@@ -51,7 +52,6 @@ export interface CodebaseFacts {
   branches: string[];
   /** `spec.imageName` of every CodebaseImageStream of the codebase. */
   ownImageNames: string[];
-  /** Ordered by CDPipeline, then by the order of the Stage, then by its name. */
   environments: CodebaseEnvironment[];
 }
 
@@ -86,8 +86,12 @@ export function otherBranchesOf({
  * first by name counts. An Application without a Stage and a Stage without an Application are no Environments.
  */
 function joinEnvironments(applications: Application[], stages: Stage[]): CodebaseEnvironment[] {
-  const stagesByKey = new Map(stages.map((stage) => [stageKey(stage.spec.cdPipeline, stage.spec.name), stage]));
-  const byName = [...applications].sort((a, b) => a.metadata.name.localeCompare(b.metadata.name));
+  const stagesByKey = new Map<string, Stage>();
+  for (const stage of [...stages].sort(compareStages)) {
+    const key = stageKey(stage.spec.cdPipeline, stage.spec.name);
+    if (!stagesByKey.has(key)) stagesByKey.set(key, stage);
+  }
+  const byName = [...applications].sort((a, b) => compareNames(a.metadata.name, b.metadata.name));
 
   const joined = new Map<string, { environment: CodebaseEnvironment; stage: Stage }>();
   for (const { metadata } of byName) {

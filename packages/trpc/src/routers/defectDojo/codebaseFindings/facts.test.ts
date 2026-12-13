@@ -49,6 +49,20 @@ describe("the default branch of a codebase", () => {
     expect(facts.defaultBranch).toBeNull();
     expect(facts.branches).toEqual(["feature-login"]);
   });
+
+  it("comes first, then the other branches by code unit", async () => {
+    const facts = await readCodebaseFacts(
+      createKubeReader([
+        makeCodebase(DEMO_CODEBASE, "main"),
+        makeBranch("feature"),
+        makeBranch("main"),
+        makeBranch("Release"),
+      ]),
+      INPUT
+    );
+
+    expect(facts.branches).toEqual(["main", "Release", "feature"]);
+  });
 });
 
 describe("the Environments of a codebase", () => {
@@ -135,6 +149,32 @@ describe("the Environments of a codebase", () => {
       "alpha/stable",
       "alpha/prod",
       "zeta/dev",
+    ]);
+  });
+
+  it("take the first Stage by resource name when two Stages have one CDPipeline and name", async () => {
+    const environments = await readEnvironments([
+      makeApplication(),
+      makeStage({ resourceName: "demo-dev-a", namespace: "demo-dev-a" }),
+      makeStage({ resourceName: "demo-dev-b", namespace: "demo-dev-b" }),
+    ]);
+
+    expect(environments.map(({ namespace }) => namespace)).toEqual(["demo-dev-a"]);
+  });
+
+  it("order names by code unit: an upper case name comes first", async () => {
+    const environments = await readEnvironments([
+      ...deployedTo("demo", "perf", { order: 1 }),
+      ...deployedTo("demo", "QA", { order: 1 }),
+      ...deployedTo("alpha", "dev", { order: 0 }),
+      ...deployedTo("Zeta", "dev", { order: 0 }),
+    ]);
+
+    expect(environments.map(({ cdPipeline, stage }) => `${cdPipeline}/${stage}`)).toEqual([
+      "Zeta/dev",
+      "alpha/dev",
+      "demo/QA",
+      "demo/perf",
     ]);
   });
 });

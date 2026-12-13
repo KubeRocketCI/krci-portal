@@ -1,4 +1,4 @@
-import { applicationLabels, k8sApplicationConfig, k8sStageConfig } from "@my-project/shared";
+import { applicationLabels, compareNames, k8sApplicationConfig, k8sStageConfig } from "@my-project/shared";
 import { toTagCase } from "../../../clients/defectDojo/index.js";
 import type { CustomSession } from "../../../context/types.js";
 import {
@@ -33,7 +33,6 @@ export interface PlatformApplication {
  * A type the cluster does not serve (404) or the user may not list (403) reads as empty.
  */
 export interface PlatformFacts {
-  /** Ordered by CDPipeline, then by the order of the Stage, then by its name. */
   stages: PlatformStage[];
   applications: PlatformApplication[];
 }
@@ -89,7 +88,7 @@ export function loadPlatformFacts(
 export const NO_PLATFORM_FACTS: PlatformFacts = { stages: [], applications: [] };
 
 export function sortedUnique(values: Iterable<string>): string[] {
-  return [...new Set(values)].sort((a, b) => a.localeCompare(b));
+  return [...new Set(values)].sort(compareNames);
 }
 
 export function clustersOfStages(facts: Pick<PlatformFacts, "stages">): string[] {

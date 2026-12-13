@@ -12,6 +12,7 @@ import {
   type RuntimeReportKind,
   type RuntimeState,
 } from "./constants.js";
+import { compareNames } from "../../utils/compareNames.js";
 import type {
   CodebaseScanRef,
   EnvironmentContainer,
@@ -100,8 +101,8 @@ export function summaryScopeOf(request: VulnerabilitiesRequest | ExposedSecretsR
     return {
       level: "runtime",
       namespace,
-      // Sorted by code unit and without repeats, so the same clusters in another order are the same key.
-      clusters: request.clusters && [...new Set(request.clusters)].sort((a, b) => (a < b ? -1 : 1)),
+      // Sorted and without repeats, so the same clusters in another order are the same key.
+      clusters: request.clusters && [...new Set(request.clusters)].sort(compareNames),
       workloadNamespace: request.workloadNamespace,
       state: request.state,
     };
@@ -241,7 +242,7 @@ export function compareNamespaceFindings(first?: DefectDojoSeverity) {
   return (a: OverviewNamespace, b: OverviewNamespace): number => {
     const [aFirst, aSecond] = byRank(a);
     const [bFirst, bSecond] = byRank(b);
-    return mostSevere(aFirst, bFirst) || mostSevere(aSecond, bSecond) || a.namespace.localeCompare(b.namespace);
+    return mostSevere(aFirst, bFirst) || mostSevere(aSecond, bSecond) || compareNames(a.namespace, b.namespace);
   };
 }
 
@@ -253,5 +254,5 @@ export function compareOverviewNamespaces(first?: DefectDojoSeverity) {
   const byFindings = compareNamespaceFindings(first);
 
   return (a: OverviewNamespace, b: OverviewNamespace): number =>
-    a.cluster.localeCompare(b.cluster) || Number(!isOwnNamespace(a)) - Number(!isOwnNamespace(b)) || byFindings(a, b);
+    compareNames(a.cluster, b.cluster) || Number(!isOwnNamespace(a)) - Number(!isOwnNamespace(b)) || byFindings(a, b);
 }
