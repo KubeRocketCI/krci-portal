@@ -373,6 +373,7 @@ describe("generated document", () => {
           "branch_ambiguous",
           "branch_not_found",
           "branch_not_ready",
+          "branch_stale",
           "deployment_not_found",
           "environment_not_found",
           "project_not_found",

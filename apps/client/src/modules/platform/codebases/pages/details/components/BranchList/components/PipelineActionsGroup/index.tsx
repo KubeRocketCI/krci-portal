@@ -4,7 +4,6 @@ import { ButtonWithPermission } from "@/core/components/ButtonWithPermission";
 import { StatusIcon } from "@/core/components/StatusIcon";
 import { usePipelineWatchItem } from "@/k8s/api/groups/Tekton/Pipeline";
 import { usePipelineRunCRUD, usePipelineRunPermissions } from "@/k8s/api/groups/Tekton/PipelineRun";
-import { CUSTOM_RESOURCE_STATUS } from "@/k8s/constants/statuses";
 import {
   useBuildTriggerTemplateWatch,
   useCodebaseWatch,
@@ -15,6 +14,7 @@ import {
   ciTool,
   createBuildPipelineRunDraft,
   createSecurityPipelineRunDraft,
+  getBranchBuildBlock,
   GitLabPipelineVariable,
   isPipelineRunBlocking,
   PipelineRun,
@@ -36,6 +36,7 @@ import { useGitLabPipelineTrigger } from "@/k8s/api/integrations/gitlab/hooks/us
 import { useClusterStore } from "@/k8s/store";
 import { useBuildPipelineRun } from "@/modules/platform/tekton/hooks/useBuildPipelineRun";
 import { GitLabBuildWithParamsDialog } from "@/modules/platform/codebases/dialogs/GitLabBuildWithParams";
+import { getStaleBranchMessage } from "../../utils";
 
 export function PipelineActionsGroup({
   codebaseBranch,
@@ -271,14 +272,14 @@ export function PipelineActionsGroup({
 
   const latestSecurityIsRunning = isPipelineRunBlocking(latestSecurityPipelineRun);
 
-  const codebaseBranchStatusIsOk = codebaseBranch?.status?.status === CUSTOM_RESOURCE_STATUS.CREATED;
+  const branchBuildBlock = codebase && getBranchBuildBlock(codebase, codebaseBranch);
 
   const securityPipelineConfigured = !!codebaseBranch?.spec?.pipelines?.security;
 
   const securityButtonDisabled =
     !pipelineRunPermissions.data.create.allowed ||
     latestSecurityIsRunning ||
-    !codebaseBranchStatusIsOk ||
+    branchBuildBlock !== undefined ||
     !securityPipelineConfigured ||
     (isTektonCI && !securityPipelineRunData);
 
@@ -288,8 +289,16 @@ export function PipelineActionsGroup({
       return pipelineRunPermissions.data.create.reason;
     }
 
-    if (!codebaseBranchStatusIsOk) {
+    if (!codebase) {
+      return "Loading the Project...";
+    }
+
+    if (branchBuildBlock === "notReady") {
       return `Codebase branch status is ${codebaseBranch?.status?.status}`;
+    }
+
+    if (branchBuildBlock === "stale") {
+      return getStaleBranchMessage(codebaseBranch);
     }
 
     return undefined;
@@ -323,10 +332,6 @@ export function PipelineActionsGroup({
   const tektonBuildBlockReason = (() => {
     if (buildBlockReason !== undefined) {
       return buildBlockReason;
-    }
-
-    if (!codebase) {
-      return "Loading the Project...";
     }
 
     if (isBuildStarting) {

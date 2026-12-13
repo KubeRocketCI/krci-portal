@@ -5,6 +5,7 @@ import {
   k8sPipelineConfig,
   k8sTriggerTemplateConfig,
   triggerTemplateName,
+  type Codebase,
   type CodebaseBranch,
   type GitServer,
   type Pipeline,
@@ -25,6 +26,7 @@ export interface ResolveBuildDraftInput {
 
 export interface ResolvedBuildDraft {
   draft: PipelineRun;
+  codebase: Codebase;
   codebaseBranch: CodebaseBranch;
 }
 
@@ -117,5 +119,5 @@ export async function resolveBuildDraft(
     triggerTemplate,
   });
 
-  return { draft, codebaseBranch };
+  return { draft, codebase, codebaseBranch };
 }

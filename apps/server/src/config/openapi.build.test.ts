@@ -4,7 +4,10 @@ import { createMockPipelineRun, pipelineType } from "@my-project/shared";
 import { k8sApiError } from "@my-project/trpc/__mocks__/k8sApiError.js";
 import { mockSession } from "@my-project/trpc/__mocks__/session.js";
 import { makeJwt } from "@my-project/trpc/__mocks__/token.js";
-import { codebaseBranchObject } from "./__fixtures__/k8sResources.js";
+import {
+  codebaseBranchObject,
+  staleCondition,
+} from "./__fixtures__/k8sResources.js";
 import { matchesSelector } from "./__fixtures__/labelSelector.js";
 import {
   createdFromDraft,
@@ -132,6 +135,14 @@ const HEX_BRANCH = {
   },
 };
 
+const STALE_BRANCH = codebaseBranchObject({
+  name: "my-app-gone",
+  project: "my-app",
+  branch: "gone",
+  pipelines: { build: "build" },
+  staleMark: { label: true, condition: staleCondition(true) },
+});
+
 const FOREIGN_BRANCH = codebaseBranchObject({
   name: "other-app-hotfix",
   project: "other-app",
@@ -153,7 +164,7 @@ function primeCluster(pipelineRuns: unknown[] = []) {
     async (config: { kind: string }, _namespace: string, selector?: string) => {
       const items = (
         config.kind === "CodebaseBranch"
-          ? [BRANCH, FEATURE_BRANCH, HEX_BRANCH, FOREIGN_BRANCH]
+          ? [BRANCH, FEATURE_BRANCH, HEX_BRANCH, STALE_BRANCH, FOREIGN_BRANCH]
           : pipelineRuns
       ) as { metadata: { labels?: Record<string, string> } }[];
       return {
@@ -388,6 +399,25 @@ describe("POST /rest/v1/pipelineruns/build: input faults", () => {
       message:
         "A build of this Branch is in progress: the PipelineRun build-my-app-main-x9k2p in the namespace edp. " +
         "Start a new build after this PipelineRun ends.",
+    });
+    expect(k8s.createResource).not.toHaveBeenCalled();
+  });
+
+  it("a build of a stale Branch gives 409 branch_stale", async () => {
+    primeCluster();
+
+    const res = await build(
+      {},
+      { namespace: "edp", project: "my-app", branch: "gone" }
+    );
+
+    expect(res.statusCode).toBe(409);
+    expect(res.json<ErrorBody>().error).toEqual({
+      code: "CONFLICT",
+      reason: "branch_stale",
+      message:
+        "The codebase operator did not find the Git branch gone in the Git repository of the Project my-app at its last check. " +
+        "After a push of the Git branch, a build can start at the next check. A restart of the codebase operator starts a check.",
     });
     expect(k8s.createResource).not.toHaveBeenCalled();
   });
@@ -881,6 +911,13 @@ describe("POST /rest/v1/pipelineruns/build: request id and log line", () => {
       { namespace: "edp", project: "my-app" },
       409,
       "a build is already running for branch 'main' of codebase 'my-app'",
+    ],
+    [
+      "409 branch_stale",
+      () => primeCluster(),
+      { namespace: "edp", project: "my-app", branch: "gone" },
+      409,
+      "branch 'gone' of codebase 'my-app' is stale",
     ],
     [
       "404 project_not_found",

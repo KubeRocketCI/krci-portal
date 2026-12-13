@@ -395,6 +395,27 @@ export interface CodebaseBranchFixture {
   version?: string;
   /** `null`: a CodebaseBranch just after create; the operator has not set a status yet. */
   status?: Json | null;
+  /** `condition`: the only entry of `status.conditions`; ignored when `status` is set. */
+  staleMark?: { label?: boolean; condition?: Json };
+}
+
+/** As `MarkAction` of edp-codebase-operator (`controllers/codebasebranch/stalecheck/action.go`): static messages; a retained Branch names its user. */
+export function staleCondition(stale: boolean, retainedBy?: string): Json {
+  let message = "Branch exists in the git repository";
+  if (stale) {
+    message =
+      retainedBy === undefined
+        ? "Branch was not found in the git repository"
+        : `Branch was not found in the git repository; retained because it is used by ${retainedBy}`;
+  }
+  return {
+    type: "Stale",
+    status: stale ? "True" : "False",
+    reason: stale ? "BranchNotFoundInGit" : "BranchFoundInGit",
+    message,
+    lastTransitionTime: "2026-12-11T09:15:00Z",
+    observedGeneration: 1,
+  };
 }
 
 export function codebaseBranchObject(branch: CodebaseBranchFixture): Json {
@@ -414,6 +435,9 @@ export function codebaseBranchObject(branch: CodebaseBranchFixture): Json {
             labels: {
               "app.edp.epam.com/branch-hash": "102a6837de10ee06",
               "app.edp.epam.com/codebase": labelProject,
+              ...(branch.staleMark?.label
+                ? { "app.edp.epam.com/stale": "true" }
+                : {}),
             },
           }),
     },
@@ -445,6 +469,9 @@ export function codebaseBranchObject(branch: CodebaseBranchFixture): Json {
             status: "created",
             username: "system",
             value: "active",
+            ...(branch.staleMark?.condition === undefined
+              ? {}
+              : { conditions: [branch.staleMark.condition] }),
           },
         }),
   };

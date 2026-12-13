@@ -112,7 +112,7 @@ export const useColumns = (): TableColumn<EnrichedBranch>[] => {
                       Release
                     </Badge>
                   )}
-                  <StaleBadge codebaseBranch={codebaseBranch} />
+                  {codebaseRef.current && <StaleBadge codebase={codebaseRef.current} codebaseBranch={codebaseBranch} />}
                 </div>
               </div>
             );

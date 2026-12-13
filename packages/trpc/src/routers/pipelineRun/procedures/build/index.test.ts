@@ -543,6 +543,55 @@ describe("pipelineRun.build", () => {
       expect(k8s.createResource).not.toHaveBeenCalled();
     });
 
+    const staleBranch = (status = "created") => ({
+      ...makeCodebaseBranch(),
+      status: { status, conditions: [{ type: "Stale", status: "True" }] },
+    });
+    const notDefault = { Codebase: codebaseWithSpec({ defaultBranch: "develop" }) };
+
+    it("branch_stale for a created Branch with the Stale condition True, before the read of the runs", async () => {
+      primeK8sClient({
+        resources: notDefault,
+        codebaseBranches: [staleBranch()],
+        pipelineRuns: [makeBranchRun("running")],
+      });
+
+      const caller = createCaller(mockContext);
+      await expect(caller.pipelineRun.build(buildInput({ branch: BRANCH }))).rejects.toMatchObject({
+        code: "CONFLICT",
+        cause: { reason: "branch_stale", params: { project: CODEBASE, branch: BRANCH } },
+      });
+
+      expect(k8s.createResource).not.toHaveBeenCalled();
+    });
+
+    it("branch_not_ready, not branch_stale, for a stale Branch whose status is not created", async () => {
+      primeK8sClient({ resources: notDefault, codebaseBranches: [staleBranch("in_progress")] });
+
+      const caller = createCaller(mockContext);
+      await expect(caller.pipelineRun.build(buildInput({ branch: BRANCH }))).rejects.toMatchObject({
+        cause: { reason: "branch_not_ready" },
+      });
+    });
+
+    it("starts the build of the default Branch with the Stale condition True", async () => {
+      primeK8sClient({ codebaseBranches: [staleBranch()] });
+
+      const caller = createCaller(mockContext);
+      const result = await caller.pipelineRun.build(buildInput({ branch: BRANCH }));
+
+      expect(result.kind).toBe("created");
+    });
+
+    it("renders the dry run of a stale Branch", async () => {
+      primeK8sClient({ resources: notDefault, codebaseBranches: [staleBranch()] });
+
+      const caller = createCaller(mockContext);
+      const result = await caller.pipelineRun.build(buildInput({ branch: BRANCH, dryRun: true }));
+
+      expect(result.kind).toBe("dryRun");
+    });
+
     it("build_in_progress when a run for the branch is still going", async () => {
       primeK8sClient({ pipelineRuns: [makeBranchRun("succeeded"), makeBranchRun("running")] });
 

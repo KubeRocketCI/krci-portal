@@ -1,4 +1,4 @@
-import { BUILD_MANAGED_PARAM_NAMES } from "@my-project/shared";
+import { BUILD_MANAGED_PARAM_NAMES, getBranchBuildBlock } from "@my-project/shared";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { createLiveRun, findBuildInProgress } from "../../../../facades/pipelineRun/liveStore.js";
@@ -7,7 +7,6 @@ import { protectedProcedure } from "../../../../procedures/protected/index.js";
 import { optionalNamespaceSchema } from "../../../../schemas/pipelineRunNamespace.js";
 import { startOutputSchema, type StartOutput } from "../../../../schemas/pipelineRunStartOutput.js";
 import { tektonInputSchemas } from "../../../../schemas/tektonInput.js";
-import { isBranchReady } from "../../../branch/object.js";
 import { getInitializedK8sClient } from "../../../k8s/utils/getInitializedK8sClient/index.js";
 import { mergeDraftParams, projectPipelineRunRow, withGenerateName } from "../../helpers.js";
 import { resolveBuildDraft } from "../../resolveBuild.js";
@@ -100,7 +99,11 @@ async function build(input: BuildInput, ctx: TRPCContext): Promise<StartOutput> 
     await assertPipelineRunAccess(k8sClient, "create", namespace);
   }
 
-  const { draft: baseDraft, codebaseBranch } = await resolveBuildDraft(k8sClient, {
+  const {
+    draft: baseDraft,
+    codebase,
+    codebaseBranch,
+  } = await resolveBuildDraft(k8sClient, {
     namespace,
     codebase: project,
     branch: input.branch,
@@ -115,7 +118,7 @@ async function build(input: BuildInput, ctx: TRPCContext): Promise<StartOutput> 
   ) as unknown as Record<string, unknown>;
 
   // Preconditions gate the create path only: a dry run renders even for a
-  // branch that is not ready or already building.
+  // branch that is not ready, stale or already building.
   if (input.dryRun) {
     return {
       kind: "dryRun",
@@ -123,11 +126,21 @@ async function build(input: BuildInput, ctx: TRPCContext): Promise<StartOutput> 
     };
   }
 
-  if (!isBranchReady(codebaseBranch)) {
+  const buildBlock = getBranchBuildBlock(codebase, codebaseBranch);
+
+  if (buildBlock === "notReady") {
     throw new TRPCError({
       code: "CONFLICT",
       message: `branch '${codebaseBranch.spec.branchName}' of codebase '${project}' is not ready`,
       cause: validationCause("branch_not_ready", { project, branch: codebaseBranch.spec.branchName }),
+    });
+  }
+
+  if (buildBlock === "stale") {
+    throw new TRPCError({
+      code: "CONFLICT",
+      message: `branch '${codebaseBranch.spec.branchName}' of codebase '${project}' is stale`,
+      cause: validationCause("branch_stale", { project, branch: codebaseBranch.spec.branchName }),
     });
   }
 

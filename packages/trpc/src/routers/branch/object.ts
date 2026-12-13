@@ -1,15 +1,19 @@
-import { checkIsDefaultBranch, codebaseBranchStatus, type Codebase, type CodebaseBranch } from "@my-project/shared";
+import {
+  checkIsDefaultBranch,
+  checkIsStaleBranch,
+  getBranchBuildBlock,
+  getStaleCondition,
+  type Codebase,
+  type CodebaseBranch,
+} from "@my-project/shared";
 import type { BranchObject } from "../../schemas/branch.js";
 import { textOrNull } from "../../schemas/nullableText.js";
 import { projectPageUrl } from "../../utils/portalUrl/index.js";
 
-export function isBranchReady({ status }: Pick<CodebaseBranch, "status">): boolean {
-  return status?.status === codebaseBranchStatus.created;
-}
-
 /** `codebase`: the Codebase that `spec.codebaseName` names. */
 export function toBranchObject(codebaseBranch: CodebaseBranch, codebase: Codebase, portalUrl: string): BranchObject {
   const { spec, status } = codebaseBranch;
+  const buildBlock = getBranchBuildBlock(codebase, codebaseBranch);
   return {
     name: spec.branchName,
     project: spec.codebaseName,
@@ -21,8 +25,9 @@ export function toBranchObject(codebaseBranch: CodebaseBranch, codebase: Codebas
     securityPipeline: textOrNull(spec.pipelines?.security),
     lastSuccessfulBuild: textOrNull(status?.lastSuccessfulBuild),
     status: textOrNull(status?.status),
-    message: textOrNull(status?.detailedMessage),
-    available: isBranchReady(codebaseBranch),
+    message: textOrNull(buildBlock === "stale" ? getStaleCondition(codebaseBranch)?.message : status?.detailedMessage),
+    available: buildBlock === undefined,
+    stale: checkIsStaleBranch(codebase, codebaseBranch),
     portalUrl: projectPageUrl(portalUrl, codebase.metadata.namespace ?? "", codebase.metadata.name, "branches"),
   };
 }

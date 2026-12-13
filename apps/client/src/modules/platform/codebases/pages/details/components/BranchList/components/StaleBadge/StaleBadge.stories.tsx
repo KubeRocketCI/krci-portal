@@ -1,7 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
-import type { CodebaseBranch } from "@my-project/shared";
+import type { Codebase, CodebaseBranch } from "@my-project/shared";
 import { StaleBadge } from "./index";
+
+const codebase = {
+  metadata: { name: "my-application", namespace: "default" },
+  spec: { defaultBranch: "main" },
+} as Codebase;
 
 const baseBranch: CodebaseBranch = {
   apiVersion: "v2.edp.epam.com/v1",
@@ -54,6 +59,7 @@ const staleBranch: CodebaseBranch = {
 const meta: Meta<typeof StaleBadge> = {
   title: "Platform/Codebases/StaleBadge",
   component: StaleBadge,
+  args: { codebase },
 };
 
 export default meta;
@@ -82,5 +88,36 @@ export const StaleByLabelOnly: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText("Stale")).toBeVisible();
+  },
+};
+
+export const DefaultBranchWithMarkRendersNothing: Story = {
+  args: {
+    codebaseBranch: { ...staleBranch, spec: { ...staleBranch.spec, branchName: "main" } },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByText("Stale")).not.toBeInTheDocument();
+  },
+};
+
+export const LabelLeftAfterConditionFalseRendersNothing: Story = {
+  args: {
+    codebaseBranch: {
+      ...staleBranch,
+      status: {
+        ...staleBranch.status!,
+        conditions: [
+          {
+            type: "Stale",
+            status: "False",
+            reason: "BranchFoundInGit",
+            message: "Branch exists in the git repository",
+          },
+        ],
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByText("Stale")).not.toBeInTheDocument();
   },
 };

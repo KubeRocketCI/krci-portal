@@ -4,6 +4,7 @@ import {
   codebaseBranchObject,
   codebaseObject,
   FakeResources,
+  staleCondition,
   type CodebaseBranchFixture,
 } from "./__fixtures__/k8sResources.js";
 import {
@@ -99,6 +100,7 @@ const MAIN = {
   status: "created",
   message: null,
   available: true,
+  stale: false,
   portalUrl: "http://localhost:8000/c/main/projects/edp/go-app?tab=branches",
 };
 
@@ -418,6 +420,108 @@ function addBranches(count: number): string[] {
   );
   return branchNames;
 }
+
+describe("GET /rest/v1/projects/:project/branches: stale Branch", () => {
+  const FEATURE = { ...MAIN, name: "feature", default: false };
+
+  function addFeature(feature: Partial<CodebaseBranchFixture>) {
+    addGoApp();
+    cluster.add(
+      codebaseBranchObject({
+        name: "go-app-feature",
+        project: "go-app",
+        branch: "feature",
+        ...feature,
+      })
+    );
+  }
+
+  async function feature() {
+    const response = await read("go-app", "feature");
+    expect(response.statusCode, response.body).toBe(200);
+    return response.json();
+  }
+
+  it("gives a created Branch with the Stale condition True and the label as stale and not available, with the message of the condition", async () => {
+    addFeature({ staleMark: { label: true, condition: staleCondition(true) } });
+
+    const body = await feature();
+
+    expect(body).toEqual({
+      ...FEATURE,
+      status: "created",
+      message: "Branch was not found in the git repository",
+      available: false,
+      stale: true,
+    });
+    expect((await page("go-app")).items).toEqual([body, MAIN]);
+  });
+
+  it("gives the message of a stale Branch that a Deployment uses", async () => {
+    addFeature({
+      staleMark: {
+        label: true,
+        condition: staleCondition(true, "CDPipeline demo (inputDockerStreams)"),
+      },
+    });
+
+    expect(await feature()).toMatchObject({
+      message:
+        "Branch was not found in the git repository; retained because it is used by CDPipeline demo (inputDockerStreams)",
+      available: false,
+      stale: true,
+    });
+  });
+
+  it("gives a Branch with the stale label and no Stale condition as stale, with no message", async () => {
+    addFeature({ staleMark: { label: true } });
+
+    expect(await feature()).toEqual({
+      ...FEATURE,
+      message: null,
+      available: false,
+      stale: true,
+    });
+  });
+
+  it("gives a Branch with the Stale condition False as available, also with a stale label that the operator did not remove", async () => {
+    addFeature({
+      staleMark: { label: true, condition: staleCondition(false) },
+    });
+
+    expect(await feature()).toEqual(FEATURE);
+  });
+
+  it("gives the default Branch with the stale mark as available and not stale", async () => {
+    addGoApp({ staleMark: { label: true, condition: staleCondition(true) } });
+
+    expect((await page("go-app")).items).toEqual([MAIN]);
+  });
+
+  it("gives a stale Branch whose status is not created the detailed message of the status", async () => {
+    addFeature({
+      status: {
+        action: "ci_configuration",
+        conditions: [staleCondition(true)],
+        detailedMessage: "failed to push the CI configuration",
+        failureCount: 1,
+        lastTimeUpdated: "2026-12-10T09:15:39Z",
+        result: "error",
+        status: "failed",
+        username: "system",
+        value: "failed",
+      },
+    });
+
+    expect(await feature()).toEqual({
+      ...FEATURE,
+      status: "failed",
+      message: "failed to push the CI configuration",
+      available: false,
+      stale: true,
+    });
+  });
+});
 
 describe("GET /rest/v1/projects/:project/branches: pages", () => {
   it("gives 50 Branches and a cursor with no limit", async () => {
