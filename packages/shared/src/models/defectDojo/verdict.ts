@@ -6,6 +6,7 @@ import {
   type RuntimeState,
   type SeverityCounts,
 } from "./constants.js";
+import { compareNames } from "../../utils/compareNames.js";
 import type { CodebaseScanRef } from "./types.js";
 import { hasActiveFindings, mostSevereFindingFirst } from "./utils.js";
 
@@ -47,12 +48,6 @@ export interface FindingCandidate<Ref = null> {
 }
 
 const compareCounts = mostSevereFindingFirst();
-
-/** By code unit, not `localeCompare`: the server and every browser order the same way. */
-export function compareNames(a: string, b: string): number {
-  if (a === b) return 0;
-  return a < b ? -1 : 1;
-}
 
 const ROW_GROUP = { active: 0, clean: 1, notRunning: 2, noScanData: 3 } as const;
 
