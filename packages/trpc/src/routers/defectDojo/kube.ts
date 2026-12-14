@@ -1,4 +1,5 @@
 import { K8sApiError, compareNames, inClusterName, type K8sResourceConfig, z } from "@my-project/shared";
+import type { ResourceLister } from "../../clients/k8s/index.js";
 import type { CustomSession } from "../../context/types.js";
 import { collectionComparator } from "../../utils/collection/index.js";
 import { ENVIRONMENTS } from "../deployment/environments.js";
@@ -6,9 +7,8 @@ import { getInitializedK8sClient } from "../k8s/utils/getInitializedK8sClient/in
 import { rethrowOrHandleK8sError } from "../k8s/utils/handleK8sError/index.js";
 
 /** What the security procedures read from Kubernetes. `K8sClient` fits it. */
-export interface FindingsKubeReader {
+export interface FindingsKubeReader extends ResourceLister {
   getResource(config: K8sResourceConfig, name: string, namespace: string): Promise<unknown>;
-  listResource(config: K8sResourceConfig, namespace: string, labelSelector?: string): Promise<{ items: unknown[] }>;
 }
 
 export const applicationSchema = z.object({

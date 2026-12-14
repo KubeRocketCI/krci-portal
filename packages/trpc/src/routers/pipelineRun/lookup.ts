@@ -8,7 +8,7 @@ import {
   type K8sResourceConfig,
 } from "@my-project/shared";
 import { TRPCError } from "@trpc/server";
-import { K8sClient } from "../../clients/k8s/index.js";
+import { K8sClient, type ResourceLister } from "../../clients/k8s/index.js";
 import { type PublicReason, validationCause } from "../../utils/restErrorReason/index.js";
 import { handleK8sError } from "../k8s/utils/handleK8sError/index.js";
 
@@ -79,7 +79,7 @@ export function getCodebase(
 
 /** The operator writes the label from `spec.codebaseName`; until it reconciles, the label can name another Project. */
 export async function listProjectBranches(
-  k8sClient: Pick<K8sClient, "listResource">,
+  k8sClient: ResourceLister,
   namespace: string,
   project: string
 ): Promise<CodebaseBranch[]> {
@@ -94,7 +94,7 @@ export async function listProjectBranches(
 
 /** CodebaseBranch `metadata.name` is not predictable: the Portal appends a random suffix, manifests do not. */
 export async function findCodebaseBranch(
-  k8sClient: Pick<K8sClient, "listResource">,
+  k8sClient: ResourceLister,
   namespace: string,
   project: string,
   branchName: string
@@ -129,7 +129,7 @@ export async function findCodebaseBranch(
  * case. Never returns a partial list.
  */
 export async function listCompleteOrThrow<T>(
-  k8sClient: Pick<K8sClient, "listResource">,
+  k8sClient: ResourceLister,
   resourceConfig: K8sResourceConfig,
   namespace: string,
   labelSelector: string
