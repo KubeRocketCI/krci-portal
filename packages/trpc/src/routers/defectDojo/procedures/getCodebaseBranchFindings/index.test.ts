@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockedContext } from "../../../../__mocks__/context.js";
 import { K8sClient } from "../../../../clients/k8s/index.js";
 import { createCaller } from "../../../index.js";
-import type { CodebaseFindingsSource } from "../../codebaseFindings/source.js";
 import type { FindingsKubeReader } from "../../kube.js";
 import {
   DEMO_CLUSTER,
@@ -23,10 +22,13 @@ import {
   makeImageTest,
   makeTest,
   makeTriagedFinding,
+  spyOnReads,
+  type FakeDefectDojo,
   type FakeDefectDojoOptions,
 } from "../../__fixtures__/testDoubles.js";
+import { clearSecurityOverviewCache } from "../../securityOverview/cache.js";
 
-const doubles = vi.hoisted(() => ({ defectDojo: null as CodebaseFindingsSource | null }));
+const doubles = vi.hoisted(() => ({ defectDojo: null as FakeDefectDojo | null }));
 
 vi.mock("../../../../clients/defectDojo/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../../clients/defectDojo/index.js")>()),
@@ -35,9 +37,10 @@ vi.mock("../../../../clients/defectDojo/index.js", async (importOriginal) => ({
 
 vi.mock("../../../../clients/k8s/index.js", () => ({ K8sClient: vi.fn() }));
 
-function givenDefectDojo(options: FakeDefectDojoOptions = {}): CodebaseFindingsSource {
-  doubles.defectDojo = createFakeDefectDojo(options);
-  return doubles.defectDojo;
+function givenDefectDojo(options: FakeDefectDojoOptions = {}): FakeDefectDojo {
+  const defectDojo = createFakeDefectDojo(options);
+  doubles.defectDojo = defectDojo;
+  return defectDojo;
 }
 
 /** `count` other branches, `branch-00` and on: their names sort as their numbers. */
@@ -91,6 +94,7 @@ describe("defectDojo.getCodebaseBranchFindings", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.clearAllMocks();
+    clearSecurityOverviewCache();
     doubles.defectDojo = null;
   });
 
@@ -230,13 +234,13 @@ describe("defectDojo.getCodebaseBranchFindings", () => {
         ).flat()
       );
 
-    async function costOfPage(withTriaged: (branch: number, scan: number) => boolean) {
+    async function costOfPage(withTriaged: (branch: number, scan: number) => boolean, asks = 1) {
       const defectDojo = givenBranches(10, threeScans, { findings: findingsOfPage(10, withTriaged) });
-      const reads = (["listTests", "getSeverityCounts", "listFindings"] as const).map((name) =>
-        vi.spyOn(defectDojo, name)
-      );
+      const reads = spyOnReads(defectDojo);
 
-      await getData("image", 0);
+      for (let ask = 0; ask < asks; ask += 1) {
+        await getData("image", 0);
+      }
 
       return reads.map((read) => read.mock.calls.length);
     }
@@ -252,6 +256,12 @@ describe("defectDojo.getCodebaseBranchFindings", () => {
       const calls = await costOfPage(() => true);
 
       expect(calls).toEqual([1, 2 * 30, 0]);
+    });
+
+    it("count a page once for the readers who open it one after the other, and read its tests for each of them", async () => {
+      const calls = await costOfPage(() => true, 2);
+
+      expect(calls).toEqual([2, 2 * 30, 0]);
     });
 
     it("list neither the Applications nor the Stages: a page needs no Environment", async () => {

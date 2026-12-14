@@ -4,6 +4,7 @@ import {
   hasActiveRuntimeFindings,
   runtimeStateOf,
   scanRefKey,
+  totalOf,
   type CodebaseFindings,
   type CodebaseLevel,
   type CodebaseScan,
@@ -127,7 +128,6 @@ export async function countActive(source: CodebaseFindingsSource, testId: number
 interface TestCount {
   /** Active findings by severity. */
   counts: SeverityCounts;
-  active: number;
   /** Findings that are not active: mitigated, false positive, out of scope, risk accepted. */
   triaged: number;
 }
@@ -152,7 +152,7 @@ async function countTest(source: CodebaseFindingsSource, testId: number): Promis
   } else if (all.active !== all.total) {
     counts = await countActive(source, testId);
   }
-  return counts && { counts, active: all.active, triaged: all.total - all.active };
+  return counts && { counts, triaged: all.total - all.active };
 }
 
 export function countTests<T extends { testId: number }>(
@@ -188,8 +188,10 @@ function toVulnerabilities(report: RuntimeReportTest | null, countOf: CountOf) {
 
 function toSecrets(report: RuntimeReportTest | null, countOf: CountOf) {
   const count = report && countOf.get(report.testId);
+  // The total of the counts: read through a cache, the two counts of a test can be of different moments, and the tab
+  // shows this number beside the counts.
   return report && count
-    ? { counts: count.counts, active: count.active, triaged: count.triaged, testUrl: report.testUrl }
+    ? { counts: count.counts, active: totalOf(count.counts), triaged: count.triaged, testUrl: report.testUrl }
     : null;
 }
 

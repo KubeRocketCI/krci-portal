@@ -3,6 +3,7 @@ import { createDefectDojoClient, isDefectDojoConfigured } from "../../../../clie
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
 import { composeCodebaseBranchFindings } from "../../codebaseFindings/branches.js";
 import { loadCodebaseBranchFacts } from "../../codebaseFindings/facts.js";
+import { withCountCache } from "../../securityOverview/cache.js";
 
 /**
  * The "Security Findings" tab of a codebase, its other branches: one page of them with their Code or Image scans,
@@ -19,5 +20,5 @@ export const getCodebaseBranchFindingsProcedure = protectedProcedure
 
     const { level, page, ...codebase } = input;
     const facts = await loadCodebaseBranchFacts(ctx.session, codebase);
-    return composeCodebaseBranchFindings(createDefectDojoClient(), facts, { level, page });
+    return composeCodebaseBranchFindings(withCountCache(createDefectDojoClient()), facts, { level, page });
   });

@@ -35,13 +35,19 @@ export class TtlCache<V> {
       return pending;
     }
 
-    const loading = load()
+    // After a `clear` this load is no longer the one of its key: it answers its callers, is not kept, and leaves a
+    // later load of the key in place.
+    const loading: Promise<V> = load()
       .then((value) => {
-        this.store(key, value);
+        if (this.inflight.get(key) === loading) {
+          this.store(key, value);
+        }
         return value;
       })
       .finally(() => {
-        this.inflight.delete(key);
+        if (this.inflight.get(key) === loading) {
+          this.inflight.delete(key);
+        }
       });
     this.inflight.set(key, loading);
 
@@ -50,6 +56,7 @@ export class TtlCache<V> {
 
   clear(): void {
     this.entries.clear();
+    this.inflight.clear();
   }
 
   private store(key: string, value: V): void {

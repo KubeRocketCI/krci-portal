@@ -427,6 +427,24 @@ describe("defectDojo.getPipelineEnvironments", () => {
       );
     });
 
+    it("is asked for the count of each Environment on every load: no count is kept", async () => {
+      const defectDojo = givenTests([
+        [makeProductRuntimeTest(DEV, { id: 10 }), ["High"]],
+        [makeProductRuntimeTest(QA, { id: 20 }), ["Low"]],
+      ]);
+      const counts = vi.spyOn(defectDojo, "getSeverityCounts");
+
+      await getData();
+      await getData();
+
+      expect(counts.mock.calls.map(([scope]) => scope)).toEqual([
+        { productIds: [DEV.id] },
+        { productIds: [QA.id] },
+        { productIds: [DEV.id] },
+        { productIds: [QA.id] },
+      ]);
+    });
+
     it("gives each Environment the runtime its Stage page shows", async () => {
       givenTests([
         [makeProductRuntimeTest(DEV, { id: 10 }), ["Critical", "Low"]],

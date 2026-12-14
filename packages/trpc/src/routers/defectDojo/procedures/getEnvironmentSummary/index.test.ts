@@ -11,8 +11,11 @@ import { K8sClient } from "../../../../clients/k8s/index.js";
 import { createCaller } from "../../../index.js";
 import type { DefectDojoProduct, DefectDojoTest } from "../../../../clients/defectDojo/index.js";
 import {
+  DEMO_CODEBASE,
   DEMO_IMAGE,
   DEMO_NAMESPACE,
+  DEPLOYED_CLUSTER,
+  countOptionsOf,
   countsOf,
   createFakeDefectDojo,
   findingsOptions,
@@ -29,6 +32,7 @@ import {
   type FakeDefectDojoOptions,
   type RuntimeTestOverrides,
 } from "../../__fixtures__/testDoubles.js";
+import { clearSecurityOverviewCache } from "../../securityOverview/cache.js";
 
 const doubles = vi.hoisted(() => ({ defectDojo: null as FakeDefectDojo | null }));
 
@@ -88,6 +92,8 @@ describe("defectDojo.getEnvironmentSummary", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.clearAllMocks();
+    // The security card of a codebase, asked beside the summary, keeps its counts.
+    clearSecurityOverviewCache();
     doubles.defectDojo = null;
   });
 
@@ -535,6 +541,26 @@ describe("defectDojo.getEnvironmentSummary", () => {
         expect(reads.reduce((total, read) => total + read.mock.calls.length, 0)).toBe(3 + 2 * running);
       }
     );
+
+    it("is asked for the counts of a running container on every load, also right after the security card of its codebase has read them", async () => {
+      givenCluster(DEPLOYED_CLUSTER);
+      const defectDojo = givenTests([
+        [devTest(10), ["High"]],
+        [devTest(11, { reportKind: "exposedsecretreport" }), ["High"]],
+      ]);
+      const counts = vi.spyOn(defectDojo, "getSeverityCounts");
+      const timesCounted = () => [10, 11].map((testId) => countOptionsOf(counts, testId).length);
+
+      await createCaller(mockContext).defectDojo.getCodebaseSecurityLine({
+        namespace: DEMO_NAMESPACE,
+        name: DEMO_CODEBASE,
+      });
+      expect(timesCounted()).toEqual([1, 1]);
+      await getData();
+      await getData();
+
+      expect(timesCounted()).toEqual([3, 3]);
+    });
 
     it("reads an Environment whose namespace is not named after its Deployment and itself by that namespace", async () => {
       const product = makeNamespaceProduct(8, "in-cluster", "team-sandbox");

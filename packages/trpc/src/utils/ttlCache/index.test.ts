@@ -84,4 +84,30 @@ describe("TtlCache", () => {
 
     expect(await cache.getOrLoad("k", load)).toBe(2);
   });
+
+  it("clear() forgets a load still under way: the next ask loads for itself", async () => {
+    const cache = new TtlCache<string>({ ttlMs: 1_000, maxEntries: 10 });
+    const resolvers: ((value: string) => void)[] = [];
+    const load = vi.fn(
+      () =>
+        new Promise<string>((resolve) => {
+          resolvers.push(resolve);
+        })
+    );
+
+    const before = cache.getOrLoad("k", load);
+    cache.clear();
+    const after = cache.getOrLoad("k", load);
+    expect(load).toHaveBeenCalledTimes(2);
+
+    resolvers[0]("read before the clear");
+    expect(await before).toBe("read before the clear");
+    const joined = cache.getOrLoad("k", load);
+    expect(load).toHaveBeenCalledTimes(2);
+
+    resolvers[1]("read after the clear");
+    expect(await after).toBe("read after the clear");
+    expect(await joined).toBe("read after the clear");
+    expect(await cache.getOrLoad("k", load)).toBe("read after the clear");
+  });
 });
