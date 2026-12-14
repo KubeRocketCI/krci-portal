@@ -417,6 +417,61 @@ describe("K8sClient", () => {
     });
   });
 
+  describe("API server URL with trailing slashes", () => {
+    const configMapConfig = {
+      group: "",
+      version: "v1",
+      apiVersion: "v1",
+      kind: "ConfigMap",
+      singularName: "configmap",
+      pluralName: "configmaps",
+    };
+
+    const requestedUrl = async (send: (client: K8sClient) => Promise<unknown>) => {
+      vi.mocked(KubeConfig).mockImplementationOnce(function () {
+        return {
+          loadFromDefault: vi.fn(),
+          loadFromCluster: vi.fn(),
+          getCurrentCluster: vi.fn().mockReturnValue({ name: "test-cluster", server: "https://k8s.example.com//" }),
+          getCurrentContext: vi.fn().mockReturnValue("test-context"),
+          getCurrentUser: vi.fn().mockReturnValue({}),
+          setCurrentContext: vi.fn(),
+          applyToHTTPSOptions: vi.fn(),
+          users: [],
+          contexts: [],
+          clusters: [],
+          currentContext: "test-context",
+        } as unknown as KubeConfig;
+      });
+      vi.mocked(fetchModule).mockResolvedValueOnce({
+        ok: true,
+        headers: new Headers({ "content-type": "application/json" }),
+        json: async () => ({}),
+      } as never);
+
+      await send(new K8sClient(validSession));
+      return vi.mocked(fetchModule).mock.calls[0][0];
+    };
+
+    it("joins a resource path with one slash", async () => {
+      expect(await requestedUrl((client) => client.getResource(configMapConfig, "c", "ns"))).toBe(
+        "https://k8s.example.com/api/v1/namespaces/ns/configmaps/c"
+      );
+    });
+
+    it("joins an API path with one slash", async () => {
+      expect(await requestedUrl((client) => client.fetchApiPath("/apis/metrics.k8s.io/v1beta1/nodes"))).toBe(
+        "https://k8s.example.com/apis/metrics.k8s.io/v1beta1/nodes"
+      );
+    });
+
+    it("joins the SelfSubjectReview path with one slash", async () => {
+      expect(await requestedUrl((client) => client.getSelfSubjectReview())).toBe(
+        "https://k8s.example.com/apis/authentication.k8s.io/v1/selfsubjectreviews"
+      );
+    });
+  });
+
   describe("patchResource — patchType + subresource", () => {
     const deployConfig = {
       group: "apps",

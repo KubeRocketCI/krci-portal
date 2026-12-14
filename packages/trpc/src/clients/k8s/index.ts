@@ -2,7 +2,13 @@ import fs from "fs";
 import https from "https";
 
 import { KubeConfig } from "@kubernetes/client-node";
-import { K8sApiError, K8sResourceConfig, KubeObjectBase, KubeObjectListBase } from "@my-project/shared";
+import {
+  K8sApiError,
+  K8sResourceConfig,
+  KubeObjectBase,
+  KubeObjectListBase,
+  stripTrailingSlash,
+} from "@my-project/shared";
 import fetch from "node-fetch";
 
 import { isCoreKubernetesResource } from "../../routers/k8s/constants/index.js";
@@ -187,7 +193,7 @@ export class K8sClient {
     if (!cluster) {
       throw new Error("No current cluster found");
     }
-    return cluster.server;
+    return stripTrailingSlash(cluster.server);
   }
 
   /**
@@ -296,16 +302,7 @@ export class K8sClient {
    * The path is appended to the cluster server URL.
    */
   async fetchApiPath<T = unknown>(path: string): Promise<T> {
-    if (!this.KubeConfig) {
-      throw new Error("KubeConfig is not initialized");
-    }
-
-    const cluster = this.KubeConfig.getCurrentCluster();
-    if (!cluster) {
-      throw new Error("No current cluster found");
-    }
-
-    const url = `${cluster.server}${path}`;
+    const url = `${this.currentClusterServer()}${path}`;
     return this.makeRequest("GET", url) as unknown as T;
   }
 
@@ -457,12 +454,7 @@ export class K8sClient {
     resourceConfig: K8sResourceConfig,
     options: { namespace?: string; name?: string; subresource?: string }
   ): string {
-    const cluster = this.KubeConfig!.getCurrentCluster();
-    if (!cluster) {
-      throw new Error("No current cluster found");
-    }
-
-    return `${cluster.server.replace(/\/+$/, "")}${createCustomResourceURL({ resourceConfig, ...options })}`;
+    return `${this.currentClusterServer()}${createCustomResourceURL({ resourceConfig, ...options })}`;
   }
 
   /**
