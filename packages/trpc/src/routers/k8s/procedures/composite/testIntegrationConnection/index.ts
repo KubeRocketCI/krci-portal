@@ -1,3 +1,4 @@
+import { stripTrailingSlash } from "@my-project/shared";
 import { z } from "zod";
 import { protectedProcedure } from "../../../../../procedures/protected/index.js";
 
@@ -53,11 +54,7 @@ export const k8sTestIntegrationConnectionProcedure = protectedProcedure
     const { serviceType, url, token } = input;
     const config = SERVICE_CONFIG[serviceType];
 
-    // Remove trailing slashes without regex to avoid potential ReDoS
-    let baseUrl = url;
-    while (baseUrl.endsWith("/")) {
-      baseUrl = baseUrl.slice(0, -1);
-    }
+    const baseUrl = stripTrailingSlash(url);
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 10_000);
