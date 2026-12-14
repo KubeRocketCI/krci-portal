@@ -5,7 +5,7 @@
  * All types should be inferred from these schemas for runtime validation and type safety.
  */
 
-import { z } from "zod";
+import { z } from "../../zod.js";
 import { withScopeMutuallyExclusive } from "./utils.js";
 
 // =============================================================================

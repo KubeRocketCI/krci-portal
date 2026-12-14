@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
 import { createSonarQubeClient } from "../../../../clients/sonarqube/index.js";
@@ -8,6 +7,7 @@ import {
   SONARQUBE_METRIC_KEYS,
   projectWithMetricsSchema,
   withScopeMutuallyExclusive,
+  z,
 } from "@my-project/shared";
 import { notFoundMessage } from "../../utils.js";
 

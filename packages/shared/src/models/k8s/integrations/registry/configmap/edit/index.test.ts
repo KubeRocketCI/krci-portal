@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { editKRCIConfigMapRegistryData } from "./index.js";
-import { ZodError } from "zod";
+import { ZodError } from "../../../../../../zod.js";
 import { containerRegistryType } from "../../constants.js";
 import { ConfigMap } from "../../../../groups/Core/index.js";
 import { KubeMetadata } from "../../../../common/types.js";

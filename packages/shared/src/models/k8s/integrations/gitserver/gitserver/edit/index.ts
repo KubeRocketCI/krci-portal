@@ -1,6 +1,6 @@
 import { GitServer } from "../../../../groups/KRCI/index.js";
 import { editResource } from "../../../utils.js";
-import z from "zod";
+import { z } from "../../../../../../zod.js";
 import { Draft } from "immer";
 import { gitProviderEnum } from "../../../../groups/KRCI/index.js";
 

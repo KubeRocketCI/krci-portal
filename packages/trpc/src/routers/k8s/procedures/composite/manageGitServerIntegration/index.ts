@@ -1,4 +1,3 @@
-import { z } from "zod";
 import {
   createGitServerDraft,
   createGitServerSecretDraft,
@@ -9,6 +8,7 @@ import {
   k8sGitServerConfig,
   k8sResourceNameSchema,
   k8sSecretConfig,
+  z,
 } from "@my-project/shared";
 import type { GitServer, Secret } from "@my-project/shared";
 import {

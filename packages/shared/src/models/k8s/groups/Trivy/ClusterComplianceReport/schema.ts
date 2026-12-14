@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../../../zod.js";
 import { kubeObjectBaseSchema, kubeObjectMetadataSchema } from "../../../common/index.js";
 
 export const complianceSeverityEnum = z.enum(["CRITICAL", "HIGH", "MEDIUM", "LOW"]);

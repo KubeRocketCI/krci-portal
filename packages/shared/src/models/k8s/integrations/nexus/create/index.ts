@@ -1,7 +1,7 @@
 import { safeEncode } from "../../../../../utils/index.js";
 import { SecretDraft, secretDraftSchema } from "../../../groups/Core/index.js";
 import { integrationSecretName, SECRET_LABEL_SECRET_TYPE, SECRET_LABEL_INTEGRATION_SECRET } from "../../constants.js";
-import z, { ZodError } from "zod";
+import { z, ZodError } from "../../../../../zod.js";
 
 const createNexusIntegrationSecretDraftSchema = z.object({
   username: z.string(),

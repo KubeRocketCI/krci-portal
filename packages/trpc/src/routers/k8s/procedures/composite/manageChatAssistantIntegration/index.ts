@@ -1,8 +1,8 @@
-import { z } from "zod";
 import {
   createChatAssistantIntegrationSecretDraft,
   editChatAssistantIntegrationSecret,
   k8sSecretConfig,
+  z,
 } from "@my-project/shared";
 import type { Secret } from "@my-project/shared";
 import {

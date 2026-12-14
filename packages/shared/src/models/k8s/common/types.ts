@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../zod.js";
 import { defaultPermissionsToCheck, k8sOperation, rbacOperation } from "./constants.js";
 import {
   k8sResourceConfigSchema,

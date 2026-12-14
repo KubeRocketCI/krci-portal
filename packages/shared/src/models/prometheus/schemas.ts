@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../../zod.js";
 import { METRIC_RANGE_VALUES, MAX_APPLICATIONS, MAX_PIPELINE_RUN_PODS } from "./constants.js";
 
 const RFC_1123_LABEL_REGEX = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;

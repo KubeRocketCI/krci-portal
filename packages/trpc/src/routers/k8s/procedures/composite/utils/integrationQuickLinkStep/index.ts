@@ -1,5 +1,4 @@
-import { z } from "zod";
-import { editQuickLinkURL, httpsUrlSchema, k8sQuickLinkConfig } from "@my-project/shared";
+import { editQuickLinkURL, httpsUrlSchema, k8sQuickLinkConfig, z } from "@my-project/shared";
 import type { QuickLink } from "@my-project/shared";
 import { currentResourceSchema } from "../createManageIntegrationProcedure/index.js";
 import type { IntegrationInput, IntegrationStep } from "../createManageIntegrationProcedure/index.js";

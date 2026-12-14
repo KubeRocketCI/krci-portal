@@ -5,7 +5,7 @@ import {
 } from "../../../constants.js";
 import { safeEncode } from "../../../../../../utils/index.js";
 import { k8sSecretConfig, SecretDraft, secretDraftSchema } from "../../../../groups/Core/index.js";
-import z, { ZodError } from "zod";
+import { z, ZodError } from "../../../../../../zod.js";
 
 const createJiraIntegrationSecretDraftSchema = z.object({
   username: z.string(),

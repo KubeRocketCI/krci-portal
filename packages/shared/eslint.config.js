@@ -22,6 +22,24 @@ export default [
         "error",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_", destructuredArrayIgnorePattern: "^_" },
       ],
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "zod",
+              message: "Import `z` and `ZodError` from src/zod.ts: it runs zod-openapi/extend first.",
+              allowTypeImports: true,
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/zod.ts"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": "off",
     },
   },
   {

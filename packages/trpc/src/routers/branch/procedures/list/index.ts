@@ -1,5 +1,5 @@
 import type { CodebaseBranch } from "@my-project/shared";
-import { z } from "zod";
+import { z } from "@my-project/shared";
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
 import { branchListInputSchema, branchListSchema, type BranchList } from "../../../../schemas/branch.js";
 import { collectionPager, type CollectionOrder } from "../../../../utils/collection/index.js";

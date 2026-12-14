@@ -1,7 +1,7 @@
 import { t } from "../../trpc.js";
 import { protectedProcedure } from "../../procedures/protected/index.js";
 import { CONTRACT_VERSION } from "../../utils/contractVersion/index.js";
-import { z } from "zod";
+import { z } from "@my-project/shared";
 
 export const configRouter = t.router({
   /**

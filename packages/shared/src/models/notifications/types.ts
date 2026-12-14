@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../../zod.js";
 import { notificationEventSchema, notificationSeveritySchema } from "./schemas.js";
 
 export type NotificationSeverity = z.infer<typeof notificationSeveritySchema>;

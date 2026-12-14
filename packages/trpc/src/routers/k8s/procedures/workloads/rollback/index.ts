@@ -1,6 +1,5 @@
-import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { DEPLOYMENT_REVISION_ANNOTATION, k8sDeploymentConfig } from "@my-project/shared";
+import { DEPLOYMENT_REVISION_ANNOTATION, k8sDeploymentConfig, z } from "@my-project/shared";
 import { protectedProcedure } from "../../../../../procedures/protected/index.js";
 import { getInitializedK8sClient } from "../../../utils/getInitializedK8sClient/index.js";
 import { rethrowOrHandleK8sError } from "../../../utils/handleK8sError/index.js";

@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../../../zod.js";
 import { gitServerSchema, gitServerDraftSchema } from "../index.js";
 
 export type GitServer = z.infer<typeof gitServerSchema>;

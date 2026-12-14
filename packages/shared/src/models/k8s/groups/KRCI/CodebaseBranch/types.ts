@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../../../zod.js";
 import { codebaseBranchDraftSchema, codebaseBranchSchema } from "./schema.js";
 
 export type CodebaseBranch = z.infer<typeof codebaseBranchSchema>;

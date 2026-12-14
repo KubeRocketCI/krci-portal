@@ -1,9 +1,9 @@
-import { z } from "zod";
 import {
   k8sResourceConfigSchema,
   k8sDeploymentConfig,
   k8sStatefulSetConfig,
   k8sReplicaSetConfig,
+  z,
 } from "@my-project/shared";
 import { protectedProcedure } from "../../../../../procedures/protected/index.js";
 import { getInitializedK8sClient } from "../../../utils/getInitializedK8sClient/index.js";

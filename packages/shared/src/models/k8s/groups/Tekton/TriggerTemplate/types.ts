@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../../../zod.js";
 import { triggerTemplateDraftSchema, triggerTemplateSchema } from "./index.js";
 
 export type TriggerTemplate = z.infer<typeof triggerTemplateSchema>;

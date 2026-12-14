@@ -1,8 +1,7 @@
-import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import type { TRPCMutationProcedure } from "@trpc/server";
 import type { OpenApiMeta } from "trpc-to-openapi";
-import { capitalizeFirstLetter } from "@my-project/shared";
+import { capitalizeFirstLetter, z } from "@my-project/shared";
 import type { K8sResourceConfig, KubeObjectBase } from "@my-project/shared";
 import { protectedProcedure } from "../../../../../../procedures/protected/index.js";
 import { getInitializedK8sClient } from "../../../../utils/getInitializedK8sClient/index.js";

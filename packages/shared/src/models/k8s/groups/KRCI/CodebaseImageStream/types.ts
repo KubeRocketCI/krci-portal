@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../../../zod.js";
 import { codebaseImageStreamSchema, codebaseImageStreamTagSchema } from "./schema.js";
 
 export type CodebaseImageStreamTag = z.infer<typeof codebaseImageStreamTagSchema>;

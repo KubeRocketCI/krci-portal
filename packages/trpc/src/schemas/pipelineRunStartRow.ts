@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@my-project/shared";
 
 /**
  * Deprecated field `row` of a created run, on `pipelineRun.start` and `pipelineRun.build`.

@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../../../zod.js";
 import { clusterRoleBindingDraftSchema, clusterRoleBindingSchema } from "./schema.js";
 
 export type ClusterRoleBinding = z.infer<typeof clusterRoleBindingSchema>;

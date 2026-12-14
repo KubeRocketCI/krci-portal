@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { editGitServerSecret } from "./index.js";
 import { Secret } from "../../../../groups/Core/index.js";
-import { ZodError } from "zod";
+import { ZodError } from "../../../../../../zod.js";
 import { gitProvider } from "../../../../groups/KRCI/index.js";
 import { SECRET_LABEL_SECRET_TYPE } from "../../../constants.js";
 import { KubeMetadata } from "../../../../common/types.js";

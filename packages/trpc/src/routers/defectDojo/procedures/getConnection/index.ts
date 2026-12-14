@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@my-project/shared";
 import { isDefectDojoConfigured } from "../../../../clients/defectDojo/index.js";
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
 

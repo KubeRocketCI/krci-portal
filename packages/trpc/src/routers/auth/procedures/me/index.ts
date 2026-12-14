@@ -1,5 +1,4 @@
-import { MeOutput, OIDCUserSchema, portalRoleSchema, resolvePortalRoles } from "@my-project/shared";
-import { z } from "zod";
+import { MeOutput, OIDCUserSchema, portalRoleSchema, resolvePortalRoles, z } from "@my-project/shared";
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
 
 export const authMeProcedure = protectedProcedure

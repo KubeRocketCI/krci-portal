@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { z } from "zod";
+import { z } from "@my-project/shared";
 import { TRPCError } from "@trpc/server";
 import {
   createHttpService,

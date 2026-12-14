@@ -1,7 +1,6 @@
-import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { describe, it, expect, vi, beforeEach, afterEach, Mock } from "vitest";
-import { k8sConfigMapConfig, k8sSecretConfig } from "@my-project/shared";
+import { k8sConfigMapConfig, k8sSecretConfig, z } from "@my-project/shared";
 import { K8sClient } from "../../../../../../clients/k8s/index.js";
 import { createMockedContext } from "../../../../../../__mocks__/context.js";
 import { t } from "../../../../../../trpc.js";

@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../../../zod.js";
 
 // Shared param value schema used across Pipeline, PipelineRun, TaskRun
 export const paramValueSchema = z

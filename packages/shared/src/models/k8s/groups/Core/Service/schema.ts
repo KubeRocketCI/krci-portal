@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../../../../../zod.js";
 import { kubeObjectBaseDraftSchema, kubeObjectBaseSchema, kubeObjectMetadataSchema } from "../../../common/index.js";
 
 export const serviceSchema = kubeObjectBaseSchema.extend({

@@ -1,5 +1,4 @@
-import { z } from "zod";
-import { createNexusIntegrationSecretDraft, editNexusIntegrationSecret, k8sSecretConfig } from "@my-project/shared";
+import { createNexusIntegrationSecretDraft, editNexusIntegrationSecret, k8sSecretConfig, z } from "@my-project/shared";
 import type { Secret } from "@my-project/shared";
 import {
   createManageIntegrationProcedure,

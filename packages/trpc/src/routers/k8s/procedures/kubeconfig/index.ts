@@ -1,8 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
-import { k8sConfigMapConfig, ConfigMap, krciConfigMapNames } from "@my-project/shared";
+import { k8sConfigMapConfig, ConfigMap, krciConfigMapNames, z } from "@my-project/shared";
 import { ERROR_K8S_CLIENT_NOT_INITIALIZED } from "../../errors/index.js";
-import z from "zod";
 import { K8sClient } from "../../../../clients/k8s/index.js";
 import { callerTokenOf } from "../../../../utils/callerToken/index.js";
 

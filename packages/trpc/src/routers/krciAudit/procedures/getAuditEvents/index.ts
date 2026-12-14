@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@my-project/shared";
 import type { KrciAuditEventsResponse } from "@my-project/shared";
 import { adminProcedure } from "../../../../procedures/authorized/index.js";
 import { createKrciAuditClient } from "../../../../clients/krciAudit/index.js";

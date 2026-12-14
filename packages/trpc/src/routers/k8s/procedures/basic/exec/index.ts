@@ -1,6 +1,6 @@
 import { protectedProcedure } from "../../../../../procedures/protected/index.js";
 import { TRPCError } from "@trpc/server";
-import { z } from "zod";
+import { z } from "@my-project/shared";
 import { ERROR_K8S_CLIENT_NOT_INITIALIZED } from "../../../errors/index.js";
 import { handleK8sError } from "../../../utils/handleK8sError/index.js";
 import * as k8s from "@kubernetes/client-node";

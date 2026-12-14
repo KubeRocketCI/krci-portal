@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ZodError } from "zod";
+import { ZodError } from "../../../../../../../zod.js";
 import { k8sQuickLinkConfig } from "../../constants.js";
 import { createQuickLinkDraft } from "./index.js";
 

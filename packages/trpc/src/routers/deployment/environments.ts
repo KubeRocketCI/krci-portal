@@ -1,5 +1,5 @@
 import type { Stage } from "@my-project/shared";
-import { z } from "zod";
+import { z } from "@my-project/shared";
 import { collectionComparator, type CollectionOrder } from "../../utils/collection/index.js";
 
 type OrderedStage = { metadata: { name: string }; spec: Pick<Stage["spec"], "order" | "name"> };

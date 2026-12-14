@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { editGitServer } from "./index.js";
 import { GitServer, k8sGitServerConfig } from "../../../../groups/KRCI/index.js";
-import { ZodError } from "zod";
+import { ZodError } from "../../../../../../zod.js";
 import { KubeMetadata } from "../../../../common/types.js";
 
 describe("editGitServer", () => {

@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../../../../zod.js";
 import { ConfigMap } from "../../../../groups/Core/index.js";
 import { editResource } from "../../../utils.js";
 import { containerRegistryType } from "../../constants.js";

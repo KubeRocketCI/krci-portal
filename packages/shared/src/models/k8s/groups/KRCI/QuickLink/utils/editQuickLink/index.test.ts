@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ZodError } from "zod";
+import { ZodError } from "../../../../../../../zod.js";
 import { editQuickLink } from "./index.js";
 
 describe("K8sQuickLink: editQuickLink", () => {

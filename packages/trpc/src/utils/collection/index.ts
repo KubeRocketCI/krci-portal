@@ -1,5 +1,4 @@
-import { compareNames, K8S_RESOURCE_NAME_MAX_LENGTH } from "@my-project/shared";
-import { z } from "zod";
+import { compareNames, K8S_RESOURCE_NAME_MAX_LENGTH, z } from "@my-project/shared";
 import { listCursorCodec } from "../listCursor/index.js";
 
 const COLLECTION_DEFAULT_LIMIT = 50;

@@ -1,9 +1,8 @@
-import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
 import { createSonarQubeClient } from "../../../../clients/sonarqube/index.js";
 import { HttpStatusError } from "../../../../clients/http/index.js";
-import { qualityGateStatusResponseSchema, withScopeMutuallyExclusive } from "@my-project/shared";
+import { qualityGateStatusResponseSchema, withScopeMutuallyExclusive, z } from "@my-project/shared";
 import { notFoundMessage } from "../../utils.js";
 
 /**

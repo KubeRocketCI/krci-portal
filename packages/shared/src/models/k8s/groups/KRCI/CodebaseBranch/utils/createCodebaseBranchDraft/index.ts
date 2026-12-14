@@ -1,4 +1,4 @@
-import { ZodError } from "zod";
+import { ZodError } from "../../../../../../../zod.js";
 import { codebaseBranchLabels } from "../../labels.js";
 import { k8sCodebaseBranchConfig } from "../../constants.js";
 import { codebaseBranchDraftSchema } from "../../schema.js";

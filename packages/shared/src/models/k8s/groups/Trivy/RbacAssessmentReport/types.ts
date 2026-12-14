@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../../../zod.js";
 import { rbacAssessmentReportSchema, rbacAssessmentReportSpecSchema, rbacSeverityEnum } from "./schema.js";
 
 export type RbacAssessmentReport = z.infer<typeof rbacAssessmentReportSchema>;

@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../../../../zod.js";
 import { IRSA_ROLE_ARN_ANNOTATION } from "../../constants.js";
 import { ServiceAccount } from "../../../../groups/Core/index.js";
 import { editResource } from "../../../utils.js";

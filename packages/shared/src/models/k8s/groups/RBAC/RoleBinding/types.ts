@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../../../zod.js";
 import { roleBindingDraftSchema, roleBindingSchema } from "./schema.js";
 
 export type RoleBinding = z.infer<typeof roleBindingSchema>;

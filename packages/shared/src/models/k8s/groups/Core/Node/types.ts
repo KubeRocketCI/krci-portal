@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../../../zod.js";
 import { nodeDraftSchema, nodeSchema } from "./schema.js";
 
 export type Node = z.infer<typeof nodeSchema>;

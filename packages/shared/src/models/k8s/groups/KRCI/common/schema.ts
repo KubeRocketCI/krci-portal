@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../../../zod.js";
 import { k8sOperation } from "../../../common/index.js";
 import { krciCommonLabels } from "./labels.js";
 

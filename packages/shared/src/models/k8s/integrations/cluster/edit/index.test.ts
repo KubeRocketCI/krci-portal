@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { editClusterSecret } from "./index.js";
 import { Secret } from "../../../groups/Core/index.js";
-import { ZodError } from "zod";
+import { ZodError } from "../../../../../zod.js";
 import { SECRET_LABEL_SECRET_TYPE, SECRET_LABEL_CLUSTER_TYPE } from "../../constants.js";
 import { clusterType } from "../create/index.js";
 import { KubeMetadata } from "../../../common/types.js";

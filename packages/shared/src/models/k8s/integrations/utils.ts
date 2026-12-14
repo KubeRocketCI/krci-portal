@@ -1,5 +1,5 @@
 import { produce, Draft } from "immer";
-import { z } from "zod";
+import { z } from "../../../zod.js";
 import { Secret } from "../groups/Core/index.js";
 import {
   SECRET_ANNOTATION_CLUSTER_CONNECTED,

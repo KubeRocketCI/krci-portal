@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { createGitServerDraft } from "./index.js";
-import { ZodError } from "zod";
+import { ZodError } from "../../../../../../zod.js";
 import { k8sGitServerConfig } from "../../../../groups/KRCI/index.js";
 
 describe("createGitServerDraft", () => {

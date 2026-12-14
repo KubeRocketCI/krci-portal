@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../zod.js";
 
 /**
  * Returns true only when `value` parses as an absolute URL with the `https:`

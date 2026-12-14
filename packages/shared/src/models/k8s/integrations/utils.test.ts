@@ -7,7 +7,7 @@ import {
   SECRET_ANNOTATION_CLUSTER_ERROR,
 } from "./constants.js";
 import { Secret } from "../groups/Core/index.js";
-import { z, ZodError } from "zod";
+import { z, ZodError } from "../../../zod.js";
 import { KubeMetadata } from "../common/types.js";
 
 describe("getIntegrationSecretStatus", () => {

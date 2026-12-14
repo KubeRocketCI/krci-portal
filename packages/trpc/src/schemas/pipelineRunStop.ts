@@ -2,8 +2,8 @@ import {
   PIPELINE_RUN_STOP_MAX_RUNS,
   pipelineRunStopResultEnum,
   pipelineRunStopSkipReasonEnum,
+  z,
 } from "@my-project/shared";
-import { z } from "zod";
 import { optionalNamespaceSchema } from "./pipelineRunNamespace.js";
 import { tektonInputSchemas } from "./tektonInput.js";
 

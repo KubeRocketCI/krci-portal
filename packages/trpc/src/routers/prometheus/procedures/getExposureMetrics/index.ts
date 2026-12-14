@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { z } from "zod";
+import { z } from "@my-project/shared";
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
 import { createPrometheusClient } from "../../../../clients/prometheus/index.js";
 import { HttpTimeoutError } from "../../../../clients/http/index.js";

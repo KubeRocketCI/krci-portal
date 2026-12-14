@@ -1,5 +1,4 @@
-import { z } from "zod";
-import { agentReadSchema, type AgentRead } from "@my-project/shared";
+import { agentReadSchema, type AgentRead, z } from "@my-project/shared";
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
 import { getAgent } from "../../fleet/index.js";
 

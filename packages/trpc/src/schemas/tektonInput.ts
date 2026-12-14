@@ -1,5 +1,4 @@
-import { z } from "zod";
-import { validateCELFilter } from "@my-project/shared";
+import { validateCELFilter, z } from "@my-project/shared";
 
 /**
  * Zod schemas for Tekton / Kubernetes input validation, shared across routers

@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../../../zod.js";
 import { quickLinkDraftSchema, quickLinkSchema } from "./index.js";
 
 export type QuickLink = z.infer<typeof quickLinkSchema>;

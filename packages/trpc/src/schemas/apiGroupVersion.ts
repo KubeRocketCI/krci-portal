@@ -1,5 +1,4 @@
-import { k8sResourceNameSchema } from "@my-project/shared";
-import { z } from "zod";
+import { k8sResourceNameSchema, z } from "@my-project/shared";
 import { tektonInputSchemas } from "./tektonInput.js";
 
 /** "" is the core group; any other group is a DNS subdomain. */

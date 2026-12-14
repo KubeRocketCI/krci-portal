@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@my-project/shared";
 import { optionalNamespaceSchema } from "./pipelineRunNamespace.js";
 import { tektonInputSchemas } from "./tektonInput.js";
 

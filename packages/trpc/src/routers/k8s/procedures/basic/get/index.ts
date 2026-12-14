@@ -1,6 +1,5 @@
-import { k8sResourceConfigSchema } from "@my-project/shared";
+import { k8sResourceConfigSchema, z } from "@my-project/shared";
 import { TRPCError } from "@trpc/server";
-import { z } from "zod";
 import { ERROR_K8S_CLIENT_NOT_INITIALIZED } from "../../../errors/index.js";
 import { protectedProcedure } from "../../../../../procedures/protected/index.js";
 import { handleK8sError } from "../../../utils/handleK8sError/index.js";

@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { z } from "zod";
+import { z } from "@my-project/shared";
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
 import { callerTokenOf } from "../../../../utils/callerToken/index.js";
 import { ERROR_NO_SESSION_FOUND } from "../../errors/index.js";

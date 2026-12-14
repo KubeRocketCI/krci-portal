@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { editPullAccountRegistrySecret, editPushAccountRegistrySecret } from "./index.js";
-import { ZodError } from "zod";
+import { ZodError } from "../../../../../../zod.js";
 import {
   containerRegistryType,
   registrySecretName,

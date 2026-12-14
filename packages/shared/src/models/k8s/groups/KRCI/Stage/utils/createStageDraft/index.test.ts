@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createStageDraftObject } from "./index.js";
-import { ZodError } from "zod";
+import { ZodError } from "../../../../../../../zod.js";
 
 const baseInput = {
   name: "test-stage",

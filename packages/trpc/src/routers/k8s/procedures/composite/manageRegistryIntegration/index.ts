@@ -1,4 +1,3 @@
-import { z } from "zod";
 import {
   containerRegistryTypeEnum,
   createPullAccountRegistrySecretDraft,
@@ -10,6 +9,7 @@ import {
   k8sConfigMapConfig,
   k8sSecretConfig,
   k8sServiceAccountConfig,
+  z,
 } from "@my-project/shared";
 import type { ConfigMap, Secret, ServiceAccount } from "@my-project/shared";
 import {

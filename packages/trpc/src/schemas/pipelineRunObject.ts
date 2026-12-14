@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@my-project/shared";
 
 /** In progress: `Pending`, `Running`, `Cancelling`. A client accepts an unknown value. */
 export const PIPELINE_RUN_STATUSES = [

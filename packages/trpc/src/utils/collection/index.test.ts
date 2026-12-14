@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { z } from "zod";
+import { z } from "@my-project/shared";
 import { collectionComparator, collectionPager, type CollectionOrder } from "./index.js";
 
 interface Resource {

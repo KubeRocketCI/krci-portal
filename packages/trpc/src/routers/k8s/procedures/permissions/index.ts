@@ -1,6 +1,5 @@
 import { AuthorizationV1Api } from "@kubernetes/client-node";
 import { V1SelfSubjectAccessReview } from "@kubernetes/client-node";
-import { z } from "zod";
 import { rethrowOrHandleK8sError } from "../../utils/handleK8sError/index.js";
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
 import {
@@ -8,6 +7,7 @@ import {
   defaultPermissionsToCheck,
   DefaultPermissionListCheckResult,
   k8sToRbacVerbMap,
+  z,
 } from "@my-project/shared";
 import { getInitializedK8sClient } from "../../utils/getInitializedK8sClient/index.js";
 
