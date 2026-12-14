@@ -19,6 +19,7 @@ import {
   type ChipLinkTarget,
 } from "@/modules/platform/security/components/shared/chipLink";
 import { SeverityBar } from "@/modules/platform/security/components/shared/SeverityBar";
+import { NO_INTRINSIC_WIDTH_CLASS } from "../PipelineEnvironmentCard/constants";
 import { ExposedSecretsFigure } from "./components/ExposedSecretsFigure";
 import { blockName, blockOf, type EnvironmentStatus, type FiguresBlock } from "./model";
 
@@ -75,40 +76,44 @@ export function EnvironmentSecurity({ status, params, scaleMax }: EnvironmentSec
       <Link to={PATH_CDPIPELINE_STAGE_DETAILS_FULL} params={params} search={{ tab: "overview" }} {...anchor} />
     ),
   };
+  const isState = block.kind === "state";
   // A state prints its date beside its chip; the figures leave the date to the tooltip.
-  const showDate = block.kind === "state";
   const tooltip = linesTooltip(
-    statusTooltipLines(status, { level: "runtime", subject: ENVIRONMENT_SUBJECT, showDate })
+    statusTooltipLines(status, { level: "runtime", subject: ENVIRONMENT_SUBJECT, showDate: isState })
   );
 
+  // A state adds no width to the card: the date beside its chip follows the reader's locale. The wrapper is rendered
+  // for figures too, so that the link is not remounted when a refetch turns figures into a state.
   return (
-    <OptionalTooltip title={tooltip} delayDuration={CHIP_TOOLTIP_DELAY_MS.card}>
-      <ChipLinkAnchor
-        link={link}
-        name={blockName(block, params.stage)}
-        className={cn(
-          ABOVE_STRETCHED_LINK,
-          CHIP_LINK_CLASS,
-          PLAIN_CHIP_LINKS_CLASS,
-          "block max-w-full rounded-sm",
-          block.kind === "figures" ? "w-full" : "w-fit"
-        )}
-      >
-        <div aria-hidden>
-          {block.kind === "figures" ? (
-            <Figures block={block} scaleMax={scaleMax} />
-          ) : (
-            <SecurityStatus
-              value={block.status}
-              level="runtime"
-              subject={ENVIRONMENT_SUBJECT}
-              size="sm"
-              showDate
-              tooltip={false}
-            />
+    <div className={cn(isState && NO_INTRINSIC_WIDTH_CLASS)}>
+      <OptionalTooltip title={tooltip} delayDuration={CHIP_TOOLTIP_DELAY_MS.card}>
+        <ChipLinkAnchor
+          link={link}
+          name={blockName(block, params.stage)}
+          className={cn(
+            ABOVE_STRETCHED_LINK,
+            CHIP_LINK_CLASS,
+            PLAIN_CHIP_LINKS_CLASS,
+            "block max-w-full rounded-sm",
+            isState ? "w-fit" : "w-full"
           )}
-        </div>
-      </ChipLinkAnchor>
-    </OptionalTooltip>
+        >
+          <div aria-hidden>
+            {block.kind === "figures" ? (
+              <Figures block={block} scaleMax={scaleMax} />
+            ) : (
+              <SecurityStatus
+                value={block.status}
+                level="runtime"
+                subject={ENVIRONMENT_SUBJECT}
+                size="sm"
+                showDate
+                tooltip={false}
+              />
+            )}
+          </div>
+        </ChipLinkAnchor>
+      </OptionalTooltip>
+    </div>
   );
 }

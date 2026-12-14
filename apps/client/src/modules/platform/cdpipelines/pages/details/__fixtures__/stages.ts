@@ -7,7 +7,7 @@ const { namespace, cdPipeline } = RECORDED.input;
 const RECORDED_NAMESPACES: Readonly<Record<string, string>> = { shadow: "krci-other-dev" };
 
 /** The Stage of an Environment of the recorded Deployment. */
-function fixtureStage(name: string, order: number): Stage {
+function fixtureStage(name: string, order: number, description?: string): Stage {
   return {
     apiVersion: "v2.edp.epam.com/v1",
     kind: "Stage",
@@ -21,6 +21,7 @@ function fixtureStage(name: string, order: number): Stage {
     spec: {
       cdPipeline,
       clusterName: "in-cluster",
+      description,
       name,
       namespace: RECORDED_NAMESPACES[name] ?? `${namespace}-${cdPipeline}-${name}`,
       order,
@@ -31,5 +32,6 @@ function fixtureStage(name: string, order: number): Stage {
   };
 }
 
-/** The Stages of these Environments, in promotion order. */
-export const stagesOf = (names: readonly string[]): Stage[] => names.map((name, order) => fixtureStage(name, order));
+/** The Stages of these Environments, in promotion order; `descriptions` maps an Environment's name to its description. */
+export const stagesOf = (names: readonly string[], descriptions: Readonly<Record<string, string>> = {}): Stage[] =>
+  names.map((name, order) => fixtureStage(name, order, descriptions[name]));

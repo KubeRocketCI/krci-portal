@@ -50,8 +50,22 @@ export const syntheticCoreVolume = answerOfRuntimes([
   ["dr", { state: "notRunning", url: ASSET_URL }],
 ]);
 
+/** Nine-digit counts: figures wider than the widest card. */
+const NINE_DIGIT = dataRuntime(
+  { Critical: 128402513, High: 140264377, Medium: 310, Low: 74, Info: 30 },
+  { High: 112000000 },
+  true
+);
+
+/** The recording with the runtime of prod replaced. */
+const recordingWithProd = (prod: PipelineEnvironmentRuntime) =>
+  recordingWith((stage, runtime) => (stage === "prod" ? prod : runtime));
+
 /** The recording with prod at four-digit counts. */
-export const syntheticFourDigit = recordingWith((stage, runtime) => (stage === "prod" ? FOUR_DIGIT : runtime));
+export const syntheticFourDigit = recordingWithProd(FOUR_DIGIT);
+
+/** The recording with prod at nine-digit counts. */
+export const syntheticTooWideFigures = recordingWithProd(NINE_DIGIT);
 
 /**
  * Eight Environments, more than a row shows at the widths of the stories: Critical far to the right (prod, prod-eu),

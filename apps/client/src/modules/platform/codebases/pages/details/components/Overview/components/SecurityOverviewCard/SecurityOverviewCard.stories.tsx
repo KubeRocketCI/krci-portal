@@ -30,6 +30,7 @@ import {
   codebasePath,
   expectNoUnderline,
   expectTooltipOnFocus,
+  robotoMediumLoaded,
 } from "@/modules/platform/security/components/defectdojo/__fixtures__/plays";
 import { uploadDate } from "@/modules/platform/security/components/defectdojo/utils";
 import { CHIP_TOOLTIP_DELAY_MS } from "@/modules/platform/security/components/shared/chip";
@@ -284,8 +285,7 @@ export const CoreVolumeTenfoldSynthetic: Story = {
     const canvas = within(canvasElement);
     const name = `Runtime · most severe of ${CORE_STAGES.length} Environments: Critical ${HIGH_VOLUME_COUNTS.Critical * 10}, 10 secrets, security findings of test-go-app in demo / ${CORE_MOST_SEVERE_STAGE}`;
 
-    // The widths are those of the bundled Roboto: its medium face, of the chips and the heading, loads after the render.
-    await document.fonts.load("500 12px Roboto");
+    await robotoMediumLoaded();
     for (const { width, wrapped } of NARROW_CARDS) {
       const card = within(canvas.getByTestId(`card-at-${width}`));
       await expect(Math.round(card.getByTestId("codebase-security-card").getBoundingClientRect().width)).toBe(width);
