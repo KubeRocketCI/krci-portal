@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../../../zod.js";
 import { kubeObjectBaseSchema, kubeObjectMetadataSchema } from "../../../common/index.js";
 import { taskRunLabels } from "./labels.js";
 import { paramValueSchema, taskRefSchema } from "../common/schema.js";

@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../../../zod.js";
 import { kubeObjectBaseSchema } from "../../../common/index.js";
 import { clientConfigSchema } from "../common/schema.js";
 

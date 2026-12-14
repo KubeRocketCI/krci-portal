@@ -5,7 +5,7 @@
  * All types should be inferred from these schemas for runtime validation and type safety.
  */
 
-import { z } from "zod";
+import { z } from "../../zod.js";
 
 // =============================================================================
 // Base Schemas (shared across metrics)

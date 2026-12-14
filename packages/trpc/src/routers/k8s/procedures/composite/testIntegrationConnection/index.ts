@@ -1,5 +1,4 @@
-import { stripTrailingSlash } from "@my-project/shared";
-import { z } from "zod";
+import { stripTrailingSlash, z } from "@my-project/shared";
 import { protectedProcedure } from "../../../../../procedures/protected/index.js";
 
 const testIntegrationConnectionInputSchema = z.object({

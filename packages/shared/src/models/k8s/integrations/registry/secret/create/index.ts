@@ -1,5 +1,5 @@
 import { parseConfigJson, safeEncode } from "../../../../../../utils/index.js";
-import z, { ZodError } from "zod";
+import { z, ZodError } from "../../../../../../zod.js";
 import { Secret, SecretDraft, secretDraftSchema } from "../../../../groups/Core/index.js";
 import { SECRET_LABEL_SECRET_TYPE, SECRET_LABEL_INTEGRATION_SECRET } from "../../../constants.js";
 import {

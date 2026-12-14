@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../../zod.js";
 
 /**
  * Wraps a Zod schema with a refinement that rejects objects where both

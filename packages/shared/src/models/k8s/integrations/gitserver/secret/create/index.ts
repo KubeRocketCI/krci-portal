@@ -1,4 +1,4 @@
-import z, { ZodError } from "zod";
+import { z, ZodError } from "../../../../../../zod.js";
 import { GitProvider, gitProvider } from "../../../../groups/KRCI/index.js";
 import { k8sSecretConfig, SecretDraft, secretDraftSchema } from "../../../../groups/Core/index.js";
 import { k8sResourceNameSchema } from "../../../../common/index.js";

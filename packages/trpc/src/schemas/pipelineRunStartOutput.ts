@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@my-project/shared";
 import { pipelineRunObjectSchema } from "./pipelineRunObject.js";
 import { pipelineRunStartRowSchema } from "./pipelineRunStartRow.js";
 

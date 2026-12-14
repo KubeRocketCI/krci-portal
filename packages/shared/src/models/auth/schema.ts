@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../../zod.js";
 import { OIDCUserSchema } from "../user/schema.js";
 import { portalRoleSchema } from "../role/schema.js";
 

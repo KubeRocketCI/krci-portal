@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../../zod.js";
 
 export const registrySecretNameEnum = z.enum(["kaniko-docker-config", "regcred"]);
 

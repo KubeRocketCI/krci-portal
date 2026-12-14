@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../../zod.js";
 import { k8sResourceNameSchema } from "../k8s/common/schema.js";
 import {
   CODEBASE_SCAN_LEVELS,

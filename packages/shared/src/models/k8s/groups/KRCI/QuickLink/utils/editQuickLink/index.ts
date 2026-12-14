@@ -1,4 +1,4 @@
-import z, { ZodError } from "zod";
+import { z, ZodError } from "../../../../../../../zod.js";
 import { QuickLink } from "../../types.js";
 
 const editQuickLinkInputSchema = z.object({

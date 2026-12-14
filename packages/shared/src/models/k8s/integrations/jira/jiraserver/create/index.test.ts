@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { createJiraServerDraft } from "./index.js";
-import { ZodError } from "zod";
+import { ZodError } from "../../../../../../zod.js";
 import { k8sJiraServerConfig } from "../../../../groups/KRCI/index.js";
 
 describe("createJiraServerDraft", () => {

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../../../../../zod.js";
 import { kubeObjectBaseDraftSchema, kubeObjectBaseSchema, kubeObjectMetadataSchema } from "../../../common/index.js";
 
 const stringDictSchema = z.record(z.string());

@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../../zod.js";
 
 export const clusterTypeEnum = z.enum(["bearer", "irsa"]);
 

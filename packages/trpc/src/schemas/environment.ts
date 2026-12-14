@@ -1,5 +1,4 @@
-import { stageQualityGateTypeEnum, stageTriggerTypeEnum } from "@my-project/shared";
-import { z } from "zod";
+import { stageQualityGateTypeEnum, stageTriggerTypeEnum, z } from "@my-project/shared";
 import { collectionInputShape, collectionSchema } from "../utils/collection/index.js";
 import { deploymentRefShape } from "./deployment.js";
 import { nullableTextSchema as text, statusMessageSchema, statusSchema } from "./nullableText.js";

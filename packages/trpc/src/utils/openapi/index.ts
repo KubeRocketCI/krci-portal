@@ -1,3 +1,4 @@
+import { compareNames } from "@my-project/shared";
 import { TRPCError } from "@trpc/server";
 import { getHTTPStatusCodeFromError } from "@trpc/server/http";
 import { TRPC_ERROR_CODES_BY_KEY } from "@trpc/server/rpc";
@@ -173,15 +174,9 @@ function unresolvedSchemaRefs(doc: OpenAPIObject): string[] {
   };
   visit(doc);
 
-  return [...unresolved].sort(compareCodeUnits);
+  return [...unresolved].sort(compareNames);
 }
 
 function sortByKey<T>(record: Record<string, T>): Record<string, T> {
-  return Object.fromEntries(Object.entries(record).sort(([a], [b]) => compareCodeUnits(a, b)));
-}
-
-/** Not `localeCompare`: the generated document must be byte-equal on each host locale. */
-function compareCodeUnits(a: string, b: string): number {
-  if (a < b) return -1;
-  return a > b ? 1 : 0;
+  return Object.fromEntries(Object.entries(record).sort(([a], [b]) => compareNames(a, b)));
 }

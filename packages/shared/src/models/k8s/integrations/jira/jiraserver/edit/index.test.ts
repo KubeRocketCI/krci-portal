@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { editJiraServer } from "./index.js";
 import { JiraServer, k8sJiraServerConfig } from "../../../../groups/KRCI/index.js";
-import { ZodError } from "zod";
+import { ZodError } from "../../../../../../zod.js";
 import { KubeMetadata } from "../../../../common/types.js";
 
 describe("editJiraServer", () => {

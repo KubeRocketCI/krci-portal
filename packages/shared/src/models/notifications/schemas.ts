@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../../zod.js";
 
 /** Matches the Snackbar toast variants 1:1 so severity needs no translation layer. */
 export const notificationSeveritySchema = z.enum(["info", "success", "warning", "error"]);

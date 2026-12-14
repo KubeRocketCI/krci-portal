@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../../../zod.js";
 import { kubeObjectBaseDraftSchema, kubeObjectBaseSchema } from "../../../common/index.js";
 import { gitProviderEnum } from "../common/index.js";
 

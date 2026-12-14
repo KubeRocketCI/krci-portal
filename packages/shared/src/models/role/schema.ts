@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../../zod.js";
 import { ALL_ROLES, type PortalRole } from "./types.js";
 
 // Validates the `roles` array returned on `auth.me` — the server-computed verdict the

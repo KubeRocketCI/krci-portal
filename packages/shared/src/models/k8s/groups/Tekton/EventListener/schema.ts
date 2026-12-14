@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../../../zod.js";
 import { kubeObjectBaseSchema, kubeObjectMetadataSchema } from "../../../common/index.js";
 import { triggerSpecSchema } from "../Trigger/schema.js";
 import { eventListenerLabels } from "./labels.js";

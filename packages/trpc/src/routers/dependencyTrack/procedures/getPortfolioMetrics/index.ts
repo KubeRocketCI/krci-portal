@@ -1,7 +1,6 @@
-import { z } from "zod";
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
 import { createDependencyTrackClient } from "../../../../clients/dependencyTrack/index.js";
-import { DEFAULT_PORTFOLIO_METRICS_DAYS } from "@my-project/shared";
+import { DEFAULT_PORTFOLIO_METRICS_DAYS, z } from "@my-project/shared";
 
 /**
  * Get portfolio metrics from Dependency Track

@@ -5,7 +5,7 @@ import {
   parseRegistrySecretUserProtectedData,
   parseRegistrySecretAuth,
 } from "./index.js";
-import { ZodError } from "zod";
+import { ZodError } from "../../../../../../zod.js";
 import {
   containerRegistryType,
   registrySecretName,

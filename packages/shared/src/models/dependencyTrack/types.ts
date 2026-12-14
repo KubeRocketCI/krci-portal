@@ -5,7 +5,7 @@
  * All types are inferred from Zod schemas for runtime validation and type safety.
  */
 
-import { z } from "zod";
+import { z } from "../../zod.js";
 import {
   portfolioMetricsSchema,
   portfolioMetricsResponseSchema,

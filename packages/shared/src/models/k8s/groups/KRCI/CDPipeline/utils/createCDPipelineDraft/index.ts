@@ -1,4 +1,4 @@
-import { ZodError } from "zod";
+import { ZodError } from "../../../../../../../zod.js";
 import { k8sCDPipelineConfig } from "../../constants.js";
 import { CDPipelineDraft, CreateCDPipelineDraftInput } from "../../types.js";
 import { cdPipelineDraftSchema, createCDPipelineDraftInputSchema } from "../../schema.js";

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@my-project/shared";
 import { collectionInputShape, collectionSchema } from "../utils/collection/index.js";
 import { nullableTextSchema as text, statusMessageSchema, statusSchema } from "./nullableText.js";
 import { optionalNamespaceSchema } from "./pipelineRunNamespace.js";

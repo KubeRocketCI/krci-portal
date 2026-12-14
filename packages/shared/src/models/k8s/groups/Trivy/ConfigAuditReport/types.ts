@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../../../zod.js";
 import { configAuditReportSchema, configAuditReportSpecSchema, auditSeverityEnum } from "./schema.js";
 
 export type ConfigAuditReport = z.infer<typeof configAuditReportSchema>;

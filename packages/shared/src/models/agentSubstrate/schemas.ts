@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../../zod.js";
 import { pipelineRunPhaseEnum } from "../k8s/groups/Tekton/PipelineRun/schema.js";
 
 const count = z.number().int().nonnegative();

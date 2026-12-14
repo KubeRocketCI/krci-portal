@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@my-project/shared";
 import { PipelineRunFacade, requestFaultLog } from "../../../../facades/pipelineRun/index.js";
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
 import { optionalNamespaceSchema } from "../../../../schemas/pipelineRunNamespace.js";

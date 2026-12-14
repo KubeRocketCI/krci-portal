@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@my-project/shared";
 
 /** Not an enum: a Kubernetes value that the Portal does not know must not fail a list. */
 export const nullableTextSchema = z.string().nullable();

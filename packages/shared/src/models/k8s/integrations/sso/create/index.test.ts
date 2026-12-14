@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { createSSOIntegrationSecretDraft } from "./index.js";
-import { ZodError } from "zod";
+import { ZodError } from "../../../../../zod.js";
 import { integrationSecretName, SECRET_LABEL_SECRET_TYPE } from "../../constants.js";
 
 describe("createSSOIntegrationSecretDraft", () => {

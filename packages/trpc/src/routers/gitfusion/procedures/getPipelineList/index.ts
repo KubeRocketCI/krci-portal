@@ -1,5 +1,5 @@
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
-import { z } from "zod";
+import { z } from "@my-project/shared";
 import { createGitFusionClient } from "../../../../clients/gitfusion/index.js";
 
 export const getPipelineListProcedure = protectedProcedure

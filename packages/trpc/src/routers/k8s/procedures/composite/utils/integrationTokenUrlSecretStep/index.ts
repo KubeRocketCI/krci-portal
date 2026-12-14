@@ -1,5 +1,4 @@
-import { z } from "zod";
-import { k8sSecretConfig } from "@my-project/shared";
+import { k8sSecretConfig, z } from "@my-project/shared";
 import type { Secret, SecretDraft } from "@my-project/shared";
 import { currentResourceSchema } from "../createManageIntegrationProcedure/index.js";
 import type { IntegrationInput, IntegrationStep } from "../createManageIntegrationProcedure/index.js";

@@ -1,4 +1,3 @@
-import { z } from "zod";
 import {
   createJiraIntegrationSecretDraft,
   createJiraServerDraft,
@@ -6,6 +5,7 @@ import {
   editJiraServer,
   k8sJiraServerConfig,
   k8sSecretConfig,
+  z,
 } from "@my-project/shared";
 import type { JiraServer, Secret } from "@my-project/shared";
 import {

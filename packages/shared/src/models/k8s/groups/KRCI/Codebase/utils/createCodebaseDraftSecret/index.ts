@@ -1,5 +1,5 @@
 import { safeEncode } from "../../../../../../../utils/index.js";
-import { ZodError } from "zod";
+import { ZodError } from "../../../../../../../zod.js";
 import { codebaseDraftSecretSchema, createCodebaseDraftSecretInputSchema } from "../../schema.js";
 import { CodebaseDraftSecret, CreateCodebaseDraftSecretInput } from "../../types.js";
 

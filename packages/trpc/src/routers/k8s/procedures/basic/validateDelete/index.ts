@@ -1,8 +1,7 @@
 import { protectedProcedure } from "../../../../../procedures/protected/index.js";
 import { TRPCError } from "@trpc/server";
-import { z } from "zod";
 import { ERROR_K8S_CLIENT_NOT_INITIALIZED } from "../../../errors/index.js";
-import { k8sResourceConfigSchema, K8sApiError } from "@my-project/shared";
+import { k8sResourceConfigSchema, K8sApiError, z } from "@my-project/shared";
 import { K8sClient } from "../../../../../clients/k8s/index.js";
 
 // The API server prefixes a denial with the name of the webhook that produced it,

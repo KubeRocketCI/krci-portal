@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { createNexusIntegrationSecretDraft } from "./index.js";
-import { ZodError } from "zod";
+import { ZodError } from "../../../../../zod.js";
 import { integrationSecretName, SECRET_LABEL_SECRET_TYPE, SECRET_LABEL_INTEGRATION_SECRET } from "../../constants.js";
 
 describe("createNexusIntegrationSecretDraft", () => {

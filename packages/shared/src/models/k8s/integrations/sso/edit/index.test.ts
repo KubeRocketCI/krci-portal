@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { editSSOIntegrationSecret } from "./index.js";
 import { Secret } from "../../../groups/Core/index.js";
-import { ZodError } from "zod";
+import { ZodError } from "../../../../../zod.js";
 import { integrationSecretName, SECRET_LABEL_SECRET_TYPE } from "../../constants.js";
 import { KubeMetadata } from "../../../common/types.js";
 

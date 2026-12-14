@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { editArgoCDIntegrationSecret } from "./index.js";
 import { Secret } from "../../../groups/Core/index.js";
-import { ZodError } from "zod";
+import { ZodError } from "../../../../../zod.js";
 import { integrationSecretName, SECRET_LABEL_SECRET_TYPE, SECRET_LABEL_INTEGRATION_SECRET } from "../../constants.js";
 import { KubeMetadata } from "../../../common/types.js";
 

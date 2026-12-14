@@ -1,4 +1,4 @@
-import z, { ZodError } from "zod";
+import { z, ZodError } from "../../../../../../../zod.js";
 import { k8sQuickLinkConfig } from "../../constants.js";
 import { quickLinkDraftSchema } from "../../schema.js";
 import { QuickLinkDraft } from "../../types.js";

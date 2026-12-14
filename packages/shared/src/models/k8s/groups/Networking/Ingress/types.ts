@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../../../zod.js";
 import { ingressDraftSchema, ingressSchema } from "./schema.js";
 
 export type Ingress = z.infer<typeof ingressSchema>;

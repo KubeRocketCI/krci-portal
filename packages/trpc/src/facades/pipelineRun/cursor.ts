@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@my-project/shared";
 import { tektonInputSchemas } from "../../schemas/tektonInput.js";
 import { listCursorCodec } from "../../utils/listCursor/index.js";
 import type { RunHistoryPlace } from "./runHistory.js";

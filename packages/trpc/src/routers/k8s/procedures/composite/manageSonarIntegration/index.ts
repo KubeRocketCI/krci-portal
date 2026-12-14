@@ -1,5 +1,4 @@
-import { z } from "zod";
-import { createSonarQubeIntegrationSecretDraft, editSonarQubeIntegrationSecret } from "@my-project/shared";
+import { createSonarQubeIntegrationSecretDraft, editSonarQubeIntegrationSecret, z } from "@my-project/shared";
 import {
   createManageIntegrationProcedure,
   integrationInputBaseSchema,

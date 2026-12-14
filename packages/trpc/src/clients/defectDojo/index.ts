@@ -1,6 +1,6 @@
-import { stripTrailingSlash } from "@my-project/shared";
+import { stripTrailingSlash, ZodError } from "@my-project/shared";
 import { TRPCError } from "@trpc/server";
-import { ZodError, type ZodType, type ZodTypeAny } from "zod";
+import type { ZodType, ZodTypeAny } from "zod";
 import { TtlCache } from "../../utils/ttlCache/index.js";
 import { createHttpService, HttpError, HttpStatusError, type HttpService } from "../http/index.js";
 import { loadDefectDojoConfig } from "./config.js";

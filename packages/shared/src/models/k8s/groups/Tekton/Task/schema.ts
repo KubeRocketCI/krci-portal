@@ -4,7 +4,7 @@ import {
   kubeObjectDraftMetadataSchema,
 } from "../../../common/index.js";
 
-import * as z from "zod";
+import { z } from "../../../../../zod.js";
 
 // Helper schema for int-or-string fields (x-kubernetes-int-or-string)
 const intOrStringSchema = z.union([z.number().int(), z.string()]);

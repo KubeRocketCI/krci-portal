@@ -4,8 +4,7 @@ import {
   type V1APIGroupList,
   type V1APIResourceList,
 } from "@kubernetes/client-node";
-import { z } from "zod";
-import { CR_WRITE_VERBS, type AccessibleCustomResource } from "@my-project/shared";
+import { CR_WRITE_VERBS, type AccessibleCustomResource, z } from "@my-project/shared";
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
 import { getInitializedK8sClient } from "../../utils/getInitializedK8sClient/index.js";
 import { rethrowOrHandleK8sError } from "../../utils/handleK8sError/index.js";

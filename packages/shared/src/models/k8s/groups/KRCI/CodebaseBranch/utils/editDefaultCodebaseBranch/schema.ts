@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "../../../../../../../zod.js";
 import { codebaseBranchSchema } from "../../schema.js";
 
 export const editDefaultCodebaseBranchInputSchema = z.object({

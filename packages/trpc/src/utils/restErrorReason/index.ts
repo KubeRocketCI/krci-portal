@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { z } from "zod";
+import { z } from "@my-project/shared";
 
 /**
  * Public `error.reason` tags of the `sendRestError` envelope.

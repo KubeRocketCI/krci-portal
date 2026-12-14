@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createCodebaseDraftObject } from "./index.js";
-import { ZodError } from "zod";
+import { ZodError } from "../../../../../../../zod.js";
 import { codebaseType } from "../../constants.js";
 
 const baseInput = {

@@ -1,5 +1,4 @@
-import { z } from "zod";
-import { createDefectDojoIntegrationSecretDraft, editDefectDojoIntegrationSecret } from "@my-project/shared";
+import { createDefectDojoIntegrationSecretDraft, editDefectDojoIntegrationSecret, z } from "@my-project/shared";
 import {
   createManageIntegrationProcedure,
   integrationInputBaseSchema,

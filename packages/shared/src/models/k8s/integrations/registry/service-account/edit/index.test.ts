@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { editRegistryServiceAccount } from "./index.js";
-import { ZodError } from "zod";
+import { ZodError } from "../../../../../../zod.js";
 import { IRSA_ROLE_ARN_ANNOTATION } from "../../constants.js";
 import { ServiceAccount } from "../../../../groups/Core/index.js";
 import { KubeMetadata } from "../../../../common/types.js";

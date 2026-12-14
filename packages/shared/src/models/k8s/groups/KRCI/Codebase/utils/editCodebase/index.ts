@@ -1,4 +1,4 @@
-import { ZodError } from "zod";
+import { ZodError } from "../../../../../../../zod.js";
 import { Codebase, EditCodebaseInput } from "../../types.js";
 import { editCodebaseInputSchema } from "../../schema.js";
 

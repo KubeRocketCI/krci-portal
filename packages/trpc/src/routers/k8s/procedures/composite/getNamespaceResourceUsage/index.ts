@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@my-project/shared";
 import { protectedProcedure } from "../../../../../procedures/protected/index.js";
 import { K8sClient } from "../../../../../clients/k8s/index.js";
 import { TRPCError } from "@trpc/server";

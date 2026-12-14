@@ -1,4 +1,4 @@
-import z, { ZodError } from "zod";
+import { z, ZodError } from "../../../../../zod.js";
 import { Secret, SecretDraft, secretDraftSchema } from "../../../groups/Core/index.js";
 import { SECRET_LABEL_CLUSTER_TYPE, SECRET_LABEL_SECRET_TYPE } from "../../constants.js";
 import { safeDecode, safeEncode, parseConfigJson } from "../../../../../utils/index.js";

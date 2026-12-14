@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@my-project/shared";
 import { DEFECTDOJO_SEVERITIES } from "./constants.js";
 
 /**

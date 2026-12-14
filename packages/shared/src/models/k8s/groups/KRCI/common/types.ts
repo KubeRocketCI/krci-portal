@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../../../zod.js";
 import { gitProviderEnum, ciToolEnum, krciStatusEnum, protectedOperationsEnum } from "./schema.js";
 
 export type GitProvider = z.infer<typeof gitProviderEnum>;

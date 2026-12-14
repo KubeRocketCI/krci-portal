@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@my-project/shared";
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
 import { createDependencyTrackClient } from "../../../../clients/dependencyTrack/index.js";
 

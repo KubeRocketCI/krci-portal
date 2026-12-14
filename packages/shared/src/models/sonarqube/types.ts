@@ -3,7 +3,7 @@
  * Inferred from Zod schemas for type safety
  */
 
-import { z } from "zod";
+import { z } from "../../zod.js";
 import {
   pagingSchema,
   sonarqubeProjectSchema,

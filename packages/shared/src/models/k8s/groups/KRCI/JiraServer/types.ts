@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../../../zod.js";
 import { jiraServerDraftSchema, jiraServerSchema, jiraServerStatusEnum } from "../index.js";
 
 export type JiraServer = z.infer<typeof jiraServerSchema>;

@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../../../zod.js";
 import { approvalTaskActionSchema, approvalTaskSchema } from "./schema.js";
 
 export type ApprovalTask = z.infer<typeof approvalTaskSchema>;

@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../zod.js";
 
 // DNS-1123 subdomain: required for any Kubernetes resource name.
 export const k8sResourceNamePattern = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$/;

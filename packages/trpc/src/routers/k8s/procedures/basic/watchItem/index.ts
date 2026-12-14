@@ -1,9 +1,8 @@
 import { Watch } from "@kubernetes/client-node";
-import { z } from "zod";
 import { protectedProcedure } from "../../../../../procedures/protected/index.js";
 import { TRPCError } from "@trpc/server";
 import { ERROR_K8S_CLIENT_NOT_INITIALIZED } from "../../../errors/index.js";
-import { k8sResourceConfigSchema } from "@my-project/shared";
+import { k8sResourceConfigSchema, z } from "@my-project/shared";
 import { createCustomResourceURL } from "../../../utils/createCustomResourceURL/index.js";
 import { K8sClient } from "../../../../../clients/k8s/index.js";
 import { createK8sWatchSubscription } from "../../../utils/createK8sWatchSubscription/index.js";

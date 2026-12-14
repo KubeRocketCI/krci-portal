@@ -1,5 +1,4 @@
-import "zod-openapi/extend";
-import { z } from "zod";
+import { z } from "../../zod.js";
 
 // Protojson with EmitUnpopulated=true emits `null` for unpopulated message
 // fields. These helpers coerce null → undefined so optional fields stay typed

@@ -1,4 +1,4 @@
-import z from "zod";
+import { z } from "../../../../../zod.js";
 import { infraAssessmentReportSchema, infraAssessmentReportSpecSchema, infraSeverityEnum } from "./schema.js";
 
 export type InfraAssessmentReport = z.infer<typeof infraAssessmentReportSchema>;

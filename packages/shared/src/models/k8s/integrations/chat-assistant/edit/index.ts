@@ -1,7 +1,7 @@
 import { Secret } from "../../../groups/Core/index.js";
 import { editResource } from "../../utils.js";
 import { safeEncode } from "../../../../../utils/index.js";
-import z from "zod";
+import { z } from "../../../../../zod.js";
 import { Draft } from "immer";
 
 const editChatAssistantIntegrationSecretSchema = z.object({
