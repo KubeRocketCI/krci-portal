@@ -31,7 +31,10 @@ export const codebaseSchema = z.object({
   spec: z.object({ defaultBranch: z.string() }),
 });
 
-export const codebaseBranchSchema = z.object({ spec: z.object({ codebaseName: z.string(), branchName: z.string() }) });
+export const codebaseBranchSchema = z.object({
+  metadata: z.object({ labels: z.record(z.string()).optional() }),
+  spec: z.object({ codebaseName: z.string(), branchName: z.string() }),
+});
 
 export const codebaseImageStreamSchema = z.object({ spec: z.object({ codebase: z.string(), imageName: z.string() }) });
 

@@ -1,4 +1,9 @@
-import { k8sCodebaseBranchConfig, k8sCodebaseConfig, k8sCodebaseImageStreamConfig } from "@my-project/shared";
+import {
+  getBranchProject,
+  k8sCodebaseBranchConfig,
+  k8sCodebaseConfig,
+  k8sCodebaseImageStreamConfig,
+} from "@my-project/shared";
 import type { CustomSession } from "../../../context/types.js";
 import { groupBy } from "../../../utils/groupBy/index.js";
 import { confirmedDefaultBranch } from "../codebaseFindings/facts.js";
@@ -19,7 +24,7 @@ import {
 export interface TenantFacts {
   /** `spec.defaultBranch` of each Codebase, by its name. */
   defaultBranches: ReadonlyMap<string, string> | null;
-  /** `spec.branchName` of the CodebaseBranches, by `spec.codebaseName`. */
+  /** `spec.branchName` of the CodebaseBranches, by Project. */
   branches: ReadonlyMap<string, string[]> | null;
   /** `spec.imageName` of the CodebaseImageStreams, by `spec.codebase`. */
   ownImageNames: ReadonlyMap<string, string[]> | null;
@@ -37,12 +42,7 @@ export async function readTenantFacts(reader: FindingsKubeReader, namespace: str
       codebases &&
       new Map(parseAll(codebaseSchema, codebases).map(({ metadata, spec }) => [metadata.name, spec.defaultBranch])),
     branches:
-      branches &&
-      groupBy(
-        parseAll(codebaseBranchSchema, branches),
-        ({ spec }) => spec.codebaseName,
-        ({ spec }) => spec.branchName
-      ),
+      branches && groupBy(parseAll(codebaseBranchSchema, branches), getBranchProject, ({ spec }) => spec.branchName),
     ownImageNames:
       imageStreams &&
       groupBy(
