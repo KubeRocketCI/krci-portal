@@ -7,7 +7,7 @@ import { useDialogOpener } from "@/core/providers/Dialog/hooks";
 import { PipelineGraphDialog } from "@/modules/platform/tekton/dialogs/PipelineGraph";
 import { Button } from "@/core/components/ui/button";
 import { Tooltip } from "@/core/components/ui/tooltip";
-import { pipelineType, triggerTemplateLabels } from "@my-project/shared";
+import { fixedPipelineName, pipelineType, triggerTemplateLabels } from "@my-project/shared";
 import { VectorSquare } from "lucide-react";
 import { useEditStageForm } from "../../../providers/form/hooks";
 
@@ -36,20 +36,21 @@ export const CleanTemplate: React.FC = () => {
 
   const templateByName = cleanTriggerTemplateList.find((item) => item.metadata.name === fieldValue);
 
-  const pipelineWatch = usePipelineWatchItem({
-    name: templateByName?.spec?.resourcetemplates?.[0]?.spec?.pipelineRef?.name,
-  });
+  const pipelineName = fixedPipelineName(templateByName);
+
+  const pipelineWatch = usePipelineWatchItem({ name: pipelineName });
 
   const pipeline = pipelineWatch.query.data;
   const pipelineIsLoading = pipelineWatch.query.isLoading;
 
   const tooltipText = React.useMemo(() => {
     if (pipelineIsLoading) return "Loading pipeline template...";
+    if (fieldValue && !pipelineName) return "The selected template has no fixed pipeline.";
     if (!pipeline && fieldValue) return "The selected template refers to a non-existent pipeline.";
     if (pipeline && !fieldValue) return "Select pipeline template.";
     if (pipeline && fieldValue) return "View pipeline diagram.";
     return "Select pipeline template.";
-  }, [pipelineIsLoading, pipeline, fieldValue]);
+  }, [pipelineIsLoading, pipelineName, pipeline, fieldValue]);
 
   return (
     <form.AppField
@@ -70,11 +71,12 @@ export const CleanTemplate: React.FC = () => {
                   <Button
                     variant="ghost"
                     size="icon"
+                    aria-label="View pipeline diagram"
                     onClick={() => {
-                      if (!pipeline) return;
-                      openPipelineGraphDialog({ pipelineName: fieldValue });
+                      if (!pipelineName || !pipeline) return;
+                      openPipelineGraphDialog({ pipelineName });
                     }}
-                    disabled={!fieldValue || !pipeline}
+                    disabled={!pipelineName || !pipeline}
                     className="h-full rounded-tl-none rounded-bl-none"
                   >
                     <VectorSquare size={16} />
