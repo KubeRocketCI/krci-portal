@@ -23,12 +23,13 @@ export interface KubeReaderOptions {
   notServed?: readonly K8sResourceConfig[];
   /** Types the user may not list: listing one answers 403. */
   forbidden?: readonly K8sResourceConfig[];
+  truncated?: readonly K8sResourceConfig[];
 }
 
 /** Answers `get` and `list` of one namespace from a fixed set of objects, as the Kubernetes API does. */
 export function createKubeReader(
   objects: readonly KubeObject[],
-  { notServed = [], forbidden = [] }: KubeReaderOptions = {}
+  { notServed = [], forbidden = [], truncated = [] }: KubeReaderOptions = {}
 ): FindingsKubeReader {
   const isIn = (configs: readonly K8sResourceConfig[], config: K8sResourceConfig) =>
     configs.some((candidate) => candidate.kind === config.kind);
@@ -51,7 +52,8 @@ export function createKubeReader(
       if (isIn(forbidden, config)) {
         throw new K8sApiError(403, "Forbidden", `${config.pluralName} is forbidden`);
       }
-      return { items: ofKind(config, namespace).filter((object) => matchesSelector(object, labelSelector)) };
+      const items = ofKind(config, namespace).filter((object) => matchesSelector(object, labelSelector));
+      return isIn(truncated, config) ? { items, metadata: { continue: "next-page" } } : { items };
     },
   };
 }

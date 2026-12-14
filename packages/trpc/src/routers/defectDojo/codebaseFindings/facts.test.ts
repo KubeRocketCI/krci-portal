@@ -1,4 +1,10 @@
-import { K8sApiError, k8sApplicationConfig, k8sStageConfig } from "@my-project/shared";
+import {
+  K8sApiError,
+  codebaseBranchLabels,
+  k8sApplicationConfig,
+  k8sCodebaseBranchConfig,
+  k8sStageConfig,
+} from "@my-project/shared";
 import { describe, expect, it, vi } from "vitest";
 import { createKubeReader, type KubeObject } from "../__fixtures__/kubeReader.js";
 import {
@@ -62,6 +68,19 @@ describe("the default branch of a codebase", () => {
     );
 
     expect(facts.branches).toEqual(["main", "Release", "feature"]);
+  });
+
+  it("is not confirmed by a Branch whose label names the codebase and whose spec names another", async () => {
+    const otherProjectsMain = makeBranch("main", "other-app");
+    otherProjectsMain.metadata.labels = { [codebaseBranchLabels.codebase]: DEMO_CODEBASE };
+
+    const facts = await readCodebaseFacts(
+      createKubeReader([makeCodebase(DEMO_CODEBASE, "main"), makeBranch("feature"), otherProjectsMain]),
+      INPUT
+    );
+
+    expect(facts.defaultBranch).toBeNull();
+    expect(facts.branches).toEqual(["feature"]);
   });
 });
 
@@ -217,16 +236,31 @@ describe("what the Environments are read with", () => {
   });
 
   describe("a read that fails with anything but 404 or 403", () => {
-    it("is rethrown for a server error", async () => {
+    it.each([
+      ["the Applications", k8sApplicationConfig],
+      ["the CodebaseBranches", k8sCodebaseBranchConfig],
+    ])("rejects as the tRPC error of the server error, for a list of %s", async (_, failing) => {
       const reader = createKubeReader(DEMO_CLUSTER);
       vi.spyOn(reader, "listResource").mockImplementation(async (config) => {
-        if (config.kind === k8sApplicationConfig.kind) {
+        if (config.kind === failing.kind) {
           throw new K8sApiError(500, "Internal Server Error", "etcd is down");
         }
         return { items: [] };
       });
 
-      await expect(readCodebaseFacts(reader, INPUT)).rejects.toMatchObject({ statusCode: 500 });
+      await expect(readCodebaseFacts(reader, INPUT)).rejects.toMatchObject({
+        code: "INTERNAL_SERVER_ERROR",
+        cause: { source: "k8s", statusCode: 500 },
+      });
+    });
+  });
+
+  it("rejects a CodebaseBranch list that the API server pages with list_truncated", async () => {
+    const reader = createKubeReader(DEMO_CLUSTER, { truncated: [k8sCodebaseBranchConfig] });
+
+    await expect(readCodebaseFacts(reader, INPUT)).rejects.toMatchObject({
+      code: "INTERNAL_SERVER_ERROR",
+      cause: { reason: "list_truncated" },
     });
   });
 });

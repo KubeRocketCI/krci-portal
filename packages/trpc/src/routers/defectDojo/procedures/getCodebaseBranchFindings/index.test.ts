@@ -1,4 +1,4 @@
-import { CODEBASE_BRANCH_PAGE_SIZE, type CodebaseBranchFindings } from "@my-project/shared";
+import { CODEBASE_BRANCH_PAGE_SIZE, k8sCodebaseBranchConfig, type CodebaseBranchFindings } from "@my-project/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockedContext } from "../../../../__mocks__/context.js";
 import { K8sClient } from "../../../../clients/k8s/index.js";
@@ -319,6 +319,21 @@ describe("defectDojo.getCodebaseBranchFindings", () => {
 
       await expect(getPage("code", 0)).rejects.toMatchObject({ code: "FORBIDDEN" });
       expect(listTests).not.toHaveBeenCalled();
+    });
+
+    it("rejects a caller who may not list the branches of the codebase with FORBIDDEN", async () => {
+      givenCluster(DEMO_CLUSTER, { forbidden: [k8sCodebaseBranchConfig] });
+
+      await expect(getPage("code", 0)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    });
+
+    it("rejects a CodebaseBranch list that the API server pages with list_truncated", async () => {
+      givenCluster(DEMO_CLUSTER, { truncated: [k8sCodebaseBranchConfig] });
+
+      await expect(getPage("code", 0)).rejects.toMatchObject({
+        code: "INTERNAL_SERVER_ERROR",
+        cause: { reason: "list_truncated" },
+      });
     });
 
     it("rejects a caller with no session with UNAUTHORIZED", async () => {

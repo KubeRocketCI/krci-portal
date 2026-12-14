@@ -59,6 +59,15 @@ export interface K8sResourceAttributes {
   namespace: string;
 }
 
+/** Return `metadata.continue` as the API server sends it: `listCompleteOrThrow` detects a truncated list by it. */
+export interface ResourceLister {
+  listResource(
+    resourceConfig: K8sResourceConfig,
+    namespace: string,
+    labelSelector?: string
+  ): Promise<{ items: unknown[]; metadata?: object }>;
+}
+
 export class K8sClient {
   KubeConfig: KubeConfig | null;
   // Captures the specific reason the KubeConfig could not be initialized so

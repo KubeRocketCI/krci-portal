@@ -3,6 +3,7 @@ import {
   DEFECTDOJO_SEVERITIES,
   NO_FINDING_COUNTS,
   applicationLabels,
+  codebaseBranchLabels,
   getStageResourceName,
   k8sApplicationConfig,
   k8sStageConfig,
@@ -406,7 +407,7 @@ export function makeBranch(branchName: string, codebase = DEMO_CODEBASE, namespa
     metadata: {
       name: `${codebase}-${branchName.replaceAll("/", "-")}`,
       namespace,
-      labels: { "app.edp.epam.com/codebase": codebase },
+      labels: { [codebaseBranchLabels.codebase]: codebase },
     },
     spec: { branchName, codebaseName: codebase },
   };

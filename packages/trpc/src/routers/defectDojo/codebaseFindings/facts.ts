@@ -1,9 +1,7 @@
 import {
   applicationLabels,
-  codebaseBranchLabels,
   compareNames,
   k8sApplicationConfig,
-  k8sCodebaseBranchConfig,
   k8sCodebaseConfig,
   k8sCodebaseImageStreamConfig,
   k8sStageConfig,
@@ -11,6 +9,8 @@ import {
 } from "@my-project/shared";
 import type { CustomSession } from "../../../context/types.js";
 import { createLabelSelectorString } from "../../k8s/utils/createLabelSelectorString/index.js";
+import { rethrowOrHandleK8sError } from "../../k8s/utils/handleK8sError/index.js";
+import { listProjectBranches } from "../../pipelineRun/lookup.js";
 import {
   applicationSchema,
   codebaseBranchSchema,
@@ -123,16 +123,12 @@ async function readBranchFacts(
 ): Promise<CodebaseBranchFacts> {
   const [codebase, branches, imageStreams] = await Promise.all([
     reader.getResource(k8sCodebaseConfig, name, namespace),
-    reader.listResource(
-      k8sCodebaseBranchConfig,
-      namespace,
-      createLabelSelectorString({ [codebaseBranchLabels.codebase]: name })
-    ),
+    listProjectBranches(reader, namespace, name),
     reader.listResource(k8sCodebaseImageStreamConfig, namespace),
   ]);
 
   const { defaultBranch } = codebaseSchema.parse(codebase).spec;
-  const branchNames = parseAll(codebaseBranchSchema, branches.items).map((branch) => branch.spec.branchName);
+  const branchNames = parseAll(codebaseBranchSchema, branches).map((branch) => branch.spec.branchName);
 
   return {
     name,
@@ -149,24 +145,28 @@ export async function readCodebaseFacts(
   reader: FindingsKubeReader,
   input: CodebaseFindingsInput
 ): Promise<CodebaseFacts> {
-  const [facts, applications, stages] = await Promise.all([
-    readBranchFacts(reader, input),
-    listIfReadable(
-      reader,
-      k8sApplicationConfig,
-      input.namespace,
-      createLabelSelectorString({ [applicationLabels.appName]: input.name })
-    ),
-    listIfReadable(reader, k8sStageConfig, input.namespace),
-  ]);
+  try {
+    const [facts, applications, stages] = await Promise.all([
+      readBranchFacts(reader, input),
+      listIfReadable(
+        reader,
+        k8sApplicationConfig,
+        input.namespace,
+        createLabelSelectorString({ [applicationLabels.appName]: input.name })
+      ),
+      listIfReadable(reader, k8sStageConfig, input.namespace),
+    ]);
 
-  return {
-    ...facts,
-    environments: joinEnvironments(
-      parseAll(applicationSchema, applications.items),
-      parseAll(stageSchema, stages.items)
-    ),
-  };
+    return {
+      ...facts,
+      environments: joinEnvironments(
+        parseAll(applicationSchema, applications.items),
+        parseAll(stageSchema, stages.items)
+      ),
+    };
+  } catch (error) {
+    return rethrowOrHandleK8sError(error);
+  }
 }
 
 /**
