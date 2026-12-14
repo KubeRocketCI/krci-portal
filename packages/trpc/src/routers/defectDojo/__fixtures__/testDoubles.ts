@@ -11,7 +11,7 @@ import {
   type DefectDojoSeverity,
   type SeverityCounts,
 } from "@my-project/shared";
-import { vi, type Mock } from "vitest";
+import { vi, type Mock, type MockInstance } from "vitest";
 import { K8sClient } from "../../../clients/k8s/index.js";
 import {
   FINDINGS_MAX_PAGE_SIZE,
@@ -275,6 +275,8 @@ export function createFakeDefectDojo({
   };
 
   return {
+    // One scope for every fake, as one DefectDojo that a test replaces: a suite whose procedure reads through a cache
+    // of the router clears it after each test (`clearSecurityOverviewCache`).
     cacheScope: WEB_URL,
 
     async listTests(filter: DefectDojoTestsFilter): Promise<DefectDojoResult<DefectDojoTest[]>> {
@@ -313,7 +315,8 @@ export function createFakeDefectDojo({
     },
 
     async getSeverityCounts(scope, options = {}): Promise<DefectDojoResult<DefectDojoSeverityCounts>> {
-      const all = countedFindings(scope);
+      // As the client: a test that the caller says exists counts zero, also one that DefectDojo does not hold.
+      const all = countedFindings(scope) ?? ("testId" in scope && options.testExists ? [] : null);
       if (all === null) {
         return outageResult("getSeverityCounts") ?? { state: "noScanData" };
       }
@@ -580,6 +583,12 @@ export function spyOnReads(defectDojo: FakeDefectDojo) {
     vi.spyOn(defectDojo, "getSeverityCounts"),
     vi.spyOn(defectDojo, "listFindings"),
   ];
+}
+
+export function countOptionsOf(counts: MockInstance<FakeDefectDojo["getSeverityCounts"]>, testId: number) {
+  return counts.mock.calls.flatMap(([scope, options]) =>
+    "testId" in scope && scope.testId === testId ? [options] : []
+  );
 }
 
 export function findingsOptions(

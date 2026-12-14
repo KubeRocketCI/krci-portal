@@ -10,7 +10,7 @@ import {
   type RuntimeLevel,
   type SeverityCounts,
 } from "@my-project/shared";
-import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockedContext } from "../../../../__mocks__/context.js";
 import { K8sClient } from "../../../../clients/k8s/index.js";
 import { createCaller } from "../../../index.js";
@@ -28,6 +28,7 @@ import {
   TRIVY,
   activeFindings,
   codebaseTags,
+  countOptionsOf,
   createFakeDefectDojo,
   givenCluster,
   givenCodebaseForbidden,
@@ -41,10 +42,12 @@ import {
   makeStage,
   makeTest,
   makeTriagedFinding,
+  type FakeDefectDojo,
   type FakeDefectDojoOptions,
 } from "../../__fixtures__/testDoubles.js";
+import { clearSecurityOverviewCache } from "../../securityOverview/cache.js";
 
-const doubles = vi.hoisted(() => ({ defectDojo: null as CodebaseFindingsSource | null }));
+const doubles = vi.hoisted(() => ({ defectDojo: null as FakeDefectDojo | null }));
 
 vi.mock("../../../../clients/defectDojo/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../../clients/defectDojo/index.js")>()),
@@ -55,7 +58,7 @@ vi.mock("../../../../clients/k8s/index.js", () => ({ K8sClient: vi.fn() }));
 
 const CHART_IMAGE = "docker.io/library/nginx";
 
-function givenDefectDojo(options: FakeDefectDojoOptions = {}): CodebaseFindingsSource {
+function givenDefectDojo(options: FakeDefectDojoOptions = {}): FakeDefectDojo {
   doubles.defectDojo = createFakeDefectDojo(options);
   return doubles.defectDojo;
 }
@@ -66,6 +69,11 @@ describe("defectDojo.getCodebaseFindings", () => {
 
   async function getFindings(): Promise<CodebaseFindings> {
     return createCaller(mockContext).defectDojo.getCodebaseFindings(input);
+  }
+
+  /** The security card of the Overview tab asks for the same codebase. */
+  async function getLine() {
+    return createCaller(mockContext).defectDojo.getCodebaseSecurityLine(input);
   }
 
   async function getLevels(): Promise<{ code: CodebaseLevel; image: CodebaseLevel; runtime: RuntimeLevel }> {
@@ -89,6 +97,7 @@ describe("defectDojo.getCodebaseFindings", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.clearAllMocks();
+    clearSecurityOverviewCache();
     doubles.defectDojo = null;
   });
 
@@ -290,7 +299,7 @@ describe("defectDojo.getCodebaseFindings", () => {
       const listTests = vi.spyOn(defectDojo, "listTests");
 
       await getFindings();
-      await createCaller(mockContext).defectDojo.getCodebaseSecurityLine(input);
+      await getLine();
 
       const [findingsFilter, lineFilter] = listTests.mock.calls.map(([filter]) => filter);
       expect(findingsFilter).toEqual(lineFilter);
@@ -524,9 +533,6 @@ describe("defectDojo.getCodebaseFindings", () => {
     const containersOf = (runtime: RuntimeLevel, stage = "dev") =>
       runtime.environments.find((environment) => environment.stage === stage)?.containers;
 
-    const countsOf = (counts: MockInstance<CodebaseFindingsSource["getSeverityCounts"]>, testId: number) =>
-      counts.mock.calls.flatMap(([scope, options]) => ("testId" in scope && scope.testId === testId ? [options] : []));
-
     beforeEach(() => {
       givenCluster(DEPLOYED_CLUSTER);
     });
@@ -617,6 +623,22 @@ describe("defectDojo.getCodebaseFindings", () => {
             vulnerabilities: { counts: { Critical: 0, High: 2, Medium: 0, Low: 0, Info: 0 } },
             secrets: { counts: { Critical: 1, High: 1, Medium: 0, Low: 0, Info: 0 }, active: 2, triaged: 0 },
           },
+        ]);
+      });
+
+      it("says as many active secrets as their counts by severity hold, also when one was triaged after the security card counted them", async () => {
+        const findings = { 11: activeFindings(11, "Critical", 2) };
+        givenDefectDojo({ tests: [makeRuntimeTest({ id: 11, reportKind: "exposedsecretreport" })], findings });
+
+        await getLine();
+        findings[11] = [
+          ...activeFindings(11, "Critical", 1),
+          makeTriagedFinding({ id: 11002, testId: 11, severity: "Critical" }),
+        ];
+        const { runtime } = await getLevels();
+
+        expect(containersOf(runtime)).toMatchObject([
+          { secrets: { counts: { Critical: 2, High: 0, Medium: 0, Low: 0, Info: 0 }, active: 2, triaged: 1 } },
         ]);
       });
 
@@ -714,8 +736,8 @@ describe("defectDojo.getCodebaseFindings", () => {
           ["istio-proxy", "running"],
           ["demo-app", "notRunning"],
         ]);
-        expect(countsOf(counts, 10)).toEqual([]);
-        expect(countsOf(counts, 11)).toHaveLength(1);
+        expect(countOptionsOf(counts, 10)).toEqual([]);
+        expect(countOptionsOf(counts, 11)).toHaveLength(1);
       });
     });
 
@@ -920,6 +942,24 @@ describe("defectDojo.getCodebaseFindings", () => {
     });
 
     describe("the requests to DefectDojo", () => {
+      /** Reports that are clean (10), all active (11) and partly triaged (12, 13), and a closed one (14). */
+      const REPORTS: FakeDefectDojoOptions = {
+        tests: [
+          makeRuntimeTest({ id: 10 }),
+          makeRuntimeTest({ id: 11, reportKind: "exposedsecretreport" }),
+          makeRuntimeTest({ id: 12, container: "sidecar" }),
+          makeRuntimeTest({ id: 13, container: "sidecar", reportKind: "exposedsecretreport" }),
+          makeRuntimeTest({ id: 14, container: "stopped", buildId: "" }),
+        ],
+        findings: {
+          11: activeFindings(11, "High", 2),
+          12: [...activeFindings(12, "High", 1), makeTriagedFinding({ id: 12900, testId: 12, severity: "Low" })],
+          13: [...activeFindings(13, "Critical", 1), makeTriagedFinding({ id: 13900, testId: 13, severity: "High" })],
+        },
+      };
+      const ANY = { state: "any", testExists: true };
+      const ACTIVE = { state: "active", testExists: true };
+
       it("ask for the tests of an Environment by exactly its cluster, namespace and Application", async () => {
         const defectDojo = givenDefectDojo();
         const listTests = vi.spyOn(defectDojo, "listTests");
@@ -930,28 +970,37 @@ describe("defectDojo.getCodebaseFindings", () => {
       });
 
       it("count a clean test once, a test whose findings are all active once, one with triaged findings twice, and a closed one never", async () => {
-        const defectDojo = givenDefectDojo({
-          tests: [
-            makeRuntimeTest({ id: 10 }),
-            makeRuntimeTest({ id: 11, reportKind: "exposedsecretreport" }),
-            makeRuntimeTest({ id: 12, container: "sidecar" }),
-            makeRuntimeTest({ id: 13, container: "sidecar", reportKind: "exposedsecretreport" }),
-            makeRuntimeTest({ id: 14, container: "stopped", buildId: "" }),
-          ],
-          findings: {
-            11: activeFindings(11, "High", 2),
-            12: [...activeFindings(12, "High", 1), makeTriagedFinding({ id: 12900, testId: 12, severity: "Low" })],
-            13: [...activeFindings(13, "Critical", 1), makeTriagedFinding({ id: 13900, testId: 13, severity: "High" })],
-          },
-        });
+        const defectDojo = givenDefectDojo(REPORTS);
         const counts = vi.spyOn(defectDojo, "getSeverityCounts");
 
         await getFindings();
 
-        const once = [{ state: "any", testExists: true }];
-        const twice = [...once, { state: "active", testExists: true }];
-        expect([10, 11, 12, 13, 14].map((testId) => countsOf(counts, testId))).toEqual([once, once, twice, twice, []]);
+        expect([10, 11, 12, 13, 14].map((testId) => countOptionsOf(counts, testId))).toEqual([
+          [ANY],
+          [ANY],
+          [ANY, ACTIVE],
+          [ANY, ACTIVE],
+          [],
+        ]);
       });
+
+      it.each([
+        ["the card first", [getLine, getFindings], [ACTIVE, ANY]],
+        ["the tab first", [getFindings, getLine], [ANY, ACTIVE]],
+      ])(
+        "send each count once when the security card and the tab ask one after the other, %s: both count the active findings of a partly triaged report",
+        async (_, asks, eachCountOnce) => {
+          const defectDojo = givenDefectDojo(REPORTS);
+          const counts = vi.spyOn(defectDojo, "getSeverityCounts");
+
+          for (const ask of asks) {
+            await ask();
+          }
+
+          const running = [10, 11, 12, 13];
+          expect(running.map((testId) => countOptionsOf(counts, testId))).toEqual(running.map(() => eachCountOnce));
+        }
+      );
 
       it("count the CI scans and the runtime tests together, never more at a time than the bound", async () => {
         // Four CI scans and COUNT_CONCURRENCY - 2 containers: neither fills the bound alone, together they exceed it.

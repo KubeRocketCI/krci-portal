@@ -3,6 +3,7 @@ import { createDefectDojoClient, isDefectDojoConfigured } from "../../../../clie
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
 import { loadCodebaseFacts } from "../../codebaseFindings/facts.js";
 import { composeCodebaseSecurityLine } from "../../codebaseFindings/line.js";
+import { withCountCache } from "../../securityOverview/cache.js";
 
 /**
  * The facts of the security card of the Overview tab of a codebase. Reads the facts as `getCodebaseFindings` does: a
@@ -18,5 +19,5 @@ export const getCodebaseSecurityLineProcedure = protectedProcedure
     }
 
     const facts = await loadCodebaseFacts(ctx.session, input);
-    return composeCodebaseSecurityLine(createDefectDojoClient(), facts);
+    return composeCodebaseSecurityLine(withCountCache(createDefectDojoClient()), facts);
   });

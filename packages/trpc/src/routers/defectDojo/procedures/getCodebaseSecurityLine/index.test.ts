@@ -9,7 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockedContext } from "../../../../__mocks__/context.js";
 import { K8sClient } from "../../../../clients/k8s/index.js";
 import { createCaller } from "../../../index.js";
-import type { CodebaseFindingsSource } from "../../codebaseFindings/source.js";
 import {
   DEMO_CLUSTER,
   DEMO_CODEBASE,
@@ -40,8 +39,9 @@ import {
   type FakeDefectDojo,
   type FakeDefectDojoOptions,
 } from "../../__fixtures__/testDoubles.js";
+import { clearSecurityOverviewCache } from "../../securityOverview/cache.js";
 
-const doubles = vi.hoisted(() => ({ defectDojo: null as CodebaseFindingsSource | null }));
+const doubles = vi.hoisted(() => ({ defectDojo: null as FakeDefectDojo | null }));
 
 vi.mock("../../../../clients/defectDojo/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../../clients/defectDojo/index.js")>()),
@@ -111,6 +111,7 @@ describe("defectDojo.getCodebaseSecurityLine", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.clearAllMocks();
+    clearSecurityOverviewCache();
     doubles.defectDojo = null;
   });
 
@@ -234,6 +235,25 @@ describe("defectDojo.getCodebaseSecurityLine", () => {
       expect(calls).toEqual([1 + 3, 6 + 3, 0]);
       const countedTests = reads[1].mock.calls.map(([scope]) => ("testId" in scope ? scope.testId : null));
       expect(new Set(countedTests).size).toBe(countedTests.length);
+    });
+
+    it("leave out the scans that the Code and Image part of the Security overview has just counted: both read the default branch", async () => {
+      givenCluster(DEPLOYED_CLUSTER);
+      const defectDojo = givenDefectDojo({
+        tests: [
+          makeTest({ id: 1, scanType: SEMGREP }),
+          makeImageTest({ id: 3, scanType: TRIVY, image: DEMO_IMAGE }),
+          makeRuntimeTest({ id: 10 }),
+        ],
+      });
+      const counts = vi.spyOn(defectDojo, "getSeverityCounts");
+
+      await createCaller(mockContext).defectDojo.getSecurityOverviewCodebases({ namespace: DEMO_NAMESPACE });
+      expect(counts).toHaveBeenCalledTimes(2);
+      await getLine();
+
+      expect(counts).toHaveBeenCalledTimes(3);
+      expect(counts).toHaveBeenLastCalledWith({ testId: 10 }, { state: "active", testExists: true });
     });
   });
 
