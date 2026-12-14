@@ -16,10 +16,12 @@ import { useEnvironmentsSecurity } from "./hooks/useEnvironmentsSecurity";
 const SKELETON_CARD_COUNT = 4;
 
 /**
- * The slot of a card: it never shrinks below its basis, below which the row scrolls sideways; every slot grows by the
- * same share of the width the connectors leave, up to its max width, so that two Environments do not make two huge cards.
+ * A slot is as wide as its card, 208 to 320 px, and does not grow with the row, so that a few Environments stay compact
+ * cards and the free width stays at the row's right end. Only the figures line of the security block widens a card past
+ * 208 px, until C, H and the key chip fit on one line; past 320 px the key chip wraps. The rest of the card adds no width
+ * (`NO_INTRINSIC_WIDTH_CLASS`). A slot never shrinks, so the row scrolls sideways when the cards do not fit.
  */
-const CARD_SLOT_CLASS = "flex shrink-0 grow basis-52 max-w-xl items-stretch rounded-2xl";
+const CARD_SLOT_CLASS = "flex w-max min-w-52 max-w-xs shrink-0 items-stretch rounded-2xl";
 
 function EnvironmentCardSkeleton() {
   return (

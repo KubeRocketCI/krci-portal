@@ -10,7 +10,7 @@ import { PATH_CDPIPELINE_STAGE_DETAILS_FULL } from "@/modules/platform/cdpipelin
 import { useStageArgoApplicationListWatch } from "../../hooks/data";
 import { usePipelineAppCodebases, useArgoAppsByAppName } from "../../hooks/usePipelineData";
 import { routeCDPipelineDetails, type Search } from "../../route";
-import { SECURITY_SLOT_CLASS, selectEnvironmentLabel } from "./constants";
+import { NO_INTRINSIC_WIDTH_CLASS, SECURITY_SLOT_CLASS, selectEnvironmentLabel } from "./constants";
 
 export interface PipelineEnvironmentCardProps {
   stage: Stage;
@@ -26,7 +26,7 @@ export interface PipelineEnvironmentCardViewProps extends PipelineEnvironmentCar
   healthColor: string;
 }
 
-/** An Environment card of the Deployment page. It fills the slot of the row, so the cards share its width and height. */
+/** An Environment card of the Deployment page. It fills its slot of the row, whose width rule is `CARD_SLOT_CLASS`. */
 export function PipelineEnvironmentCardView({
   stage,
   isSelected,
@@ -57,10 +57,11 @@ export function PipelineEnvironmentCardView({
 
       <div className="absolute top-5 right-5 size-2.5 rounded-full" style={{ backgroundColor: healthColor }} />
 
-      <div className="flex items-center gap-2">
+      {/* The end padding keeps a cut name clear of the health dot. */}
+      <div className={cn("flex items-center gap-2 pe-4", NO_INTRINSIC_WIDTH_CLASS)}>
         <div
           className={cn(
-            "mb-3 flex size-8 items-center justify-center rounded-xl",
+            "mb-3 flex size-8 shrink-0 items-center justify-center rounded-xl",
             isSelected ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
           )}
         >
@@ -75,16 +76,26 @@ export function PipelineEnvironmentCardView({
             namespace: page.params.namespace,
             stage: stage.spec.name,
           }}
-          className={cn(ABOVE_STRETCHED_LINK, "text-foreground mb-1 text-sm font-semibold hover:underline")}
+          className={cn(ABOVE_STRETCHED_LINK, "text-foreground mb-1 truncate text-sm font-semibold hover:underline")}
         >
           {stage.spec.name}
         </Link>
       </div>
-      <div className="text-muted-foreground mt-0.5 mb-3 line-clamp-2 text-start text-xs whitespace-normal">
+      <div
+        className={cn(
+          "text-muted-foreground mt-0.5 mb-3 line-clamp-2 text-start text-xs wrap-anywhere whitespace-normal",
+          NO_INTRINSIC_WIDTH_CLASS
+        )}
+      >
         {stage.spec.description || "No description"}
       </div>
 
-      <div className="text-muted-foreground border-border mt-3 flex w-full items-center justify-between border-t pt-3 text-xs">
+      <div
+        className={cn(
+          "text-muted-foreground border-border mt-3 flex items-center justify-between border-t pt-3 text-xs",
+          NO_INTRINSIC_WIDTH_CLASS
+        )}
+      >
         <span className="flex items-center gap-1">
           <Shield className="size-3" /> {qualityGates.length} quality gates
         </span>

@@ -6,7 +6,7 @@
 // shadow have no exposed-secrets scan. nightly has no runtime test; stopped has closed ones only. The stories whose
 // names end in Synthetic use data of synthetic.ts: the states and volumes the testbed lacks.
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
 import { withAppProviders, withFailingTrpc, withPendingTrpc } from "@sb/index";
 import { OVERFLOW_TOLERANCE_PX } from "@/core/utils/horizontal-scroll";
 import { STATUS_COLOR } from "@/k8s/constants/colors";
@@ -23,6 +23,7 @@ import {
   syntheticCoreVolume,
   syntheticEightEnvironments,
   syntheticFourDigit,
+  syntheticTooWideFigures,
   syntheticZeroCriticalHigh,
 } from "@/modules/platform/cdpipelines/pages/details/__fixtures__/synthetic";
 import { HorizontalEnvironmentFlow } from "@/modules/platform/cdpipelines/pages/details/components/HorizontalEnvironmentFlow";
@@ -35,6 +36,7 @@ import {
   FORBIDDEN_MESSAGE,
   expectNoUnderline,
   expectTooltipOnFocus,
+  robotoMediumLoaded,
   stagePath,
 } from "@/modules/platform/security/components/defectdojo/__fixtures__/plays";
 import { CHIP_TOOLTIP_DELAY_MS } from "@/modules/platform/security/components/shared/chip";
@@ -59,16 +61,21 @@ interface EnvironmentRowProps {
   environments: readonly string[];
   /** The width of the browser: the row takes it less the page chrome. */
   viewport: number;
+  /** The descriptions of some Environments, by name; the others have none. */
+  descriptions?: Readonly<Record<string, string>>;
+  /** The Environments are still loading: the row draws its skeleton. */
+  isLoading?: boolean;
 }
 
-function EnvironmentRow({ environments, viewport }: EnvironmentRowProps) {
+function EnvironmentRow({ environments, viewport, descriptions, isLoading }: EnvironmentRowProps) {
   return (
     <div style={{ width: viewport - PAGE_CHROME_PX }}>
       <HorizontalEnvironmentFlow
-        stages={stagesOf(environments)}
+        stages={stagesOf(environments, descriptions)}
         selectedEnvironment={environments[0]}
         input={RECORDED.input}
         clusterName={PAGE.params.clusterName}
+        isLoading={isLoading}
         Card={FixtureCard}
       />
     </div>
@@ -116,6 +123,50 @@ function slotOf(canvasElement: HTMLElement, name: string): HTMLElement {
   const slot = slotsOf(canvasElement).find((element) => element.dataset.environment === name);
   if (!slot) throw new Error(`The row has no card ${name}`);
   return slot;
+}
+
+const CARD_PX = 208;
+/** The most a card widens for its figures line; past it the key chip wraps under C and H. */
+const WIDEST_CARD_PX = 320;
+
+/** The left and right edges of an element's content box, inside its border and padding, in viewport coordinates. */
+function contentEdgesOf(element: HTMLElement): { left: number; right: number } {
+  const style = getComputedStyle(element);
+  const left = element.getBoundingClientRect().left + element.clientLeft;
+  return {
+    left: left + parseFloat(style.paddingLeft),
+    right: left + element.clientWidth - parseFloat(style.paddingRight),
+  };
+}
+
+async function expectNear(actual: number, expected: number): Promise<void> {
+  await expect(actual).toBeGreaterThanOrEqual(expected - OVERFLOW_TOLERANCE_PX);
+  await expect(actual).toBeLessThanOrEqual(expected + OVERFLOW_TOLERANCE_PX);
+}
+
+async function expectWidth(elements: readonly Element[], px: number): Promise<void> {
+  for (const element of elements) {
+    await expectNear(element.getBoundingClientRect().width, px);
+  }
+}
+
+/** Every card but the `widened` one keeps a card's width, and all cards of the row share one height. */
+async function expectCardSizes(canvasElement: HTMLElement, widened?: string): Promise<void> {
+  const slots = slotsOf(canvasElement);
+  await expectWidth(
+    slots.filter((slot) => slot.dataset.environment !== widened),
+    CARD_PX
+  );
+  const heights = slots.map((slot) => slot.getBoundingClientRect().height);
+  await expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(OVERFLOW_TOLERANCE_PX);
+}
+
+async function expectEndsInsideCard(element: HTMLElement, canvasElement: HTMLElement, name: string): Promise<void> {
+  const card = slotOf(canvasElement, name).firstElementChild;
+  if (!(card instanceof HTMLElement)) throw new Error(`The slot of ${name} holds no card`);
+  await expect(element.getBoundingClientRect().right).toBeLessThanOrEqual(
+    contentEdgesOf(card).right + OVERFLOW_TOLERANCE_PX
+  );
 }
 
 /** The card is fully inside the visible width of the row. */
@@ -227,6 +278,29 @@ export const CleanSynthetic: Story = {
   },
 };
 
+/** Dates in the long form of pt-BR ("30 de novembro de 2026"): beside the Clean chip, wider than a card has room for. */
+function mockLongDates() {
+  const spy = spyOn(Date.prototype, "toLocaleDateString").mockImplementation(function (this: Date) {
+    return new Intl.DateTimeFormat("pt-BR", { dateStyle: "long" }).format(this);
+  });
+  return () => spy.mockRestore();
+}
+
+/** A reader whose dates are long: the Clean chip and its date wrap inside qa's card, which keeps its width. */
+export const CleanLongDateSynthetic: Story = {
+  decorators: seeded(syntheticClean),
+  beforeEach: mockLongDates,
+  play: async ({ canvasElement }) => {
+    const qa = await within(canvasElement).findByRole("link", { name: new RegExp(`^Clean, .+, qa: ${CAPTION}$`) });
+    await robotoMediumLoaded();
+
+    await expect(qa).toHaveTextContent(/^Clean · \d+ de \S+ de \d{4}$/);
+    await expectWidth(slotsOf(canvasElement), CARD_PX);
+    await expect(qa.scrollWidth).toBeLessThanOrEqual(qa.clientWidth);
+    await expectEndsInsideCard(qa, canvasElement, "qa");
+  },
+};
+
 /** A state of an Environment: its chip is the link to the Environment page, and the tooltip says what it means. */
 const playState =
   (name: string, stage: string, tooltip: string): Story["play"] =>
@@ -296,6 +370,20 @@ export const Loading: Story = {
     await expect(await canvas.findAllByRole("status", { name: "Loading security status" })).toHaveLength(DEMO.length);
     await expect(canvas.queryByText(LABEL)).not.toBeInTheDocument();
     await expect(canvas.queryAllByRole("button", { name: cueName() })).toHaveLength(0);
+    await expectWidth(slotsOf(canvasElement), CARD_PX);
+  },
+};
+
+/** While the Environments load, the row draws skeleton cards of a card's width at the left of the row. */
+export const LoadingEnvironments: Story = {
+  args: { viewport: 1920, isLoading: true },
+  decorators: seeded(RECORDED),
+  play: async ({ canvasElement }) => {
+    // The skeleton cards are the parts of the row hidden from assistive technology.
+    const skeletons = Array.from(scrollerOf(canvasElement).querySelectorAll("[aria-hidden='true']"));
+
+    await expect(skeletons.length).toBeGreaterThan(0);
+    await expectWidth(skeletons, CARD_PX);
   },
 };
 
@@ -352,8 +440,8 @@ export const DataAt1280: Story = {
 };
 
 /**
- * At 1920 px the four cards fit: they share the row equally, each between its basis and its max width, the last one
- * ends at the row's right edge, and the flow takes most of the row.
+ * At 1920 px the four cards fit, each at a card's width: the row does not stretch them, so the free width stays at its
+ * right end.
  */
 export const DataAt1920: Story = {
   args: { viewport: 1920 },
@@ -362,27 +450,17 @@ export const DataAt1920: Story = {
     const canvas = within(canvasElement);
     await waitFor(() => expect(blockLinks(canvas)).toHaveLength(DEMO.length));
     const scroller = scrollerOf(canvasElement);
-    const padding = getComputedStyle(scroller);
-    const edge = scroller.getBoundingClientRect().left + scroller.clientLeft;
-    const row = {
-      left: edge + parseFloat(padding.paddingLeft),
-      right: edge + scroller.clientWidth - parseFloat(padding.paddingRight),
-    };
-    const cards = slotsOf(canvasElement).map((slot) => slot.getBoundingClientRect());
-    const widths = cards.map((card) => card.width);
-    const heights = cards.map((card) => card.height);
 
     await expect(scroller.scrollWidth - scroller.clientWidth).toBeLessThanOrEqual(OVERFLOW_TOLERANCE_PX);
-    await expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(OVERFLOW_TOLERANCE_PX);
-    await expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(OVERFLOW_TOLERANCE_PX);
-    for (const width of widths) {
-      await expect(width).toBeGreaterThanOrEqual(208);
-      await expect(width).toBeLessThanOrEqual(576);
+    await expectCardSizes(canvasElement);
+    // The connectors and the cards follow one another from the row's left edge; what is left of the row is after them.
+    const row = contentEdgesOf(scroller);
+    let end = row.left;
+    for (const item of Array.from(scroller.children, (child) => child.getBoundingClientRect())) {
+      await expectNear(item.left, end);
+      end = item.right;
     }
-    const last = cards[cards.length - 1];
-    await expect(Math.abs(row.right - last.right)).toBeLessThanOrEqual(OVERFLOW_TOLERANCE_PX);
-    const first = scroller.firstElementChild?.getBoundingClientRect().left ?? row.left;
-    await expect((last.right - first) / (row.right - row.left)).toBeGreaterThanOrEqual(0.85);
+    await expect(row.right - end).toBeGreaterThan(OVERFLOW_TOLERANCE_PX);
     await expect(canvas.queryAllByRole("button", { name: cueName() })).toHaveLength(0);
   },
 };
@@ -467,19 +545,79 @@ export const EdgeCueQuietSynthetic: Story = {
   },
 };
 
-/** At 1440 px a card is at its least width, so the four-digit figures of prod wrap the key chip under C and H. */
+/**
+ * The four-digit figures of prod do not fit on one line in a card of 208 px: prod's card widens until they do, and the
+ * other cards keep their width.
+ */
 export const FourDigitSynthetic: Story = {
   decorators: seeded(syntheticFourDigit),
   play: async ({ canvasElement }) => {
     const prod = await within(canvasElement).findByRole("link", {
       name: new RegExp(`^C 1284 H 1402 112\\+, .+, prod: ${CAPTION}$`),
     });
+    await robotoMediumLoaded();
+    const critical = within(prod).getByText("1284").getBoundingClientRect();
+    const high = within(prod).getByText("1402").getBoundingClientRect();
+    const key = within(prod).getByText("112+").getBoundingClientRect();
+    const { width } = slotOf(canvasElement, "prod").getBoundingClientRect();
 
-    // The key chip wraps under C and H, and every card of the row takes the height of the tallest.
-    const critical = within(prod).getByText("1284");
-    const key = within(prod).getByText("112+");
-    await expect(key.getBoundingClientRect().top).toBeGreaterThan(critical.getBoundingClientRect().bottom);
-    const heights = slotsOf(canvasElement).map((slot) => slot.getBoundingClientRect().height);
-    await expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(OVERFLOW_TOLERANCE_PX);
+    // One line, no wider than it needs: the key chip ends where the block does.
+    await expect(high.top).toBeLessThan(critical.bottom);
+    await expect(key.top).toBeLessThan(critical.bottom);
+    await expectNear(key.right, prod.getBoundingClientRect().right);
+    await expect(width).toBeGreaterThan(CARD_PX + OVERFLOW_TOLERANCE_PX);
+    await expect(width).toBeLessThanOrEqual(WIDEST_CARD_PX);
+    await expectCardSizes(canvasElement, "prod");
+  },
+};
+
+/** prod's figures do not fit on one line even in the widest card: its card stops there, and the key chip wraps. */
+export const TooWideFiguresSynthetic: Story = {
+  decorators: seeded(syntheticTooWideFigures),
+  play: async ({ canvasElement }) => {
+    const prod = await within(canvasElement).findByRole("link", {
+      name: new RegExp(`^C 128402513 H 140264377 112000000\\+, .+, prod: ${CAPTION}$`),
+    });
+    await robotoMediumLoaded();
+    const critical = within(prod).getByText("128402513").getBoundingClientRect();
+    const high = within(prod).getByText("140264377").getBoundingClientRect();
+    const key = within(prod).getByText("112000000+").getBoundingClientRect();
+
+    await expect(high.top).toBeLessThan(critical.bottom);
+    await expect(key.top).toBeGreaterThan(critical.bottom);
+    await expectWidth([slotOf(canvasElement, "prod")], WIDEST_CARD_PX);
+    await expectCardSizes(canvasElement, "prod");
+  },
+};
+
+const LONG_NAME = "performance-regression-eu";
+/** A description of more than two lines at a card's width, which opens with a word wider than the card. */
+const LONG_DESCRIPTION =
+  "registry.example.com/platform/performance-regression runs the nightly suites against the integration build.";
+
+/**
+ * Two Environments at 1920 px: the cards keep their width at the left of the row. A name longer than the card is cut
+ * with an ellipsis, clear of the health dot, and keeps its full text as the link's name; a long description wraps, also
+ * inside a word, and is clamped. The long name is not in the recording, so its block is the No scan data chip: only the name and the
+ * description could widen its card.
+ */
+export const LongNameAndDescription: Story = {
+  args: { environments: ["dev", LONG_NAME], viewport: 1920, descriptions: { [LONG_NAME]: LONG_DESCRIPTION } },
+  decorators: seeded(RECORDED),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(blockLinks(canvas)).toHaveLength(2));
+
+    await expectCardSizes(canvasElement);
+    const name = canvas.getByRole("link", { name: LONG_NAME });
+    await expectEndsInsideCard(name, canvasElement, LONG_NAME);
+    await expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
+    await expect(name).not.toHaveAttribute("title");
+    // The health dot is the one part of the card coloured inline.
+    const dot = slotOf(canvasElement, LONG_NAME).querySelector("[style*='background-color']");
+    await expect(name.getBoundingClientRect().right).toBeLessThanOrEqual(dot?.getBoundingClientRect().left ?? 0);
+    const description = canvas.getByText(LONG_DESCRIPTION);
+    await expect(description.scrollWidth).toBeLessThanOrEqual(description.clientWidth);
+    await expect(description.scrollHeight).toBeGreaterThan(description.clientHeight);
   },
 };

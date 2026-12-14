@@ -37,6 +37,9 @@ export async function expectNoUnderline(root: HTMLElement): Promise<void> {
   }
 }
 
+/** Before measuring text: the medium face of the bundled Roboto, which the chips use, loads after the render. */
+export const robotoMediumLoaded = () => document.fonts.load("500 12px Roboto");
+
 export const FORBIDDEN_MESSAGE = "Kubernetes API request failed: 403 Forbidden. stages is forbidden for this user";
 
 export const chipLabels = (group: HTMLElement): (string | null)[] =>
