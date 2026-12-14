@@ -1,5 +1,6 @@
 import {
   codebaseBranchLabels,
+  getBranchProject,
   K8sApiError,
   k8sCodebaseBranchConfig,
   k8sCodebaseConfig,
@@ -77,7 +78,6 @@ export function getCodebase(
   );
 }
 
-/** The operator writes the label from `spec.codebaseName`; until it reconciles, the label can name another Project. */
 export async function listProjectBranches(
   k8sClient: ResourceLister,
   namespace: string,
@@ -89,7 +89,7 @@ export async function listProjectBranches(
     namespace,
     `${codebaseBranchLabels.codebase}=${project}`
   );
-  return labelled.filter((item) => item.spec?.codebaseName === project);
+  return labelled.filter((item) => getBranchProject(item) === project);
 }
 
 /** CodebaseBranch `metadata.name` is not predictable: the Portal appends a random suffix, manifests do not. */

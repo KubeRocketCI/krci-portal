@@ -1,4 +1,5 @@
 import {
+  codebaseBranchLabels,
   k8sCodebaseBranchConfig,
   k8sCodebaseConfig,
   k8sCodebaseImageStreamConfig,
@@ -173,6 +174,24 @@ describe("defectDojo.getSecurityOverviewCodebases", () => {
       expect(codebases).toEqual([{ codebase: DEMO_CODEBASE, known: true, defaultBranch: "develop", scans: [] }]);
       expect(counts).not.toHaveBeenCalled();
     });
+
+    it.each([
+      ["names another Project", { [codebaseBranchLabels.codebase]: "other-app" }],
+      ["is missing: the operator has not reconciled the Branch", {}],
+    ])(
+      "are none when the label of the default branch's CodebaseBranch %s, as on the page of the Project",
+      async (_, labels: Record<string, string>) => {
+        const counts = vi.spyOn(givenDefectDojo(), "getSeverityCounts");
+        const main = makeBranch("main");
+        main.metadata.labels = labels;
+        givenCluster([makeCodebase(), main, makeImageStream(DEMO_IMAGE)]);
+
+        const { codebases } = await getData();
+
+        expect(codebases).toEqual([{ codebase: DEMO_CODEBASE, known: true, defaultBranch: "main", scans: [] }]);
+        expect(counts).not.toHaveBeenCalled();
+      }
+    );
   });
 
   describe("the default branch", () => {
