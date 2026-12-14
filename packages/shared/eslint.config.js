@@ -32,6 +32,13 @@ export default [
               allowTypeImports: true,
             },
           ],
+          patterns: [
+            {
+              group: ["zod/*"],
+              message: "Import `z` and `ZodError` from src/zod.ts: it runs zod-openapi/extend first.",
+              allowTypeImports: true,
+            },
+          ],
         },
       ],
     },

@@ -125,6 +125,7 @@ Use the `!` suffix after the type for breaking changes (e.g. `feat!: change API`
 * Use the present tense ("Add feature" not "Added feature")
 * Use the imperative mood ("Move cursor to..." not "Moves cursor to...")
 * Limit the first line to 85 characters or less
+* Write the body and the PR body as facts, then the list of changes; leave out the account of the investigation
 * Reference issues and pull requests liberally after the first line
 
 ### TypeScript Styleguide
@@ -132,8 +133,10 @@ Use the `!` suffix after the type for breaking changes (e.g. `feat!: change API`
 * Use TypeScript for all new code
 * Follow the existing code style and formatting
 * Use meaningful variable and function names
+* A comment states why the code exists where the surrounding context does not show it. When in doubt, leave no comment.
 * Comment only what the code cannot show. A comment earns its line when a reader cannot get its fact from the code within 5 lines or one go-to-definition: a cross-file fact, an invariant, an upstream or server-version constraint, null semantics, an ordering contract, a surprising default. A story or test doc comment states the fixture fact that the assertions rely on.
 * A comment or field doc whose fact the code shows within that bound is removed, also on an exported type.
+* A comment that makes sense only next to the diff is removed: the intent of the change, what it replaces, a repeat of a test title or a lint config.
 * Each kept or rewritten comment: its claim is checked against the code it names, also a claim carried over from the old text.
 * Prefer functional programming patterns where appropriate
 * Use strict type checking
