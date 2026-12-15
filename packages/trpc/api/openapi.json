@@ -1953,16 +1953,29 @@
         }
       }
     },
-    "/v1/pipelineruns/stop": {
-      "post": {
-        "operationId": "pipelineRun-stop",
-        "summary": "Stop PipelineRuns that are in progress",
+    "/v1/pipelineruns/{name}": {
+      "patch": {
+        "operationId": "pipelineRun-update",
+        "summary": "Stop one PipelineRun that is in progress",
         "tags": [
           "pipelinerun"
         ],
         "security": [
           {
             "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$",
+              "minLength": 1,
+              "maxLength": 253
+            },
+            "required": true
           }
         ],
         "requestBody": {
@@ -1972,36 +1985,22 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "runs": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "namespace": {
-                          "type": "string",
-                          "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
-                          "minLength": 1,
-                          "maxLength": 253,
-                          "description": "Default: the default namespace of the Portal."
-                        },
-                        "name": {
-                          "type": "string",
-                          "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
-                          "minLength": 1,
-                          "maxLength": 253
-                        }
-                      },
-                      "required": [
-                        "name"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "minItems": 1,
-                    "maxItems": 100
+                  "namespace": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+                    "minLength": 1,
+                    "maxLength": 253,
+                    "description": "Default: the default namespace of the Portal."
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "stopped"
+                    ]
                   }
                 },
                 "required": [
-                  "runs"
+                  "state"
                 ],
                 "additionalProperties": false
               }
@@ -2016,72 +2015,41 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "results": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "namespace": {
-                            "type": "string",
-                            "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
-                            "minLength": 1,
-                            "maxLength": 253
-                          },
-                          "name": {
-                            "type": "string",
-                            "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
-                            "minLength": 1,
-                            "maxLength": 253
-                          },
-                          "result": {
-                            "type": "string",
-                            "enum": [
-                              "stopping",
-                              "skipped",
-                              "failed"
-                            ]
-                          },
-                          "reason": {
-                            "type": "string",
-                            "enum": [
-                              "already_done",
-                              "already_stopping",
-                              "not_found",
-                              "forbidden",
-                              "error"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "namespace",
-                          "name",
-                          "result"
-                        ]
-                      }
+                    "namespace": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+                      "minLength": 1,
+                      "maxLength": 253
                     },
-                    "summary": {
-                      "type": "object",
-                      "properties": {
-                        "stopping": {
-                          "type": "integer"
-                        },
-                        "skipped": {
-                          "type": "integer"
-                        },
-                        "failed": {
-                          "type": "integer"
-                        }
-                      },
-                      "required": [
+                    "name": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+                      "minLength": 1,
+                      "maxLength": 253
+                    },
+                    "result": {
+                      "type": "string",
+                      "enum": [
                         "stopping",
                         "skipped",
                         "failed"
                       ]
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "already_done",
+                        "already_stopping",
+                        "not_found",
+                        "forbidden",
+                        "error"
+                      ]
                     }
                   },
                   "required": [
-                    "results",
-                    "summary"
+                    "namespace",
+                    "name",
+                    "result"
                   ]
                 }
               }
@@ -2118,9 +2086,7 @@
             }
           }
         }
-      }
-    },
-    "/v1/pipelineruns/{name}": {
+      },
       "get": {
         "operationId": "pipelineRun-get",
         "summary": "Read one PipelineRun with its Tasks, Steps, results and failure cause",

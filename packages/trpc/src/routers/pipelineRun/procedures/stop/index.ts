@@ -6,18 +6,8 @@ import { getInitializedK8sClient } from "../../../k8s/utils/getInitializedK8sCli
 import { namespaceOrDefault } from "../../defaultNamespace.js";
 import { stopPipelineRuns } from "../../stopPipelineRuns.js";
 
+/** Batch form for the Portal browser; no REST route. The REST stop is `pipelineRun.update`. */
 export const pipelineRunStopProcedure = protectedProcedure
-  .meta({
-    openapi: {
-      method: "POST",
-      path: "/v1/pipelineruns/stop",
-      protect: true,
-      tags: ["pipelinerun"],
-      summary: "Stop PipelineRuns that are in progress",
-      // Per-run failures are reported in `results` with HTTP 200.
-      errorResponses: [400, 401, 500],
-    },
-  })
   .input(stopInputSchema)
   .output(stopOutputSchema)
   .mutation(async ({ input, ctx }): Promise<z.infer<typeof stopOutputSchema>> => {

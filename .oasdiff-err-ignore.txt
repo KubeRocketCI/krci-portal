@@ -13,3 +13,4 @@ GET /v1/pipeline-runs/{resultUid}/custom-runs api path removed without deprecati
 GET /v1/pipeline-runs/{resultUid}/logs api path removed without deprecation
 GET /v1/pipeline-runs/{resultUid}/task-runs api path removed without deprecation
 GET /v1/task-runs/{resultUid}/logs api path removed without deprecation
+POST /v1/pipelineruns/stop api path removed without deprecation
