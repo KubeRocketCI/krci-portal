@@ -15,17 +15,6 @@ import { tektonInputSchemas } from "../../../../schemas/tektonInput.js";
  * annotation/summary fields to its domain model.
  */
 export const getPipelineRunResultsProcedure = protectedProcedure
-  .meta({
-    openapi: {
-      method: "GET",
-      path: "/v1/pipeline-runs",
-      protect: true,
-      tags: ["tekton-results"],
-      deprecated: true,
-      summary: "Deprecated: use GET /v1/pipelineruns",
-      description: "Deprecated: `GET /v1/pipelineruns` finds PipelineRuns, live and archived.",
-    },
-  })
   .input(
     z.object({
       namespace: tektonInputSchemas.namespace,

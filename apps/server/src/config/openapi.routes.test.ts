@@ -32,6 +32,8 @@ interface OpenApiDocument {
   paths: Record<string, Record<string, unknown>>;
 }
 
+const RESULT_UID = "6c1f2b8e-3d4a-4f5b-9c6d-7e8f9a0b1c2d";
+
 const REST_V1_PREFIX = "/rest/v1/";
 
 const ROUTES_OUTSIDE_CONTRACT: Record<string, string> = {
@@ -134,43 +136,12 @@ describe("REST routes of the OpenAPI document", () => {
     ).toEqual([]);
   });
 
-  it("marks the four Tekton Results routes that the pipelineruns routes replace as deprecated", () => {
-    const deprecated = Object.entries(readCommittedDocument().paths).flatMap(
-      ([documentPath, pathItem]) =>
-        OPERATION_METHODS.filter(
-          (method) =>
-            (pathItem[method.toLowerCase()] as { deprecated?: boolean })
-              ?.deprecated === true
-        ).map((method) => `${method} ${documentPath}`)
-    );
+  it("has no Tekton Results path", () => {
+    const paths = Object.keys(readCommittedDocument().paths);
 
-    expect(deprecated.sort()).toEqual([
-      "GET /v1/pipeline-runs",
-      "GET /v1/pipeline-runs/{resultUid}/logs",
-      "GET /v1/pipeline-runs/{resultUid}/task-runs",
-      "GET /v1/task-runs/{resultUid}/logs",
-    ]);
-  });
-
-  it("names the replacement of each deprecated route in its summary and description", () => {
-    const replacements: Record<string, string> = {
-      "/v1/pipeline-runs": "GET /v1/pipelineruns",
-      "/v1/pipeline-runs/{resultUid}/logs": "GET /v1/pipelineruns/{name}/logs",
-      "/v1/pipeline-runs/{resultUid}/task-runs": "GET /v1/pipelineruns/{name}",
-      "/v1/task-runs/{resultUid}/logs": "GET /v1/pipelineruns/{name}/logs",
-    };
-    const paths = readCommittedDocument().paths;
-
-    for (const [documentPath, replacement] of Object.entries(replacements)) {
-      const operation = paths[documentPath]?.get as
-        { summary?: string; description?: string } | undefined;
-      expect(operation?.summary, documentPath).toBe(
-        `Deprecated: use ${replacement}`
-      );
-      expect(operation?.description, documentPath).toContain(
-        `\`${replacement}\``
-      );
-    }
+    expect(
+      paths.filter((p) => /^\/v1\/(pipeline-runs|task-runs)(\/|$)/.test(p))
+    ).toEqual([]);
   });
 });
 
@@ -182,6 +153,11 @@ describe("unknown paths under /rest/", () => {
     ["GET", "/rest/v2/pipeline-runs"],
     ["PUT", "/rest/v1/pipelineruns/stop"],
     ["DELETE", "/rest/v1/config"],
+    ["GET", "/rest/v1/pipeline-runs?namespace=krci"],
+    ["GET", `/rest/v1/pipeline-runs/${RESULT_UID}/logs`],
+    ["GET", `/rest/v1/pipeline-runs/${RESULT_UID}/task-runs`],
+    ["GET", `/rest/v1/pipeline-runs/${RESULT_UID}/custom-runs`],
+    ["GET", `/rest/v1/task-runs/${RESULT_UID}/logs`],
   ] as const)(
     "%s %s answers 404 with the REST envelope",
     async (method, url) => {

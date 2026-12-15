@@ -56,3 +56,34 @@ describe("GET /rest/v1/config", () => {
     expect(response.body).not.toContain("contractVersion");
   });
 });
+
+describe("GET /rest/v1/config/oidc", () => {
+  it("gives the issuer and the enabled flag to a request with a session", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: "/rest/v1/config/oidc",
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      oidcIssuerUrl: "https://oidc.example.com",
+      oidcEnabled: true,
+    });
+  });
+
+  it("gives the same answer to a request with no session and no token", async () => {
+    await app.close();
+    ({ app } = await createRestTestApp("warn", null));
+
+    const response = await app.inject({
+      method: "GET",
+      url: "/rest/v1/config/oidc",
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      oidcIssuerUrl: "https://oidc.example.com",
+      oidcEnabled: true,
+    });
+  });
+});

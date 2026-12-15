@@ -105,24 +105,16 @@ export function registerOpenApi(
   // Configuration
   // ---------------------------------------------------------------------------
 
-  // GET /rest/v1/config/oidc (public — no auth required, used for OIDC discovery before login)
-  fastify.get("/rest/v1/config/oidc", async (req, res) => {
-    try {
-      const caller = await buildCaller(req, res);
-      return await caller.config.oidc();
-    } catch (error) {
-      return sendRestError(error, req, res);
-    }
+  registerProcedureRoute(fastify, {
+    router: appRouter,
+    path: "config.oidc",
+    buildCaller,
   });
 
-  // GET /rest/v1/config (protected)
-  fastify.get("/rest/v1/config", async (req, res) => {
-    try {
-      const caller = await buildCaller(req, res);
-      return await caller.config.get();
-    } catch (error) {
-      return sendRestError(error, req, res);
-    }
+  registerProcedureRoute(fastify, {
+    router: appRouter,
+    path: "config.get",
+    buildCaller,
   });
 
   // ---------------------------------------------------------------------------
@@ -263,100 +255,6 @@ export function registerOpenApi(
     router: appRouter,
     path: "environment.get",
     buildCaller,
-  });
-
-  // ---------------------------------------------------------------------------
-  // Tekton Results
-  // ---------------------------------------------------------------------------
-
-  // GET /rest/v1/pipeline-runs (protected)
-  fastify.get<{
-    Querystring: {
-      namespace: string;
-      pageSize?: string;
-      pageToken?: string;
-      filter?: string;
-    };
-  }>("/rest/v1/pipeline-runs", async (req, res) => {
-    try {
-      const caller = await buildCaller(req, res);
-      const { namespace, pageSize, pageToken, filter } = req.query;
-      return await caller.tektonResults.getPipelineRunResults({
-        namespace,
-        pageSize: pageSize ? Number(pageSize) : undefined,
-        pageToken: pageToken || undefined,
-        filter: filter || undefined,
-      });
-    } catch (error) {
-      return sendRestError(error, req, res);
-    }
-  });
-
-  // GET /rest/v1/pipeline-runs/:resultUid/logs (protected)
-  fastify.get<{
-    Params: { resultUid: string };
-    Querystring: { namespace: string; recordUid: string };
-  }>("/rest/v1/pipeline-runs/:resultUid/logs", async (req, res) => {
-    try {
-      const caller = await buildCaller(req, res);
-      return await caller.tektonResults.getPipelineRunLogs({
-        namespace: req.query.namespace,
-        resultUid: req.params.resultUid,
-        recordUid: req.query.recordUid,
-      });
-    } catch (error) {
-      return sendRestError(error, req, res);
-    }
-  });
-
-  // GET /rest/v1/pipeline-runs/:resultUid/task-runs (protected)
-  fastify.get<{
-    Params: { resultUid: string };
-    Querystring: { namespace: string };
-  }>("/rest/v1/pipeline-runs/:resultUid/task-runs", async (req, res) => {
-    try {
-      const caller = await buildCaller(req, res);
-      return await caller.tektonResults.getTaskRunRecords({
-        namespace: req.query.namespace,
-        resultUid: req.params.resultUid,
-      });
-    } catch (error) {
-      return sendRestError(error, req, res);
-    }
-  });
-
-  // GET /rest/v1/pipeline-runs/:resultUid/custom-runs (protected)
-  fastify.get<{
-    Params: { resultUid: string };
-    Querystring: { namespace: string };
-  }>("/rest/v1/pipeline-runs/:resultUid/custom-runs", async (req, res) => {
-    try {
-      const caller = await buildCaller(req, res);
-      return await caller.tektonResults.getCustomRunRecords({
-        namespace: req.query.namespace,
-        resultUid: req.params.resultUid,
-      });
-    } catch (error) {
-      return sendRestError(error, req, res);
-    }
-  });
-
-  // GET /rest/v1/task-runs/:resultUid/logs (protected)
-  fastify.get<{
-    Params: { resultUid: string };
-    Querystring: { namespace: string; taskRunName: string; stepName?: string };
-  }>("/rest/v1/task-runs/:resultUid/logs", async (req, res) => {
-    try {
-      const caller = await buildCaller(req, res);
-      return await caller.tektonResults.getTaskRunLogs({
-        namespace: req.query.namespace,
-        resultUid: req.params.resultUid,
-        taskRunName: req.query.taskRunName,
-        stepName: req.query.stepName || undefined,
-      });
-    } catch (error) {
-      return sendRestError(error, req, res);
-    }
   });
 
   // ---------------------------------------------------------------------------
