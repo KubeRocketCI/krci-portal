@@ -72,7 +72,6 @@ export const scaProjectListSchema = z.object({
 
 export type ScaProjectList = z.infer<typeof scaProjectListSchema>;
 
-/** The path parts of the routes under `/v1/projects/{project}/branches/{branch}/sca`. */
 const scaBranchPath = {
   project: tektonInputSchemas.k8sSubdomainName,
   branch: branchPathSchema,

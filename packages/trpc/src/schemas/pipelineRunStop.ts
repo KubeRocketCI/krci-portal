@@ -20,7 +20,6 @@ export const stopInputSchema = z
   })
   .strict();
 
-/** Body of `PATCH /v1/pipelineruns/{name}`; `state` takes only `stopped`. */
 export const updateInputSchema = z
   .object({
     name: tektonInputSchemas.k8sSubdomainName,
