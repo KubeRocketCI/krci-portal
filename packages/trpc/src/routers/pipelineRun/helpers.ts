@@ -187,7 +187,7 @@ export function projectPipelineRunRow(pr: PipelineRun | undefined | null): Pipel
 
 /**
  * The row's wire `status` string. This row is a public OpenAPI contract
- * (`POST /v1/pipelineruns/start`); these strings must not change.
+ * (`POST /v1/pipelineruns/build`); these strings must not change.
  */
 const START_ROW_STATUS: Record<PipelineRunStatus, string> = {
   Pending: "Pending",

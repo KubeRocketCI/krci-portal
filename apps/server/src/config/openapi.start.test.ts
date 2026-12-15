@@ -64,22 +64,24 @@ afterEach(async () => {
   await app.close();
 });
 
-function start(payload: Record<string, unknown>) {
+function start(
+  payload: Record<string, unknown>,
+  url = "/rest/v1/pipelineruns"
+) {
   return app.inject({
     method: "POST",
-    url: "/rest/v1/pipelineruns/start",
+    url,
     payload,
   });
 }
 
 interface CreatedBody {
   kind: "created";
-  row: Record<string, unknown>;
   pipelineRun: Record<string, unknown>;
 }
 
-describe("POST /rest/v1/pipelineruns/start: the new run", () => {
-  it("a request with a namespace answers the deprecated row and the PipelineRun object of the new run", async () => {
+describe("POST /rest/v1/pipelineruns: the new run", () => {
+  it("a request with a namespace answers 201 with the PipelineRun object of the new run and no row", async () => {
     vi.stubEnv("DEFAULT_CLUSTER_NAMESPACE", "team-a");
 
     const res = await start({
@@ -88,19 +90,9 @@ describe("POST /rest/v1/pipelineruns/start: the new run", () => {
       labels: BUILD_TYPE,
     });
 
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(201);
     expect(res.json<CreatedBody>()).toEqual({
       kind: "created",
-      row: {
-        name: RUN_NAME,
-        status: "Pending",
-        project: "",
-        pr: "",
-        author: "",
-        type: "build",
-        started: "2026-12-10T10:00:00Z",
-        duration: "",
-      },
       pipelineRun: {
         name: RUN_NAME,
         namespace: "edp",
@@ -135,7 +127,7 @@ describe("POST /rest/v1/pipelineruns/start: the new run", () => {
 
     const res = await start({ pipeline: "foo-build" });
 
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(201);
     expect(res.json<CreatedBody>().pipelineRun).toMatchObject({
       name: RUN_NAME,
       namespace: "team-a",
@@ -158,16 +150,16 @@ describe("POST /rest/v1/pipelineruns/start: the new run", () => {
 
     const res = await start({ namespace: "edp", pipeline: "foo-build" });
 
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(201);
     expect(res.json<CreatedBody>().pipelineRun.namespace).toBe("edp");
   });
 
-  it("a dry run with no namespace answers the manifest of the default namespace and creates nothing", async () => {
+  it("a dry run with no namespace answers 201 with the manifest of the default namespace and creates nothing", async () => {
     vi.stubEnv("DEFAULT_CLUSTER_NAMESPACE", "team-a");
 
     const res = await start({ pipeline: "foo-build", dryRun: true });
 
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(201);
     const body = res.json<{ manifest: { metadata: { namespace: string } } }>();
     expect(Object.keys(body)).toEqual(["kind", "manifest"]);
     expect(body.manifest.metadata.namespace).toBe("team-a");
@@ -188,6 +180,18 @@ describe("POST /rest/v1/pipelineruns/start: the new run", () => {
     });
     expect(res.body).not.toContain("DEFAULT_CLUSTER_NAMESPACE");
     expect(k8s.getResource).not.toHaveBeenCalled();
+    expect(k8s.createResource).not.toHaveBeenCalled();
+  });
+  it("the old path POST /rest/v1/pipelineruns/start answers the JSON 404 and starts nothing", async () => {
+    const res = await start(
+      { pipeline: "foo-build" },
+      "/rest/v1/pipelineruns/start"
+    );
+
+    expect(res.statusCode).toBe(404);
+    expect(res.json()).toEqual({
+      error: { code: "NOT_FOUND", message: "Not Found" },
+    });
     expect(k8s.createResource).not.toHaveBeenCalled();
   });
 });

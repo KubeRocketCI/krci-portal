@@ -75,7 +75,7 @@ const BASE_PAYLOAD = {
   pipeline: "foo-build",
 };
 
-describe("POST /rest/v1/pipelineruns/start", () => {
+describe("POST /rest/v1/pipelineruns", () => {
   let app: FastifyInstance;
 
   beforeEach(async () => {
@@ -88,13 +88,14 @@ describe("POST /rest/v1/pipelineruns/start", () => {
     await app.close();
   });
 
-  it("happy path — forwards body to caller.pipelineRun.start and returns created row", async () => {
-    const answer = createdAnswer("foo-build-run-x9k2p");
+  it("happy path — forwards body to caller.pipelineRun.start and answers 201 with the created run", async () => {
+    const { kind, pipelineRun } = createdAnswer("foo-build-run-x9k2p");
+    const answer = { kind, pipelineRun };
     stubCaller.pipelineRun.start.mockResolvedValue(answer);
 
     const res = await app.inject({
       method: "POST",
-      url: "/rest/v1/pipelineruns/start",
+      url: "/rest/v1/pipelineruns",
       payload: {
         ...BASE_PAYLOAD,
         params: { "git-revision": "main" },
@@ -102,7 +103,7 @@ describe("POST /rest/v1/pipelineruns/start", () => {
       },
     });
 
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(201);
     expect(res.json()).toEqual(answer);
     expect(stubCaller.pipelineRun.start).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -120,11 +121,11 @@ describe("POST /rest/v1/pipelineruns/start", () => {
 
     const res = await app.inject({
       method: "POST",
-      url: "/rest/v1/pipelineruns/start",
+      url: "/rest/v1/pipelineruns",
       payload: { ...BASE_PAYLOAD, dryRun: true },
     });
 
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(201);
     const body = res.json<{
       kind: string;
       manifest: Record<string, unknown>;
@@ -149,7 +150,7 @@ describe("POST /rest/v1/pipelineruns/start", () => {
 
     const res = await app.inject({
       method: "POST",
-      url: "/rest/v1/pipelineruns/start",
+      url: "/rest/v1/pipelineruns",
       payload: { ...BASE_PAYLOAD, pipeline: "ghost" },
     });
 
@@ -179,7 +180,7 @@ describe("POST /rest/v1/pipelineruns/start", () => {
 
     const res = await app.inject({
       method: "POST",
-      url: "/rest/v1/pipelineruns/start",
+      url: "/rest/v1/pipelineruns",
       payload: { ...BASE_PAYLOAD },
     });
 
@@ -208,7 +209,7 @@ describe("POST /rest/v1/pipelineruns/start", () => {
 
     const res = await app.inject({
       method: "POST",
-      url: "/rest/v1/pipelineruns/start",
+      url: "/rest/v1/pipelineruns",
       payload: { ...BASE_PAYLOAD },
     });
 
@@ -224,7 +225,7 @@ describe("POST /rest/v1/pipelineruns/start", () => {
 
     const res = await app.inject({
       method: "POST",
-      url: "/rest/v1/pipelineruns/start",
+      url: "/rest/v1/pipelineruns",
       payload: { ...BASE_PAYLOAD, pipeline: "ghost" },
     });
 
@@ -244,7 +245,7 @@ describe("POST /rest/v1/pipelineruns/start", () => {
 
     const res = await app.inject({
       method: "POST",
-      url: "/rest/v1/pipelineruns/start",
+      url: "/rest/v1/pipelineruns",
       payload: { ...BASE_PAYLOAD },
     });
 
@@ -258,7 +259,7 @@ describe("POST /rest/v1/pipelineruns/start", () => {
 
     const res = await app.inject({
       method: "POST",
-      url: "/rest/v1/pipelineruns/start",
+      url: "/rest/v1/pipelineruns",
       payload: { ...BASE_PAYLOAD },
     });
 
@@ -500,7 +501,7 @@ describe("GET /rest/v1/openapi.json", () => {
     expect(doc.paths["/v1/pipelineruns/build"].post.summary).toBe(
       "Start a Build run of a Project Branch"
     );
-    expect(doc.paths["/v1/pipelineruns/start"].post.summary).toBe(
+    expect(doc.paths["/v1/pipelineruns"].post.summary).toBe(
       "Start a PipelineRun of a Pipeline"
     );
     expect(doc.paths["/v1/pipelineruns/{name}"].patch.summary).toBe(
@@ -523,9 +524,8 @@ describe("GET /rest/v1/openapi.json", () => {
       ])
     ).toEqual([["name", "path"]]);
     expect(
-      doc.paths["/v1/pipelineruns/start"].post.requestBody.content[
-        "application/json"
-      ].schema.required
+      doc.paths["/v1/pipelineruns"].post.requestBody.content["application/json"]
+        .schema.required
     ).toEqual(["pipeline"]);
   });
 
@@ -535,20 +535,19 @@ describe("GET /rest/v1/openapi.json", () => {
     expect(doc.paths["/v1/pipelineruns/stop"]).toBeUndefined();
   });
 
-  it("publishes the answer of a created run in one form on the start and build routes", async () => {
+  it("publishes the start answer under 201, with the PipelineRun object and no row", async () => {
     const doc = await getOpenApiDocument();
-    const created = (route: string) =>
-      doc.paths[route].post.responses["200"].content[
-        "application/json"
-      ].schema.oneOf.find(
-        (member: { properties: { kind: { enum: string[] } } }) =>
-          member.properties.kind.enum[0] === "created"
-      );
-    const start = created("/v1/pipelineruns/start");
+    const responses = doc.paths["/v1/pipelineruns"].post.responses;
+    const created = responses["201"].content[
+      "application/json"
+    ].schema.oneOf.find(
+      (member: { properties: { kind: { enum: string[] } } }) =>
+        member.properties.kind.enum[0] === "created"
+    );
 
-    expect(start.required).toEqual(["kind", "row", "pipelineRun"]);
-    expect(start.properties.row.deprecated).toBe(true);
-    expect(start).toEqual(created("/v1/pipelineruns/build"));
+    expect(responses["200"]).toBeUndefined();
+    expect(created.required).toEqual(["kind", "pipelineRun"]);
+    expect(created.properties.row).toBeUndefined();
   });
 
   it("publishes the build managed params on the live document", async () => {

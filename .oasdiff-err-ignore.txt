@@ -1,5 +1,5 @@
 POST /v1/pipelineruns/build added `subschema #1, subschema #2` to the response body `oneOf` list for the response status `200`
-POST /v1/pipelineruns/start added `subschema #1, subschema #2` to the response body `oneOf` list for the response status `200`
+POST /v1/pipelineruns/start api path removed without deprecation
 GET /v1/sca/components for the `query` request parameter `pageNumber`, the min was set to `1.00`
 GET /v1/sca/components for the `query` request parameter `pageSize`, the min was set to `1.00`
 GET /v1/sca/components for the `query` request parameter `pageNumber`, the `type` was changed from `string` to `integer`
