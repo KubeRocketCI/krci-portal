@@ -32,7 +32,7 @@ export const scaComponentsProcedure = protectedProcedure
   })
   .input(scaComponentsInputSchema)
   .output(scaComponentsSchema)
-  .query(async ({ input, signal }): Promise<ScaComponents> => {
+  .query(async ({ input, signal, ctx }): Promise<ScaComponents> => {
     const client = createDependencyTrackClient();
     const project = await client.getProjectByNameAndVersion(input.project, input.branch);
     if (!project) return { status: "NONE", items: [], totalCount: 0, truncated: false };
@@ -55,6 +55,12 @@ export const scaComponentsProcedure = protectedProcedure
         client.getComponents(project.uuid, { pageNumber, pageSize: upstreamPageSize, ...filters }, signal),
       { maxPages: SCA_UPSTREAM_MAX_PAGES, upstreamPageSize: SCA_UPSTREAM_PAGE_SIZE, signal }
     );
+    if (truncated) {
+      ctx.req?.log?.warn(
+        { project: input.project, branch: input.branch, uuid: project.uuid, collected: all.length },
+        "sca components severity filter hit the page cap, results are truncated"
+      );
+    }
     const page = paginate(
       all.filter((component) => componentMatchesSeverity(component, severities)),
       input.pageNumber,

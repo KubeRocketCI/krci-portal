@@ -9,6 +9,7 @@ import {
 } from "@my-project/trpc";
 import {
   createRestTestApp,
+  logLineOf,
   type RestErrorBody,
 } from "./__fixtures__/restTestApp.js";
 
@@ -28,6 +29,7 @@ vi.mock(
 );
 
 let app: FastifyInstance;
+let logLines: string[];
 let capturedRaw: import("node:http").IncomingMessage | null;
 
 beforeEach(async () => {
@@ -38,7 +40,7 @@ beforeEach(async () => {
   dependencyTrack.create.mockReset();
   dependencyTrack.create.mockReturnValue(dependencyTrack);
   capturedRaw = null;
-  ({ app } = await createRestTestApp("warn", undefined, {
+  ({ app, logLines } = await createRestTestApp("warn", undefined, {
     onRequest: (req) => {
       capturedRaw = req.raw;
     },
@@ -356,6 +358,36 @@ describe("GET /rest/v1/projects/:project/branches/:branch/sca/components", () =>
       expect(dependencyTrack.getComponents).toHaveBeenCalledTimes(
         UPSTREAM_MAX_PAGES
       );
+    });
+
+    it("logs a warning with the project and the collected count when the page cap ends the scan", async () => {
+      dependencyTrack.getComponents.mockResolvedValue({
+        components: [makeComponent("high-1", { high: 1 })],
+        totalCount: 10_000,
+      });
+
+      const response = await components("?severity=HIGH");
+
+      const line = logLineOf(logLines, response, "page cap");
+      expect(line).toBeDefined();
+      expect(JSON.parse(line!)).toMatchObject({
+        level: 40,
+        project: "my-service",
+        branch: "main",
+        uuid: PROJECT.uuid,
+        collected: UPSTREAM_MAX_PAGES,
+      });
+    });
+
+    it("logs no warning when the scan reads every page", async () => {
+      dependencyTrack.getComponents.mockResolvedValueOnce({
+        components: [makeComponent("high-1", { high: 1 })],
+        totalCount: 1,
+      });
+
+      const response = await components("?severity=HIGH");
+
+      expect(logLineOf(logLines, response, "page cap")).toBeUndefined();
     });
 
     it("pages the filtered set, not the upstream one", async () => {
