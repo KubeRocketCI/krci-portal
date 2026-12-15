@@ -7,6 +7,7 @@ import {
   type RouterInput,
 } from "@my-project/trpc";
 import type { INotificationsStore, ISessionStore } from "@my-project/shared";
+import { connectionSignal } from "./connectionSignal.js";
 import { registerProcedureRoute } from "./procedureRoute.js";
 import { sendRestError } from "./rest-errors.js";
 import { TRPCError } from "@trpc/server";
@@ -88,7 +89,7 @@ export function registerOpenApi(
       oidcConfig,
       portalUrl,
     });
-    return createCaller(ctx, { signal: req.signal });
+    return createCaller(ctx, { signal: connectionSignal(res) });
   }
 
   for (const path of PROCEDURE_ROUTES) {

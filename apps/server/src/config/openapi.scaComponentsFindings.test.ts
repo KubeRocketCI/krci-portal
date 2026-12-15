@@ -26,7 +26,7 @@ vi.mock(
 
 let app: FastifyInstance;
 let logLines: string[];
-let capturedRaw: import("node:http").IncomingMessage | null;
+let capturedRaw: import("node:http").ServerResponse | null;
 
 beforeEach(async () => {
   vi.clearAllMocks();
@@ -37,8 +37,8 @@ beforeEach(async () => {
   dependencyTrack.create.mockReturnValue(dependencyTrack);
   capturedRaw = null;
   ({ app, logLines } = await createRestTestApp("warn", undefined, {
-    onRequest: (req) => {
-      capturedRaw = req.raw;
+    onRequest: (_req, reply) => {
+      capturedRaw = reply.raw;
     },
   }));
 });
@@ -435,10 +435,12 @@ describe("GET /rest/v1/projects/:project/branches/:branch/sca/components", () =>
         totalCount: 10_000,
       });
 
-      const response = await components("?severity=HIGH");
+      await expect(components("?severity=HIGH")).rejects.toThrow(
+        "response destroyed before completion"
+      );
+      await vi.waitFor(() => expect(capturedRaw?.statusCode).toBe(499));
 
       expect(dependencyTrack.getComponents).toHaveBeenCalledTimes(1);
-      expect(response.statusCode).toBe(499);
     });
   });
 });
