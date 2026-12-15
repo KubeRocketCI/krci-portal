@@ -40,7 +40,6 @@ export function sortFindings<
   });
 }
 
-/** Keeps the first `SCA_FINDINGS_MAX` findings. `truncated`: the input was longer. */
 export function truncateFindings<T>(findings: readonly T[]): {
   items: T[];
   truncated: boolean;
@@ -69,7 +68,6 @@ export function parseSeverityCsv(raw: string | undefined): SeveritySet | "invali
   return out;
 }
 
-/** The counters of a Dependency-Track component that the severity filter reads. */
 interface VulnerabilityMetrics {
   readonly critical: number;
   readonly high: number;
@@ -87,11 +85,7 @@ const METRIC_OF_SEVERITY: Record<ScaSeverity, keyof VulnerabilityMetrics> = {
   UNASSIGNED: "unassigned",
 };
 
-/**
- * True when the component has a vulnerability at one of the severities.
- * `INFO` and `UNASSIGNED` both read `metrics.unassigned`, the way Dependency-Track rolls them up.
- * A component without metrics matches nothing.
- */
+/** `INFO` and `UNASSIGNED` both read `metrics.unassigned`, the way Dependency-Track rolls them up. */
 export function componentMatchesSeverity(
   component: { readonly metrics?: VulnerabilityMetrics | null },
   allowed: SeveritySet
@@ -101,10 +95,7 @@ export function componentMatchesSeverity(
   return [...allowed].some((severity) => metrics[METRIC_OF_SEVERITY[severity]] > 0);
 }
 
-/**
- * The page of `items`, counted from 1. A page past the end gives no items.
- * `totalCount` is the length of `items`.
- */
+/** `pageNumber` counts from 1. */
 export function paginate<T>(
   items: readonly T[],
   pageNumber: number,

@@ -62,7 +62,7 @@ async function build(input: BuildInput, ctx: TRPCContext): Promise<StartRunOutpu
   const { project } = input;
 
   // Checked before any K8s call: an override of a managed param builds another
-  // codebase or branch with no error. `pipelineRun.start` accepts raw params.
+  // Project or Branch with no error. `pipelineRun.start` accepts raw params.
   const managedParam = Object.keys(input.params ?? {}).find((name) => MANAGED_PARAM_NAMES.has(name));
 
   if (managedParam) {

@@ -28,7 +28,6 @@ export interface RegisterOpenApiOptions {
   portalUrl: string;
 }
 
-/** Procedures served as `/rest/v1` routes from their `meta.openapi`. */
 const PROCEDURE_ROUTES = [
   "config.oidc",
   "config.get",
@@ -57,20 +56,11 @@ const PROCEDURE_ROUTES = [
 ] as const;
 
 /**
- * Registers the REST routes under `/rest/v1`, through `createCaller`:
- * - each procedure of `PROCEDURE_ROUTES`;
- * - `POST /resources/list` and `POST /resources/get`, which call `k8s.list` and `k8s.get`
- *   with the body; the exception to `registerProcedureRoute` in ADR 0007;
- * - `GET /openapi.json` outside production;
- * - the JSON 404 of every other path under `/rest/`.
- * `POST /v1/internal/events` is outside the contract: `internalEvents.ts` registers it
- * and its document entry is written below.
+ * `POST /resources/list` and `/resources/get` are the exception to `registerProcedureRoute` (ADR 0007).
+ * `POST /v1/internal/events` is outside the contract: `internalEvents.ts` registers it.
  *
- * `fastifyTRPCOpenApiPlugin` of trpc-to-openapi@2.4.0 passes Fastify request objects
+ * Not `fastifyTRPCOpenApiPlugin`: trpc-to-openapi@2.4.0 passes Fastify request objects
  * where @trpc/server@11 expects `IncomingMessage` ("req.once is not a function").
- * TODO: replace the registration with that plugin once trpc-to-openapi ships tRPC v11
- * support. Paths, methods and JSON shapes stay the same.
- * Track: https://github.com/mcampa/trpc-to-openapi/issues
  */
 export function registerOpenApi(
   fastify: FastifyInstance,

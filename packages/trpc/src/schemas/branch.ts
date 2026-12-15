@@ -45,7 +45,6 @@ export const branchPathSchema = tektonInputSchemas.gitBranchName.describe(
   "The Git branch name. Send each slash as `%2F`."
 );
 
-/** The Project and the Branch of a path. */
 export const branchRefShape = {
   ...projectRefShape,
   branch: branchPathSchema,
