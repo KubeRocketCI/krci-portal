@@ -20,6 +20,15 @@ export const stopInputSchema = z
   })
   .strict();
 
+/** Body of `PATCH /v1/pipelineruns/{name}`; `state` takes only `stopped`. */
+export const updateInputSchema = z
+  .object({
+    name: tektonInputSchemas.k8sSubdomainName,
+    namespace: optionalNamespaceSchema,
+    state: z.literal("stopped"),
+  })
+  .strict();
+
 const pipelineRunStopReasonEnum = z.enum([...pipelineRunStopSkipReasonEnum.options, "not_found", "forbidden", "error"]);
 export const pipelineRunStopReason = pipelineRunStopReasonEnum.enum;
 

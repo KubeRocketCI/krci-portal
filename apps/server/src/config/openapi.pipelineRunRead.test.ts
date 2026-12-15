@@ -1346,133 +1346,174 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
   });
 });
 
-describe("POST /rest/v1/pipelineruns/stop", () => {
-  function stop(...names: string[]) {
+describe("PATCH /rest/v1/pipelineruns/{name}", () => {
+  const RUN = "review-my-app-x7k2p";
+
+  function stop(
+    name: string,
+    body: Record<string, unknown> = { namespace: "team-a", state: "stopped" }
+  ) {
     return app.inject({
-      method: "POST",
-      url: "/rest/v1/pipelineruns/stop",
-      payload: { runs: names.map((name) => ({ namespace: "edp", name })) },
+      method: "PATCH",
+      url: `/rest/v1/pipelineruns/${name}`,
+      payload: body,
     });
   }
 
-  it("gives skipped with already_done for a run that only the run history has", async () => {
-    history.archive(FAILED_REVIEW);
-
-    const res = await stop("review-my-app-f4il1", "ghost-run");
-
-    expect(res.statusCode).toBe(200);
-    expect(res.json<{ results: Json[] }>().results).toEqual([
-      {
-        namespace: "edp",
-        name: "review-my-app-f4il1",
-        result: "skipped",
-        reason: "already_done",
-      },
-      {
-        namespace: "edp",
-        name: "ghost-run",
-        result: "skipped",
-        reason: "not_found",
-      },
-    ]);
-  });
-
-  it("gives skipped with not_found when the run history does not answer", async () => {
-    history.archive(FAILED_REVIEW);
-    history.state = "unreachable";
-
-    const res = await stop("review-my-app-f4il1");
-
-    expect(res.json<{ results: Json[] }>().results).toEqual([
-      expect.objectContaining({ result: "skipped", reason: "not_found" }),
-    ]);
-  });
-
-  function stopRuns(runs: { namespace?: string; name: string }[]) {
-    return app.inject({
-      method: "POST",
-      url: "/rest/v1/pipelineruns/stop",
-      payload: { runs },
-    });
-  }
-
-  it("stops a run with no namespace in the default namespace of the Portal, and the outcome holds that namespace", async () => {
-    vi.stubEnv("DEFAULT_CLUSTER_NAMESPACE", "team-a");
+  it("stops a run that is in progress and answers the result of that run with 200", async () => {
     cluster.add(REVIEW_RUN_IN_PROGRESS);
 
-    const res = await stopRuns([{ name: "review-my-app-x7k2p" }]);
+    const res = await stop(RUN);
 
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
-      results: [
-        {
-          namespace: "team-a",
-          name: "review-my-app-x7k2p",
-          result: "stopping",
-        },
-      ],
-      summary: { stopping: 1, skipped: 0, failed: 0 },
+      namespace: "team-a",
+      name: RUN,
+      result: "stopping",
     });
     expect(k8s.patchResource).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "PipelineRun" }),
-      "review-my-app-x7k2p",
+      RUN,
       "team-a",
       expect.objectContaining({ spec: { status: "CancelledRunFinally" } }),
       "merge"
     );
   });
 
-  it("stops a run with a namespace there and not in the default namespace", async () => {
-    cluster.add(REVIEW_RUN_IN_PROGRESS);
+  it("answers skipped with already_stopping for a run that winds down a stop", async () => {
+    cluster.add({
+      ...REVIEW_RUN_IN_PROGRESS,
+      condition: {
+        type: "Succeeded",
+        status: "Unknown",
+        reason: "CancelledRunningFinally",
+      },
+    });
 
-    const res = await stopRuns([
-      { namespace: "team-a", name: "review-my-app-x7k2p" },
-    ]);
-
-    expect(res.json<{ results: Json[] }>().results).toEqual([
-      { namespace: "team-a", name: "review-my-app-x7k2p", result: "stopping" },
-    ]);
-  });
-
-  it("gives one outcome for one run given with no namespace and with the default namespace", async () => {
-    vi.stubEnv("DEFAULT_CLUSTER_NAMESPACE", "team-a");
-    cluster.add(REVIEW_RUN_IN_PROGRESS);
-
-    const res = await stopRuns([
-      { name: "review-my-app-x7k2p" },
-      { namespace: "team-a", name: "review-my-app-x7k2p" },
-    ]);
-
-    expect(res.json<{ results: Json[] }>().results).toEqual([
-      { namespace: "team-a", name: "review-my-app-x7k2p", result: "stopping" },
-    ]);
-    expect(k8s.patchResource).toHaveBeenCalledTimes(1);
-  });
-
-  it("stops runs that all have a namespace on a Portal with no default namespace", async () => {
-    vi.stubEnv("DEFAULT_CLUSTER_NAMESPACE", "");
-    cluster.add(REVIEW_RUN_IN_PROGRESS);
-
-    const res = await stopRuns([
-      { namespace: "team-a", name: "review-my-app-x7k2p" },
-    ]);
+    const res = await stop(RUN);
 
     expect(res.statusCode).toBe(200);
-    expect(res.json<{ summary: Json }>().summary).toEqual({
-      stopping: 1,
-      skipped: 0,
-      failed: 0,
+    expect(res.json()).toEqual({
+      namespace: "team-a",
+      name: RUN,
+      result: "skipped",
+      reason: "already_stopping",
+    });
+    expect(k8s.patchResource).not.toHaveBeenCalled();
+  });
+
+  it("answers skipped with already_done for a run that has ended", async () => {
+    cluster.add({ ...FAILED_REVIEW, namespace: "team-a" });
+
+    const res = await stop("review-my-app-f4il1");
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      namespace: "team-a",
+      name: "review-my-app-f4il1",
+      result: "skipped",
+      reason: "already_done",
+    });
+    expect(k8s.patchResource).not.toHaveBeenCalled();
+  });
+
+  it("answers skipped with already_done for a run that only the run history has", async () => {
+    history.archive({ ...FAILED_REVIEW, namespace: "team-a" });
+
+    const res = await stop("review-my-app-f4il1");
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      result: "skipped",
+      reason: "already_done",
     });
   });
 
-  it("gives the input error of the build route for a run with no namespace on a Portal with no default namespace, and stops nothing", async () => {
+  it("answers skipped with not_found for a run that no store has", async () => {
+    const res = await stop("ghost-run");
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      namespace: "team-a",
+      name: "ghost-run",
+      result: "skipped",
+      reason: "not_found",
+    });
+  });
+
+  it("answers skipped with not_found when the run history does not answer", async () => {
+    history.archive({ ...FAILED_REVIEW, namespace: "team-a" });
+    history.state = "unreachable";
+
+    const res = await stop("review-my-app-f4il1");
+
+    expect(res.json()).toMatchObject({
+      result: "skipped",
+      reason: "not_found",
+    });
+  });
+
+  it("answers failed with forbidden when the Caller has no right on the run", async () => {
+    cluster.callerHasRbac = false;
+
+    const res = await stop(RUN);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      namespace: "team-a",
+      name: RUN,
+      result: "failed",
+      reason: "forbidden",
+    });
+    for (const internal of INTERNAL_TEXTS) {
+      expect(res.body).not.toContain(internal);
+    }
+  });
+
+  it("answers failed with error for a Kubernetes fault, with no internal text", async () => {
+    cluster.getStatus = 500;
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const res = await stop(RUN);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      namespace: "team-a",
+      name: RUN,
+      result: "failed",
+      reason: "error",
+    });
+    for (const internal of INTERNAL_TEXTS) {
+      expect(res.body).not.toContain(internal);
+    }
+  });
+
+  it("stops a run with no namespace in the default namespace of the Portal, and the answer holds that namespace", async () => {
+    vi.stubEnv("DEFAULT_CLUSTER_NAMESPACE", "team-a");
+    cluster.add(REVIEW_RUN_IN_PROGRESS);
+
+    const res = await stop(RUN, { state: "stopped" });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      namespace: "team-a",
+      name: RUN,
+      result: "stopping",
+    });
+    expect(k8s.patchResource).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "PipelineRun" }),
+      RUN,
+      "team-a",
+      expect.anything(),
+      "merge"
+    );
+  });
+
+  it("gives the input error of the build route for no namespace on a Portal with no default namespace, and stops nothing", async () => {
     vi.stubEnv("DEFAULT_CLUSTER_NAMESPACE", "");
     cluster.add(REVIEW_RUN_IN_PROGRESS);
 
-    const res = await stopRuns([
-      { namespace: "team-a", name: "review-my-app-x7k2p" },
-      { name: "review-my-app-x7k2p" },
-    ]);
+    const res = await stop(RUN, { state: "stopped" });
 
     expect(res.statusCode).toBe(400);
     expect(res.json<RestErrorBody>().error).toEqual({
@@ -1483,6 +1524,47 @@ describe("POST /rest/v1/pipelineruns/stop", () => {
     });
     expect(res.body).not.toContain("DEFAULT_CLUSTER_NAMESPACE");
     expect(k8s.getResource).not.toHaveBeenCalled();
+    expect(k8s.patchResource).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["another state", { state: "running" }],
+    ["no state", {}],
+    ["a state that is not a string", { state: 1 }],
+    ["an unknown field", { state: "stopped", uid: "x" }],
+    ["a runs list", { state: "stopped", runs: [{ name: "run-a" }] }],
+  ])("gives 400 for %s and stops nothing", async (_, body) => {
+    cluster.add(REVIEW_RUN_IN_PROGRESS);
+
+    const res = await stop(RUN, { namespace: "team-a", ...body });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json<RestErrorBody>().error.code).toBe("BAD_REQUEST");
+    expect(k8s.getResource).not.toHaveBeenCalled();
+    expect(k8s.patchResource).not.toHaveBeenCalled();
+  });
+
+  it("gives 400 invalid_input for a name that is not a Kubernetes name", async () => {
+    const res = await stop("Not_A_Name");
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json<RestErrorBody>().error).toMatchObject({
+      reason: "invalid_input",
+    });
+    expect(k8s.getResource).not.toHaveBeenCalled();
+  });
+
+  it("answers the JSON 404 for the removed route POST /rest/v1/pipelineruns/stop", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/rest/v1/pipelineruns/stop",
+      payload: { runs: [{ namespace: "team-a", name: RUN }] },
+    });
+
+    expect(res.statusCode).toBe(404);
+    expect(res.json()).toEqual({
+      error: { code: "NOT_FOUND", message: "Not Found" },
+    });
     expect(k8s.patchResource).not.toHaveBeenCalled();
   });
 });

@@ -152,6 +152,7 @@ describe("unknown paths under /rest/", () => {
     ["GET", "/rest/"],
     ["GET", "/rest/v2/pipeline-runs"],
     ["PUT", "/rest/v1/pipelineruns/stop"],
+    ["POST", "/rest/v1/pipelineruns/stop"],
     ["DELETE", "/rest/v1/config"],
     ["GET", "/rest/v1/pipeline-runs?namespace=krci"],
     ["GET", `/rest/v1/pipeline-runs/${RESULT_UID}/logs`],

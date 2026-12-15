@@ -170,18 +170,11 @@ export function registerOpenApi(
     buildCaller,
   });
 
-  // POST /rest/v1/pipelineruns/stop (protected)
-  fastify.post<{ Body: RouterInput["pipelineRun"]["stop"] }>(
-    "/rest/v1/pipelineruns/stop",
-    async (req, res) => {
-      try {
-        const caller = await buildCaller(req, res);
-        return await caller.pipelineRun.stop(req.body);
-      } catch (error) {
-        return sendRestError(error, req, res);
-      }
-    }
-  );
+  registerProcedureRoute(fastify, {
+    router: appRouter,
+    path: "pipelineRun.update",
+    buildCaller,
+  });
 
   registerProcedureRoute(fastify, {
     router: appRouter,

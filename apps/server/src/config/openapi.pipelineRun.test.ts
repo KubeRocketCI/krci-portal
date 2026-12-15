@@ -8,7 +8,6 @@ const stubCaller = vi.hoisted(() => ({
   pipelineRun: {
     start: vi.fn(),
     build: vi.fn(),
-    stop: vi.fn(),
   },
 }));
 
@@ -456,69 +455,6 @@ describe("POST /rest/v1/pipelineruns/build", () => {
   );
 });
 
-const STOP_PAYLOAD = {
-  runs: [
-    { namespace: "edp", name: "run-a" },
-    { namespace: "edp", name: "run-b" },
-  ],
-};
-
-describe("POST /rest/v1/pipelineruns/stop", () => {
-  let app: FastifyInstance;
-
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    app = buildFastify();
-    await app.ready();
-  });
-
-  afterEach(async () => {
-    await app.close();
-  });
-
-  it("forwards the runs to caller.pipelineRun.stop and returns per-run outcomes with HTTP 200", async () => {
-    const output = {
-      results: [
-        { namespace: "edp", name: "run-a", result: "stopping" },
-        {
-          namespace: "edp",
-          name: "run-b",
-          result: "failed",
-          reason: "forbidden",
-        },
-      ],
-      summary: { stopping: 1, skipped: 0, failed: 1 },
-    };
-    stubCaller.pipelineRun.stop.mockResolvedValue(output);
-
-    const res = await app.inject({
-      method: "POST",
-      url: "/rest/v1/pipelineruns/stop",
-      payload: STOP_PAYLOAD,
-    });
-
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual(output);
-    expect(stubCaller.pipelineRun.stop).toHaveBeenCalledWith(STOP_PAYLOAD);
-  });
-
-  it("invalid input — BAD_REQUEST → HTTP 400 with the static phrase only", async () => {
-    stubCaller.pipelineRun.stop.mockRejectedValue(
-      new TRPCError({ code: "BAD_REQUEST", message: "Invalid name" })
-    );
-
-    const res = await app.inject({
-      method: "POST",
-      url: "/rest/v1/pipelineruns/stop",
-      payload: { runs: [] },
-    });
-
-    expect(res.statusCode).toBe(400);
-    const body = res.json<{ error: { code: string; message: string } }>();
-    expect(body.error).toEqual({ code: "BAD_REQUEST", message: "Bad Request" });
-  });
-});
-
 describe("GET /rest/v1/openapi.json", () => {
   async function getOpenApiDocument() {
     const app = buildFastify();
@@ -536,12 +472,11 @@ describe("GET /rest/v1/openapi.json", () => {
     }
   }
 
-  it("publishes the stop outcome as a flat object for generated clients", async () => {
+  it("publishes the stop outcome of one run as a flat object for generated clients", async () => {
     const doc = await getOpenApiDocument();
     const outcomeSchema =
-      doc.paths?.["/v1/pipelineruns/stop"]?.post?.responses?.["200"]?.content?.[
-        "application/json"
-      ]?.schema?.properties?.results?.items;
+      doc.paths?.["/v1/pipelineruns/{name}"]?.patch?.responses?.["200"]
+        ?.content?.["application/json"]?.schema;
 
     expect(outcomeSchema?.oneOf).toBeUndefined();
     expect(outcomeSchema?.properties?.result?.enum).toEqual([
@@ -556,6 +491,7 @@ describe("GET /rest/v1/openapi.json", () => {
       "forbidden",
       "error",
     ]);
+    expect(outcomeSchema?.required).toEqual(["namespace", "name", "result"]);
   });
 
   it("publishes a summary of the start, stop and build routes", async () => {
@@ -567,32 +503,36 @@ describe("GET /rest/v1/openapi.json", () => {
     expect(doc.paths["/v1/pipelineruns/start"].post.summary).toBe(
       "Start a PipelineRun of a Pipeline"
     );
-    expect(doc.paths["/v1/pipelineruns/stop"].post.summary).toBe(
-      "Stop PipelineRuns that are in progress"
+    expect(doc.paths["/v1/pipelineruns/{name}"].patch.summary).toBe(
+      "Stop one PipelineRun that is in progress"
     );
   });
 
-  it("publishes the namespace as optional on the start request and on each run of the stop request", async () => {
+  it("publishes the stop request with the state `stopped`, the name in the path and an optional namespace", async () => {
     const doc = await getOpenApiDocument();
-    const requestSchema = (route: string) =>
-      doc.paths[route].post.requestBody.content["application/json"].schema;
+    const operation = doc.paths["/v1/pipelineruns/{name}"].patch;
+    const body = operation.requestBody.content["application/json"].schema;
 
-    expect(requestSchema("/v1/pipelineruns/start").required).toEqual([
-      "pipeline",
-    ]);
+    expect(body.properties.state.enum).toEqual(["stopped"]);
+    expect(body.required).toEqual(["state"]);
+    expect(Object.keys(body.properties).sort()).toEqual(["namespace", "state"]);
     expect(
-      requestSchema("/v1/pipelineruns/stop").properties.runs.items.required
-    ).toEqual(["name"]);
+      operation.parameters.map((p: { name: string; in: string }) => [
+        p.name,
+        p.in,
+      ])
+    ).toEqual([["name", "path"]]);
+    expect(
+      doc.paths["/v1/pipelineruns/start"].post.requestBody.content[
+        "application/json"
+      ].schema.required
+    ).toEqual(["pipeline"]);
   });
 
-  it("publishes the namespace as required on each stop outcome", async () => {
+  it("publishes no route POST /v1/pipelineruns/stop", async () => {
     const doc = await getOpenApiDocument();
-    const outcomeSchema =
-      doc.paths["/v1/pipelineruns/stop"].post.responses["200"].content[
-        "application/json"
-      ].schema.properties.results.items;
 
-    expect(outcomeSchema.required).toEqual(["namespace", "name", "result"]);
+    expect(doc.paths["/v1/pipelineruns/stop"]).toBeUndefined();
   });
 
   it("publishes the answer of a created run in one form on the start and build routes", async () => {

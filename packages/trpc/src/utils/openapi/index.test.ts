@@ -247,11 +247,12 @@ describe("generated document", () => {
 
   it("declares the statuses each PipelineRun procedure raises itself", () => {
     const doc = generate();
-    const statuses = (path: string) => Object.keys(doc.paths?.[path]?.post?.responses ?? {});
+    const statuses = (path: string, method: "post" | "patch" = "post") =>
+      Object.keys(doc.paths?.[path]?.[method]?.responses ?? {});
 
     expect(statuses("/v1/pipelineruns/build")).toEqual(["200", "400", "401", "403", "404", "409", "500"]);
     expect(statuses("/v1/pipelineruns/start")).toEqual(["200", "400", "401", "403", "404", "500"]);
-    expect(statuses("/v1/pipelineruns/stop")).toEqual(["200", "400", "401", "500"]);
+    expect(statuses("/v1/pipelineruns/{name}", "patch")).toEqual(["200", "400", "401", "500"]);
   });
 
   it("carries the managed param names on the build input's params schema", () => {
@@ -463,8 +464,12 @@ describe("generated document", () => {
     return own.concat(Object.entries(value as Schema).flatMap(([key, child]) => closedObjects(child, `${at}/${key}`)));
   }
 
-  it.each(["build", "start", "stop"])("the %s response has no closed object", (operation) => {
-    const response = generate().paths?.[`/v1/pipelineruns/${operation}`]?.post?.responses?.["200"];
+  it.each([
+    ["build", "/v1/pipelineruns/build", "post"],
+    ["start", "/v1/pipelineruns/start", "post"],
+    ["stop", "/v1/pipelineruns/{name}", "patch"],
+  ] as const)("the %s response has no closed object", (operation, path, method) => {
+    const response = generate().paths?.[path]?.[method]?.responses?.["200"];
 
     expect(closedObjects(response, operation)).toEqual([]);
   });
