@@ -13,6 +13,16 @@ import { notFoundMessage } from "../../utils.js";
  * exclusive at the SonarQube API layer.
  */
 export const getQualityGateDetailsProcedure = protectedProcedure
+  .meta({
+    openapi: {
+      method: "GET",
+      path: "/v1/sonar/projects/{projectKey}/quality-gate",
+      protect: true,
+      tags: ["sonar"],
+      summary: "Read the quality gate of one SonarQube project",
+      errorResponses: [400, 401, 403, 404, 500, 502, 503, 504],
+    },
+  })
   .input(
     withScopeMutuallyExclusive(
       z

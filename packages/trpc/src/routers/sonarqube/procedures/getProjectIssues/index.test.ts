@@ -59,14 +59,14 @@ describe("sonarqube.getProjectIssues", () => {
 
     const caller = createCaller(mockContext);
     const result = await caller.sonarqube.getProjectIssues({
-      componentKeys: "my-service",
+      projectKey: "my-service",
       p: 1,
       ps: 25,
     });
 
     expect(result.issues).toHaveLength(1);
     expect(result.total).toBe(1);
-    expect(mockGetIssues).toHaveBeenCalledWith(expect.objectContaining({ componentKeys: "my-service" }));
+    expect(mockGetIssues).toHaveBeenCalledWith(expect.objectContaining({ projectKey: "my-service" }));
   });
 
   it("should forward pullRequest and filters", async () => {
@@ -74,7 +74,7 @@ describe("sonarqube.getProjectIssues", () => {
 
     const caller = createCaller(mockContext);
     await caller.sonarqube.getProjectIssues({
-      componentKeys: "my-service",
+      projectKey: "my-service",
       pullRequest: "123",
       types: "BUG,VULNERABILITY",
       severities: "BLOCKER,CRITICAL",
@@ -88,7 +88,7 @@ describe("sonarqube.getProjectIssues", () => {
 
     expect(mockGetIssues).toHaveBeenCalledWith(
       expect.objectContaining({
-        componentKeys: "my-service",
+        projectKey: "my-service",
         pullRequest: "123",
         types: "BUG,VULNERABILITY",
         severities: "BLOCKER,CRITICAL",
@@ -106,7 +106,7 @@ describe("sonarqube.getProjectIssues", () => {
     mockGetIssues.mockResolvedValueOnce(emptyResp);
 
     const caller = createCaller(mockContext);
-    await caller.sonarqube.getProjectIssues({ componentKeys: "my-service", p: 1, ps: 25 });
+    await caller.sonarqube.getProjectIssues({ projectKey: "my-service", p: 1, ps: 25 });
 
     const forwarded = mockGetIssues.mock.calls[0][0];
     expect(forwarded.resolved).toBe("false");
@@ -118,18 +118,16 @@ describe("sonarqube.getProjectIssues", () => {
     mockGetIssues.mockResolvedValueOnce(emptyResp);
 
     const caller = createCaller(mockContext);
-    await caller.sonarqube.getProjectIssues({ componentKeys: "my-service", branch: "main", p: 1, ps: 25 });
+    await caller.sonarqube.getProjectIssues({ projectKey: "my-service", branch: "main", p: 1, ps: 25 });
 
-    expect(mockGetIssues).toHaveBeenCalledWith(
-      expect.objectContaining({ componentKeys: "my-service", branch: "main" })
-    );
+    expect(mockGetIssues).toHaveBeenCalledWith(expect.objectContaining({ projectKey: "my-service", branch: "main" }));
   });
 
   it("should reject pullRequest and branch at once", async () => {
     const caller = createCaller(mockContext);
     await expect(
       caller.sonarqube.getProjectIssues({
-        componentKeys: "my-service",
+        projectKey: "my-service",
         pullRequest: "123",
         branch: "main",
         p: 1,
@@ -143,7 +141,7 @@ describe("sonarqube.getProjectIssues", () => {
 
     const caller = createCaller(mockContext);
     await expect(
-      caller.sonarqube.getProjectIssues({ componentKeys: "my-service", branch: "feat/x", p: 1, ps: 25 })
+      caller.sonarqube.getProjectIssues({ projectKey: "my-service", branch: "feat/x", p: 1, ps: 25 })
     ).rejects.toMatchObject({
       code: "NOT_FOUND",
       message: "branch feat/x not found",
@@ -154,7 +152,7 @@ describe("sonarqube.getProjectIssues", () => {
     const caller = createCaller(mockContext);
     await expect(
       caller.sonarqube.getProjectIssues({
-        componentKeys: "my-service",
+        projectKey: "my-service",
         p: 1,
         ps: 25,
         // @ts-expect-error — deliberately passing an unknown field
@@ -167,7 +165,7 @@ describe("sonarqube.getProjectIssues", () => {
     mockGetIssues.mockRejectedValueOnce(sonarError(404, "Not Found"));
 
     const caller = createCaller(mockContext);
-    await expect(caller.sonarqube.getProjectIssues({ componentKeys: "nope", p: 1, ps: 25 })).rejects.toMatchObject({
+    await expect(caller.sonarqube.getProjectIssues({ projectKey: "nope", p: 1, ps: 25 })).rejects.toMatchObject({
       code: "NOT_FOUND",
       message: "project nope not found",
     });
@@ -177,7 +175,7 @@ describe("sonarqube.getProjectIssues", () => {
     mockGetIssues.mockRejectedValueOnce(sonarError(500, "Internal Server Error"));
 
     const caller = createCaller(mockContext);
-    await expect(caller.sonarqube.getProjectIssues({ componentKeys: "err", p: 1, ps: 25 })).rejects.toMatchObject({
+    await expect(caller.sonarqube.getProjectIssues({ projectKey: "err", p: 1, ps: 25 })).rejects.toMatchObject({
       code: "INTERNAL_SERVER_ERROR",
     });
   });

@@ -35,7 +35,7 @@ export function IssuesSection({ projectKey }: IssuesSectionProps) {
   const activeTabIdx = ISSUE_TYPE_TABS.findIndex((tab) => tab.value === selectedTab);
 
   const queryParams = {
-    componentKeys: projectKey,
+    projectKey,
     resolved: "false" as const,
     types: selectedTab === ISSUE_TYPES.ALL ? undefined : selectedTab,
     severities: severityFilter.length > 0 ? severityFilter.join(",") : undefined,

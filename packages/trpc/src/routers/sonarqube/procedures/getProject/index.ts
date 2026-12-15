@@ -20,11 +20,21 @@ import { notFoundMessage } from "../../utils.js";
  * The two are mutually exclusive at the SonarQube API layer.
  */
 export const getProjectProcedure = protectedProcedure
+  .meta({
+    openapi: {
+      method: "GET",
+      path: "/v1/sonar/projects/{projectKey}",
+      protect: true,
+      tags: ["sonar"],
+      summary: "Read one SonarQube project with its measures",
+      errorResponses: [400, 401, 403, 404, 500, 502, 503, 504],
+    },
+  })
   .input(
     withScopeMutuallyExclusive(
       z
         .object({
-          componentKey: z.string().describe("SonarQube component/project key"),
+          projectKey: z.string().describe("SonarQube project key"),
           pullRequest: z.string().min(1).optional().describe("Optional SonarQube pull-request id"),
           branch: z.string().min(1).optional().describe("Optional SonarQube branch name"),
         })
@@ -33,7 +43,7 @@ export const getProjectProcedure = protectedProcedure
   )
   .output(projectWithMetricsSchema)
   .query(async ({ input }) => {
-    const { componentKey, pullRequest, branch } = input;
+    const { projectKey: componentKey, pullRequest, branch } = input;
     const sonarqubeClient = createSonarQubeClient();
     const scope = pullRequest || branch ? { pullRequest, branch } : undefined;
 

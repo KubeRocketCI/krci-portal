@@ -228,7 +228,7 @@ export class SonarQubeClient {
    * @example
    * const client = createSonarQubeClient();
    * const issues = await client.getIssues({
-   *   componentKeys: "my-project",
+   *   projectKey: "my-project",
    *   types: "BUG,VULNERABILITY",
    *   severities: "BLOCKER,CRITICAL",
    *   p: 1,
@@ -238,7 +238,7 @@ export class SonarQubeClient {
   async getIssues(params: IssuesQueryParams): Promise<IssuesSearchResponse> {
     return this.http.json<IssuesSearchResponse>("/api/issues/search", {
       query: {
-        componentKeys: params.componentKeys,
+        componentKeys: params.projectKey,
         resolved: params.resolved,
         types: params.types,
         severities: params.severities,

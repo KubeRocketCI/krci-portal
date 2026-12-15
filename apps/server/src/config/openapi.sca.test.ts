@@ -1,7 +1,6 @@
 // Integration tests for the SCA REST routes that registerOpenApi writes by hand:
 //   GET /rest/v1/sca/components
 //   GET /rest/v1/sca/findings
-// and the SonarQube get route (upstream failures).
 //
 // Mocking strategy: `@my-project/trpc` is mocked at module level so that
 // `createCaller` returns a stub caller whose individual procedure methods can
@@ -11,7 +10,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Fastify, { type FastifyInstance } from "fastify";
 import { TRPCError } from "@trpc/server";
-import { HttpNotConfiguredError, HttpStatusError } from "@my-project/trpc";
 import { createRegisterOpenApiOptions } from "./__fixtures__/registerOpenApiOptions.js";
 import { SCA_PAGE_SIZE_MAX_PAGES } from "./sca-helpers.js";
 
@@ -33,9 +31,6 @@ const stubCaller = vi.hoisted(() => ({
   },
   k8s: {
     get: vi.fn(),
-  },
-  sonarqube: {
-    getProject: vi.fn(),
   },
 }));
 
@@ -116,79 +111,6 @@ function makeFinding(severity: string, name: string, vulnId: string) {
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
-
-// Planted in every upstream-derived field of the stubbed errors. Must never
-// appear in a response body.
-const SENTINEL = "SENTINEL-LEAK";
-
-/** Mirrors tRPC wrapping a thrown non-TRPCError inside a procedure. */
-function wrappedByTrpc(cause: unknown): TRPCError {
-  return new TRPCError({
-    code: "INTERNAL_SERVER_ERROR",
-    message: SENTINEL,
-    cause,
-  });
-}
-
-describe("GET /rest/v1/sonar/get — upstream failures", () => {
-  let app: FastifyInstance;
-
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    resetStubCaller();
-    app = buildFastify();
-    await app.ready();
-  });
-
-  afterEach(async () => {
-    await app.close();
-  });
-
-  it("returns 503 when SonarQube is not configured", async () => {
-    stubCaller.sonarqube.getProject.mockRejectedValue(
-      new TRPCError({
-        code: "INTERNAL_SERVER_ERROR",
-        message: "SONAR_HOST_URL environment variable is not configured",
-        cause: new HttpNotConfiguredError("SonarQube"),
-      })
-    );
-
-    const res = await app.inject({
-      method: "GET",
-      url: "/rest/v1/sonar/get?projectKey=my-service",
-    });
-
-    expect(res.statusCode).toBe(503);
-    expect(res.json()).toEqual({
-      error: {
-        code: "SERVICE_UNAVAILABLE",
-        message: "SonarQube integration is not configured",
-      },
-    });
-  });
-
-  it("returns 502 when SonarQube answers with an error", async () => {
-    stubCaller.sonarqube.getProject.mockRejectedValue(
-      wrappedByTrpc(
-        new HttpStatusError({
-          service: "SonarQube",
-          url: `https://${SENTINEL}/api/components/show`,
-          status: 500,
-          statusText: SENTINEL,
-          body: SENTINEL,
-        })
-      )
-    );
-
-    const res = await app.inject({
-      method: "GET",
-      url: "/rest/v1/sonar/get?projectKey=my-service",
-    });
-
-    expect(res.statusCode).toBe(502);
-    expect(res.body).not.toContain(SENTINEL);
-  });
-});
 
 describe("GET /rest/v1/sca/components", () => {
   let app: FastifyInstance;

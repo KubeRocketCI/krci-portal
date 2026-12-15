@@ -32,7 +32,7 @@ export function useSonarQubeProject({ componentKey, enabled = true }: UseSonarQu
   return useQuery({
     queryKey: ["sonarqube", "project", componentKey],
     queryFn: async () => {
-      return await trpc.sonarqube.getProject.query({ componentKey });
+      return await trpc.sonarqube.getProject.query({ projectKey: componentKey });
     },
     enabled: enabled && !!componentKey,
     staleTime: 5 * 60 * 1000, // 5 minutes
