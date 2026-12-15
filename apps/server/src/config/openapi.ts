@@ -10,45 +10,11 @@ import {
   type RouterInput,
 } from "@my-project/trpc";
 import { fromMonorepoRoot } from "@/paths";
-import {
-  k8sCodebaseConfig,
-  type INotificationsStore,
-  type ISessionStore,
-} from "@my-project/shared";
-import {
-  classifyBranchResolution,
-  clampPageSize,
-  componentMatchesSeverity,
-  fetchAllComponents,
-  paginate,
-  parseBoolQuery,
-  parseSeverityCsv,
-  SCA_PAGE_SIZE_MAX,
-  SCA_PAGE_SIZE_MAX_PAGES,
-  sortFindings,
-  toZeroIndexedPage,
-  truncateFindings,
-  type ResolvedBranch,
-  type ScaSeverity,
-} from "./sca-helpers.js";
+import type { INotificationsStore, ISessionStore } from "@my-project/shared";
 import { registerProcedureRoute } from "./procedureRoute.js";
 import { sendRestError } from "./rest-errors.js";
 import { TRPCError } from "@trpc/server";
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
-
-/**
- * The element type of the `components` array returned by the DependencyTrack
- * `getComponents` tRPC procedure. Declared once here so the severity-filter
- * branch and related helpers share the same type without repeating the
- * `Awaited<ReturnType<...>>` unwrapping at every call site.
- */
-type DtComponents = NonNullable<
-  Awaited<
-    ReturnType<
-      ReturnType<typeof createCaller>["dependencyTrack"]["getComponents"]
-    >
-  >["components"]
->;
 
 interface OidcConfig {
   issuerURL: string;
@@ -97,7 +63,7 @@ export function registerOpenApi(
       oidcConfig,
       portalUrl,
     });
-    return createCaller(ctx);
+    return createCaller(ctx, { signal: req.signal });
   }
 
   // ---------------------------------------------------------------------------
@@ -256,305 +222,17 @@ export function registerOpenApi(
   }
 
   // ---------------------------------------------------------------------------
-  // Dependency-Track — view proxies for `krci sca`
+  // Dependency-Track
   // ---------------------------------------------------------------------------
 
-  // TODO: parsePositiveIntQuery and all manual query-string coercion below can
-  // be deleted once fastifyTRPCOpenApiPlugin handles input parsing automatically.
-  // Parses a positive-integer query string. Returns `undefined` when absent,
-  // or a typed marker when the value is present but not a positive integer so
-  // the caller can emit a 400.
-  const parsePositiveIntQuery = (
-    raw: string | undefined
-  ): number | undefined | "invalid" => {
-    if (raw === undefined) return undefined;
-    if (!/^[1-9]\d*$/.test(raw)) return "invalid";
-    return Number(raw);
-  };
-
-  // Resolves the Dep-Track `version` value for a given codebase. When the
-  // caller supplies `branch`, that value is returned verbatim. When `branch`
-  // is empty/undefined, the Codebase CR is read via the same in-process
-  // caller the UI uses (`caller.k8s.get`) and `spec.defaultBranch` is
-  // returned. The Portal's default cluster/namespace come from the same env
-  // vars that power `caller.config.get()`, so the CLI does not need to know
-  // or send them.
-  async function resolveBranch(
-    caller: Awaited<ReturnType<typeof buildCaller>>,
-    codebase: string,
-    branch?: string
-  ): Promise<ResolvedBranch> {
-    const clusterName = process.env.DEFAULT_CLUSTER_NAME || "";
-    const namespace = process.env.DEFAULT_CLUSTER_NAMESPACE || "";
-
-    return classifyBranchResolution(branch, async () =>
-      caller.k8s.get({
-        clusterName,
-        namespace,
-        name: codebase,
-        resourceConfig: k8sCodebaseConfig,
-      })
-    );
+  for (const path of [
+    "sca.list",
+    "sca.get",
+    "sca.components",
+    "sca.findings",
+  ] as const) {
+    registerProcedureRoute(fastify, { router: appRouter, path, buildCaller });
   }
-
-  /** `null`: the procedure throws NOT_FOUND when no project has this name and version. */
-  async function findScaProject(
-    caller: Awaited<ReturnType<typeof buildCaller>>,
-    codebase: string,
-    branch: string
-  ) {
-    try {
-      return await caller.dependencyTrack.getProjectByNameAndVersion({
-        projectName: codebase,
-        defaultBranch: branch,
-      });
-    } catch (error) {
-      if (error instanceof TRPCError && error.code === "NOT_FOUND") {
-        return null;
-      }
-      throw error;
-    }
-  }
-
-  function sendResolveBranchFailure(
-    res: FastifyReply,
-    failure: Extract<ResolvedBranch, { ok: false }>,
-    codebase: string
-  ) {
-    const body =
-      failure.reason === "project_not_found"
-        ? {
-            reason: failure.reason,
-            message: `Codebase '${codebase}' not found`,
-          }
-        : {
-            reason: failure.reason,
-            message: `Codebase '${codebase}' has no spec.defaultBranch configured`,
-          };
-    return res.code(404).send(body);
-  }
-
-  registerProcedureRoute(fastify, {
-    router: appRouter,
-    path: "sca.list",
-    buildCaller,
-  });
-
-  registerProcedureRoute(fastify, {
-    router: appRouter,
-    path: "sca.get",
-    buildCaller,
-  });
-
-  // GET /rest/v1/sca/components (protected) — proxies dependencyTrack.getComponents
-  fastify.get<{
-    Querystring: {
-      codebase: string;
-      branch?: string;
-      pageNumber?: string;
-      pageSize?: string;
-      onlyOutdated?: "true" | "false";
-      onlyDirect?: "true" | "false";
-      severity?: string;
-    };
-  }>("/rest/v1/sca/components", async (req, res) => {
-    try {
-      const {
-        codebase,
-        branch,
-        pageNumber,
-        pageSize,
-        onlyOutdated,
-        onlyDirect,
-        severity,
-      } = req.query;
-      if (!codebase) {
-        return res.code(400).send({ error: "codebase is required" });
-      }
-      const parsedPageNumber = parsePositiveIntQuery(pageNumber);
-      const parsedPageSize = parsePositiveIntQuery(pageSize);
-      if (parsedPageNumber === "invalid") {
-        return res
-          .code(400)
-          .send({ error: "pageNumber must be a positive integer" });
-      }
-      if (parsedPageSize === "invalid") {
-        return res
-          .code(400)
-          .send({ error: "pageSize must be a positive integer" });
-      }
-
-      const parsedSeverity = parseSeverityCsv(severity);
-      if (parsedSeverity === "invalid") {
-        return res.code(400).send({
-          error:
-            "severity must be a comma-separated list of CRITICAL|HIGH|MEDIUM|LOW|INFO|UNASSIGNED",
-        });
-      }
-
-      const caller = await buildCaller(req, res);
-      const resolved = await resolveBranch(
-        caller,
-        codebase,
-        branch || undefined
-      );
-      if (!resolved.ok) {
-        return sendResolveBranchFailure(res, resolved, codebase);
-      }
-
-      const project = await findScaProject(caller, codebase, resolved.branch);
-
-      if (!project) {
-        return {
-          status: "NONE" as const,
-          items: [],
-          totalCount: 0,
-          truncated: false,
-        };
-      }
-
-      const { uuid } = project;
-      const filterOpts = {
-        onlyOutdated: parseBoolQuery(onlyOutdated),
-        onlyDirect: parseBoolQuery(onlyDirect),
-      };
-
-      if (parsedSeverity) {
-        // req.signal fires on client disconnect (tab closed, CLI Ctrl-C).
-        // fetchAllComponents stops paging Dep-Track for a gone connection.
-        const { items: all, truncated } = await fetchAllComponents<
-          DtComponents[number]
-        >(
-          (pageNumber, pageSize) =>
-            caller.dependencyTrack
-              .getComponents({
-                uuid,
-                pageNumber,
-                pageSize,
-                onlyOutdated: filterOpts.onlyOutdated,
-                onlyDirect: filterOpts.onlyDirect,
-              })
-              .then((r) => ({
-                components: r.components ?? [],
-                totalCount: r.totalCount,
-              })),
-          {
-            maxPages: SCA_PAGE_SIZE_MAX_PAGES,
-            upstreamPageSize: SCA_PAGE_SIZE_MAX,
-            signal: req.signal,
-          }
-        );
-
-        if (truncated) {
-          req.log.warn(
-            {
-              codebase,
-              uuid,
-              collected: all.length,
-              upstreamTotal: `>${SCA_PAGE_SIZE_MAX_PAGES * SCA_PAGE_SIZE_MAX}`,
-            },
-            "sca components severity filter hit safety cap — results are truncated"
-          );
-        }
-
-        const filtered = all.filter((c) =>
-          componentMatchesSeverity(c, parsedSeverity)
-        );
-        const page = paginate(filtered, parsedPageNumber, parsedPageSize);
-        return {
-          status: "OK" as const,
-          items: page.items,
-          totalCount: page.totalCount,
-          truncated,
-        };
-      }
-
-      const components = await caller.dependencyTrack.getComponents({
-        uuid,
-        pageNumber: toZeroIndexedPage(parsedPageNumber),
-        pageSize: clampPageSize(parsedPageSize),
-        ...filterOpts,
-      });
-
-      return {
-        status: "OK" as const,
-        items: components.components ?? [],
-        totalCount: components.totalCount ?? 0,
-        truncated: false,
-      };
-    } catch (error) {
-      return sendRestError(error, req, res);
-    }
-  });
-
-  // GET /rest/v1/sca/findings (protected) — proxies dependencyTrack.getFindingsByProject
-  fastify.get<{
-    Querystring: {
-      codebase: string;
-      branch?: string;
-      suppressed?: "true" | "false";
-      source?: string;
-      severity?: string;
-    };
-  }>("/rest/v1/sca/findings", async (req, res) => {
-    try {
-      const { codebase, branch, suppressed, source, severity } = req.query;
-      if (!codebase) {
-        return res.code(400).send({ error: "codebase is required" });
-      }
-
-      const parsedSeverity = parseSeverityCsv(severity);
-      if (parsedSeverity === "invalid") {
-        return res.code(400).send({
-          error:
-            "severity must be a comma-separated list of CRITICAL|HIGH|MEDIUM|LOW|INFO|UNASSIGNED",
-        });
-      }
-
-      const caller = await buildCaller(req, res);
-      const resolved = await resolveBranch(
-        caller,
-        codebase,
-        branch || undefined
-      );
-      if (!resolved.ok) {
-        return sendResolveBranchFailure(res, resolved, codebase);
-      }
-
-      const project = await findScaProject(caller, codebase, resolved.branch);
-
-      if (!project) {
-        return { status: "NONE" as const, items: [], truncated: false };
-      }
-
-      const all = await caller.dependencyTrack.getFindingsByProject({
-        uuid: project.uuid,
-        suppressed: parseBoolQuery(suppressed),
-        source: source || undefined,
-      });
-
-      // Filter BEFORE sort/truncate so the 1000-row cap applies to the
-      // matching set; `truncated=true` therefore means "more matching findings
-      // exist than were returned", not "more unfiltered rows existed upstream".
-      const filtered = parsedSeverity
-        ? all.filter((f) =>
-            parsedSeverity.has(f.vulnerability.severity as ScaSeverity)
-          )
-        : all;
-
-      // Deterministic sort per spec §D10, then truncate at SCA_FINDINGS_MAX.
-      const sorted = sortFindings(filtered);
-      const { items, truncated } = truncateFindings(sorted);
-
-      return {
-        status: "OK" as const,
-        items,
-        truncated,
-      };
-    } catch (error) {
-      return sendRestError(error, req, res);
-    }
-  });
 
   // ---------------------------------------------------------------------------
   // OpenAPI spec (development only)

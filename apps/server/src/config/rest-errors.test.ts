@@ -197,6 +197,18 @@ describe("restErrorResponse — upstream failures", () => {
     });
   });
 
+  it("maps an abort that tRPC wrapped in a TRPCError to 499 without logging", () => {
+    const error = new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "aborted",
+      cause: new DOMException("fetchAllComponents aborted", "AbortError"),
+    });
+    expect(restErrorResponse(error)).toMatchObject({
+      status: 499,
+      shouldLog: false,
+    });
+  });
+
   it("gives a bare CLIENT_CLOSED_REQUEST the same phrase as a cancelled upstream call", () => {
     const bare = restErrorResponse(
       new TRPCError({ code: "CLIENT_CLOSED_REQUEST" })

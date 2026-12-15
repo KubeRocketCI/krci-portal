@@ -1,12 +1,7 @@
 POST /v1/pipelineruns/build api path removed without deprecation
 POST /v1/pipelineruns/start api path removed without deprecation
-GET /v1/sca/components for the `query` request parameter `pageNumber`, the min was set to `1.00`
-GET /v1/sca/components for the `query` request parameter `pageSize`, the min was set to `1.00`
-GET /v1/sca/components for the `query` request parameter `pageNumber`, the `type` was changed from `string` to `integer`
-GET /v1/sca/components for the `query` request parameter `pageSize`, the `type` was changed from `string` to `integer`
-GET /v1/sca/components the response body was restructured into a oneOf, so a field that was previously guaranteed may no longer be present
-GET /v1/sca/findings the response body was restructured into a oneOf, so a field that was previously guaranteed may no longer be present
-GET /v1/sca/findings removed the enum constraint from the `items/items/analysis/state` response property for the response status `200`
+GET /v1/sca/components api path removed without deprecation
+GET /v1/sca/findings api path removed without deprecation
 the error envelope removed the tags `codebase_branch_ambiguous`, `codebase_branch_not_found`, `codebase_branch_not_ready`, `codebase_not_found`
 GET /v1/pipeline-runs api path removed without deprecation
 GET /v1/pipeline-runs/{resultUid}/custom-runs api path removed without deprecation
