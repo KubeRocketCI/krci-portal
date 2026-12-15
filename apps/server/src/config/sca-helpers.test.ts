@@ -6,7 +6,6 @@ import {
   clampPageSize,
   componentMatchesSeverity,
   fetchAllComponents,
-  latestMetricsSnapshot,
   paginate,
   parseBoolQuery,
   parseSeverityCsv,
@@ -136,17 +135,6 @@ describe("clampPageSize", () => {
   it("leaves values at or below max unchanged", () => {
     expect(clampPageSize(50)).toBe(50);
     expect(clampPageSize(100)).toBe(100);
-  });
-});
-
-describe("latestMetricsSnapshot", () => {
-  it("returns the last element of a non-empty series", () => {
-    expect(latestMetricsSnapshot([1, 2, 3])).toBe(3);
-  });
-
-  it("returns undefined for empty or missing series", () => {
-    expect(latestMetricsSnapshot([])).toBeUndefined();
-    expect(latestMetricsSnapshot(undefined)).toBeUndefined();
   });
 });
 

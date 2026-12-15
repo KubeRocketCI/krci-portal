@@ -99,14 +99,6 @@ export function clampPageSize(
   return Math.min(requested, max);
 }
 
-/** Return the latest snapshot from a Dep-Track metrics time series, or undefined when empty. */
-export function latestMetricsSnapshot<T>(
-  series: readonly T[] | undefined
-): T | undefined {
-  if (!Array.isArray(series) || series.length === 0) return undefined;
-  return series[series.length - 1];
-}
-
 /** "true"/"false" query-string values → boolean; any other value → undefined. */
 export function parseBoolQuery(raw: string | undefined): boolean | undefined {
   if (raw === "true") return true;

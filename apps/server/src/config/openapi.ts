@@ -20,7 +20,6 @@ import {
   clampPageSize,
   componentMatchesSeverity,
   fetchAllComponents,
-  latestMetricsSnapshot,
   paginate,
   parseBoolQuery,
   parseSeverityCsv,
@@ -476,98 +475,16 @@ export function registerOpenApi(
     return res.code(404).send(body);
   }
 
-  // GET /rest/v1/sca/list (protected) — proxies dependencyTrack.getProjects
-  fastify.get<{
-    Querystring: {
-      pageNumber?: string;
-      pageSize?: string;
-      searchTerm?: string;
-      onlyRoot?: "true" | "false";
-      excludeInactive?: "true" | "false";
-    };
-  }>("/rest/v1/sca/list", async (req, res) => {
-    try {
-      const { pageNumber, pageSize, searchTerm, onlyRoot, excludeInactive } =
-        req.query;
-      const parsedPageNumber = parsePositiveIntQuery(pageNumber);
-      const parsedPageSize = parsePositiveIntQuery(pageSize);
-      if (parsedPageNumber === "invalid") {
-        return res
-          .code(400)
-          .send({ error: "pageNumber must be a positive integer" });
-      }
-      if (parsedPageSize === "invalid") {
-        return res
-          .code(400)
-          .send({ error: "pageSize must be a positive integer" });
-      }
-
-      const caller = await buildCaller(req, res);
-      // CLI is 1-indexed (matches sonar). tRPC procedure is 0-indexed. Subtract 1.
-      // Clamp pageSize to the procedure ceiling.
-      const result = await caller.dependencyTrack.getProjects({
-        pageNumber: toZeroIndexedPage(parsedPageNumber),
-        pageSize: clampPageSize(parsedPageSize),
-        searchTerm: searchTerm || undefined,
-        onlyRoot: parseBoolQuery(onlyRoot) ?? true,
-        excludeInactive: parseBoolQuery(excludeInactive) ?? true,
-      });
-
-      return {
-        items: result.projects ?? [],
-        totalCount: result.totalCount ?? 0,
-      };
-    } catch (error) {
-      return sendRestError(error, req, res);
-    }
+  registerProcedureRoute(fastify, {
+    router: appRouter,
+    path: "sca.list",
+    buildCaller,
   });
 
-  // GET /rest/v1/sca/get (protected) — proxies dependencyTrack.getProjectByNameAndVersion + getProjectMetrics
-  fastify.get<{
-    Querystring: {
-      codebase: string;
-      branch?: string;
-    };
-  }>("/rest/v1/sca/get", async (req, res) => {
-    try {
-      const { codebase, branch } = req.query;
-      if (!codebase) {
-        return res.code(400).send({ error: "codebase is required" });
-      }
-
-      const caller = await buildCaller(req, res);
-      const resolved = await resolveBranch(
-        caller,
-        codebase,
-        branch || undefined
-      );
-      if (!resolved.ok) {
-        return sendResolveBranchFailure(res, resolved, codebase);
-      }
-
-      const project = await findScaProject(caller, codebase, resolved.branch);
-
-      if (!project) {
-        return { status: "NONE" as const };
-      }
-
-      // `getProjectMetrics` returns a time series; the CLI wants the latest snapshot.
-      const series = await caller.dependencyTrack.getProjectMetrics({
-        uuid: project.uuid,
-      });
-      const latestMetrics = latestMetricsSnapshot(series);
-
-      return {
-        status: "OK" as const,
-        project: {
-          ...project,
-          version: resolved.branch,
-        },
-        metrics: latestMetrics,
-      };
-    } catch (error) {
-      return sendRestError(error, req, res);
-    }
+  registerProcedureRoute(fastify, {
+    router: appRouter,
+    path: "sca.get",
+    buildCaller,
   });
 
   // GET /rest/v1/sca/components (protected) — proxies dependencyTrack.getComponents
