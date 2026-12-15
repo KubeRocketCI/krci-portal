@@ -67,7 +67,7 @@ describe("error schemas of packages/trpc/api/openapi.json", () => {
     expect(documentText).not.toContain(`"${tag}"`);
   });
 
-  it("the document does not hold the tag branch_not_specified of contract version 2", () => {
+  it("the document does not hold the tag branch_not_specified", () => {
     expect(documentText).not.toContain('"branch_not_specified"');
   });
 });

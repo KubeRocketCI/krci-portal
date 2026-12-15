@@ -182,7 +182,6 @@ function primeCluster(pipelineRuns: unknown[] = []) {
   );
 }
 
-/** `project` and `branch` go into the path, each slash of a branch as `%2F`; the other fields are the body. */
 function buildRequest(input: Record<string, unknown>) {
   const { project = "my-app", branch = "main", ...payload } = input;
   return {
@@ -675,7 +674,7 @@ describe("POST /rest/v1/projects/{project}/branches/{branch}/builds: the new Bui
     expect(annotations["app.edp.epam.com/git-commit-sha"]).not.toBe(branch);
   });
 
-  it("the old path POST /rest/v1/pipelineruns/build answers the JSON 404 and starts nothing", async () => {
+  it("answers 404 for POST /rest/v1/pipelineruns/build and starts nothing", async () => {
     const res = await app.inject({
       method: "POST",
       url: "/rest/v1/pipelineruns/build",

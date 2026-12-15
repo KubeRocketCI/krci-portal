@@ -14,7 +14,6 @@ export interface RestErrorBody {
 /**
  * The REST routes with the error envelope and the session `sessionUser`; `null` sends no session.
  * `logLines` gets each server log line at `logLevel` or above.
- * `onRequest` runs before the route handler of each request.
  * A test file mocks the K8s and Tekton Results clients before it calls this.
  */
 export async function createRestTestApp(

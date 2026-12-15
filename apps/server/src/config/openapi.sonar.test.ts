@@ -1,5 +1,3 @@
-// Routes under /rest/v1/sonar/projects, called through HTTP with a faked SonarQube client.
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 import {
@@ -27,7 +25,6 @@ vi.mock("@my-project/trpc/clients/sonarqube/index.js", () => ({
 
 const SENTINEL = "SENTINEL-LEAK";
 
-/** A key with characters outside letters and digits, as SonarQube accepts them. */
 const KEY = "org.team:my-service_v2";
 
 let app: FastifyInstance;
@@ -262,7 +259,7 @@ describe("GET /rest/v1/sonar/projects/:projectKey/issues", () => {
     });
   });
 
-  it("applies the defaults of the old route", async () => {
+  it("asks for the first page of 25 unresolved issues when the query is empty", async () => {
     sonar.getIssues.mockResolvedValue(issues);
 
     await get(`/rest/v1/sonar/projects/${KEY}/issues`);
@@ -369,7 +366,7 @@ describe("errors of the sonar routes", () => {
   });
 });
 
-describe("the removed sonar routes", () => {
+describe("sonar paths outside the contract", () => {
   it.each([
     "/rest/v1/sonar/list",
     "/rest/v1/sonar/get?projectKey=my-service",
