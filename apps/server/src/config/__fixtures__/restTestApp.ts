@@ -1,4 +1,8 @@
-import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
+import Fastify, {
+  type FastifyInstance,
+  type FastifyReply,
+  type FastifyRequest,
+} from "fastify";
 import { expect } from "vitest";
 import { mockSession } from "@my-project/trpc/__mocks__/session.js";
 import { registerOpenApi } from "../openapi.js";
@@ -19,7 +23,9 @@ export interface RestErrorBody {
 export async function createRestTestApp(
   logLevel: "info" | "warn",
   sessionUser: unknown = mockSession.user,
-  options: { onRequest?: (req: FastifyRequest) => void } = {}
+  options: {
+    onRequest?: (req: FastifyRequest, reply: FastifyReply) => void;
+  } = {}
 ): Promise<{ app: FastifyInstance; logLines: string[] }> {
   const logLines: string[] = [];
   const app = Fastify({
@@ -33,10 +39,10 @@ export async function createRestTestApp(
   registerServerErrors(app);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   app.decorateRequest("session", null as any);
-  app.addHook("onRequest", async (req) => {
+  app.addHook("onRequest", async (req, reply) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (req as any).session = { user: structuredClone(sessionUser) };
-    options.onRequest?.(req);
+    options.onRequest?.(req, reply);
   });
   registerOpenApi(app, createRegisterOpenApiOptions());
   await app.ready();
