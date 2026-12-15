@@ -18,7 +18,7 @@ export function useProject(projectKey: string) {
     queryKey: ["sonarqube", "project", projectKey],
     queryFn: () =>
       trpc.sonarqube.getProject.query({
-        componentKey: projectKey,
+        projectKey,
       }),
     staleTime: 5 * 60 * 1000, // 5 minutes
   });

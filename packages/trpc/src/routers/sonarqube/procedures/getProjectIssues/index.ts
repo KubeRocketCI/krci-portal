@@ -14,6 +14,16 @@ import { notFoundMessage } from "../../utils.js";
  * `issuesQueryParamsSchema` already rejects callers that send both.
  */
 export const getProjectIssuesProcedure = protectedProcedure
+  .meta({
+    openapi: {
+      method: "GET",
+      path: "/v1/sonar/projects/{projectKey}/issues",
+      protect: true,
+      tags: ["sonar"],
+      summary: "List the issues of one SonarQube project",
+      errorResponses: [400, 401, 403, 404, 500, 502, 503, 504],
+    },
+  })
   .input(issuesQueryParamsSchema)
   .output(issuesSearchResponseSchema)
   .query(async ({ input }) => {
@@ -21,23 +31,23 @@ export const getProjectIssuesProcedure = protectedProcedure
 
     try {
       const issuesResponse = await sonarqubeClient.getIssues(input);
-      console.info(`[SonarQube] Found ${issuesResponse.total} issues for ${input.componentKeys}`);
+      console.info(`[SonarQube] Found ${issuesResponse.total} issues for ${input.projectKey}`);
       return issuesResponse;
     } catch (error) {
       if (error instanceof TRPCError) {
         throw error;
       }
-      console.error(`[SonarQube] Failed to fetch issues for ${input.componentKeys}:`, error);
+      console.error(`[SonarQube] Failed to fetch issues for ${input.projectKey}:`, error);
       if (error instanceof HttpStatusError && error.status === 404) {
         throw new TRPCError({
           code: "NOT_FOUND",
-          message: notFoundMessage(input.componentKeys, input.pullRequest, input.branch),
+          message: notFoundMessage(input.projectKey, input.pullRequest, input.branch),
           cause: error,
         });
       }
       throw new TRPCError({
         code: "INTERNAL_SERVER_ERROR",
-        message: `SonarQube upstream failure for ${input.componentKeys}`,
+        message: `SonarQube upstream failure for ${input.projectKey}`,
         cause: error,
       });
     }

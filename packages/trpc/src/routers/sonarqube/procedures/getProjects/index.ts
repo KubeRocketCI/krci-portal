@@ -26,6 +26,16 @@ const SONARQUBE_SEARCH_MAX_OFFSET = 10_000;
  * 4. Returns combined data for display in the SAST overview
  */
 export const getProjectsProcedure = protectedProcedure
+  .meta({
+    openapi: {
+      method: "GET",
+      path: "/v1/sonar/projects",
+      protect: true,
+      tags: ["sonar"],
+      summary: "List the SonarQube projects with their measures",
+      errorResponses: [400, 401, 403, 404, 500, 502, 503, 504],
+    },
+  })
   .input(sonarqubeProjectsQueryParamsSchema)
   .output(projectsWithMetricsResponseSchema)
   .query(async ({ input }) => {

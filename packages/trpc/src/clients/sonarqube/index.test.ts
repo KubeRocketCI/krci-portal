@@ -189,7 +189,7 @@ describe("SonarQubeClient scope passthrough", () => {
   it("getIssues appends pullRequest when supplied", async () => {
     fetchMock.mockResolvedValueOnce(emptyIssuesResp.clone());
     const client = newClient();
-    await client.getIssues({ componentKeys: "my-proj", resolved: "false", p: 1, ps: 25, pullRequest: "123" });
+    await client.getIssues({ projectKey: "my-proj", resolved: "false", p: 1, ps: 25, pullRequest: "123" });
     const url = capturedUrl();
     expect(url).toContain("componentKeys=my-proj");
     expect(url).toContain("pullRequest=123");
@@ -199,7 +199,7 @@ describe("SonarQubeClient scope passthrough", () => {
   it("getIssues appends branch when supplied", async () => {
     fetchMock.mockResolvedValueOnce(emptyIssuesResp.clone());
     const client = newClient();
-    await client.getIssues({ componentKeys: "my-proj", resolved: "false", p: 1, ps: 25, branch: "main" });
+    await client.getIssues({ projectKey: "my-proj", resolved: "false", p: 1, ps: 25, branch: "main" });
     const url = capturedUrl();
     expect(url).toContain("componentKeys=my-proj");
     expect(url).toContain("branch=main");
@@ -209,7 +209,7 @@ describe("SonarQubeClient scope passthrough", () => {
   it("getIssues omits scope params when neither supplied", async () => {
     fetchMock.mockResolvedValueOnce(emptyIssuesResp.clone());
     const client = newClient();
-    await client.getIssues({ componentKeys: "my-proj", resolved: "false", p: 1, ps: 25 });
+    await client.getIssues({ projectKey: "my-proj", resolved: "false", p: 1, ps: 25 });
     const url = capturedUrl();
     expect(url).not.toContain("pullRequest=");
     expect(url).not.toContain("branch=");

@@ -10,7 +10,7 @@ import { IssuesQueryParams } from "@my-project/shared";
  *
  * @example
  * const { data, isLoading, error } = useProjectIssues({
- *   componentKeys: "my-project",
+ *   projectKey: "my-project",
  *   types: "BUG,VULNERABILITY",
  *   severities: "BLOCKER,CRITICAL",
  *   p: 1,
@@ -23,6 +23,6 @@ export function useProjectIssues(params: IssuesQueryParams) {
   return useQuery({
     queryKey: ["sonarqube.issues", params],
     queryFn: () => trpc.sonarqube.getProjectIssues.query(params),
-    enabled: Boolean(params.componentKeys),
+    enabled: Boolean(params.projectKey),
   });
 }

@@ -263,7 +263,7 @@ export const issuesSearchResponseSchema = z.object({
 export const issuesQueryParamsSchema = withScopeMutuallyExclusive(
   z
     .object({
-      componentKeys: z.string(), // Project key
+      projectKey: z.string().describe("SonarQube project key"),
       resolved: z.enum(["true", "false"]).optional().default("false"),
       types: z.string().optional(), // Comma-separated: BUG,VULNERABILITY,CODE_SMELL
       severities: z.string().optional(), // Comma-separated: BLOCKER,CRITICAL,MAJOR,MINOR,INFO
