@@ -27,20 +27,49 @@ export interface RegisterOpenApiOptions {
   portalUrl: string;
 }
 
+/** Procedures served as `/rest/v1` routes from their `meta.openapi`. */
+const PROCEDURE_ROUTES = [
+  "config.oidc",
+  "config.get",
+  "pipelineRun.start",
+  "pipelineRun.build",
+  "pipelineRun.update",
+  "pipelineRun.get",
+  "pipelineRun.list",
+  "pipelineRun.logs",
+  "project.list",
+  "project.get",
+  "branch.list",
+  "branch.get",
+  "deployment.list",
+  "deployment.get",
+  "environment.list",
+  "environment.get",
+  "sonarqube.getProjects",
+  "sonarqube.getProject",
+  "sonarqube.getQualityGateDetails",
+  "sonarqube.getProjectIssues",
+  "sca.list",
+  "sca.get",
+  "sca.components",
+  "sca.findings",
+] as const;
+
 /**
- * Registers REST endpoints that proxy to tRPC procedures via createCaller.
+ * Registers the REST routes under `/rest/v1`, through `createCaller`:
+ * - each procedure of `PROCEDURE_ROUTES`;
+ * - `POST /resources/list` and `POST /resources/get`, which call `k8s.list` and `k8s.get`
+ *   with the body; the exception to `registerProcedureRoute` in ADR 0007;
+ * - `GET /openapi.json` outside production;
+ * - the JSON 404 of every other path under `/rest/`.
+ * `POST /v1/internal/events` is outside the contract: `internalEvents.ts` registers it
+ * and its document entry is written below.
  *
- * Why hand-written routes instead of fastifyTRPCOpenApiPlugin?
- * The built-in Fastify adapter from trpc-to-openapi@2.4.0 is incompatible
- * with @trpc/server@11.x — it passes Fastify request objects where tRPC
- * expects Node.js IncomingMessage, causing "req.once is not a function"
- * crashes. createCaller is tRPC's first-party server-side caller and
- * invokes procedures in-process without any adapter layer.
- *
- * TODO: replace all hand-written routes below with a single
- * fastify.register(fastifyTRPCOpenApiPlugin, ...) call once trpc-to-openapi
- * ships tRPC v11 support. The REST contract (paths, methods, JSON shapes)
- * must stay the same. Track: https://github.com/mcampa/trpc-to-openapi/issues
+ * `fastifyTRPCOpenApiPlugin` of trpc-to-openapi@2.4.0 passes Fastify request objects
+ * where @trpc/server@11 expects `IncomingMessage` ("req.once is not a function").
+ * TODO: replace the registration with that plugin once trpc-to-openapi ships tRPC v11
+ * support. Paths, methods and JSON shapes stay the same.
+ * Track: https://github.com/mcampa/trpc-to-openapi/issues
  */
 export function registerOpenApi(
   fastify: FastifyInstance,
@@ -62,25 +91,9 @@ export function registerOpenApi(
     return createCaller(ctx, { signal: req.signal });
   }
 
-  // ---------------------------------------------------------------------------
-  // Configuration
-  // ---------------------------------------------------------------------------
-
-  registerProcedureRoute(fastify, {
-    router: appRouter,
-    path: "config.oidc",
-    buildCaller,
-  });
-
-  registerProcedureRoute(fastify, {
-    router: appRouter,
-    path: "config.get",
-    buildCaller,
-  });
-
-  // ---------------------------------------------------------------------------
-  // Kubernetes resources
-  // ---------------------------------------------------------------------------
+  for (const path of PROCEDURE_ROUTES) {
+    registerProcedureRoute(fastify, { router: appRouter, path, buildCaller });
+  }
 
   // POST /rest/v1/resources/list (protected)
   fastify.post<{ Body: RouterInput["k8s"]["list"] }>(
@@ -107,128 +120,6 @@ export function registerOpenApi(
       }
     }
   );
-
-  // ---------------------------------------------------------------------------
-  // PipelineRun
-  // ---------------------------------------------------------------------------
-
-  registerProcedureRoute(fastify, {
-    router: appRouter,
-    path: "pipelineRun.start",
-    buildCaller,
-  });
-
-  registerProcedureRoute(fastify, {
-    router: appRouter,
-    path: "pipelineRun.build",
-    buildCaller,
-  });
-
-  registerProcedureRoute(fastify, {
-    router: appRouter,
-    path: "pipelineRun.update",
-    buildCaller,
-  });
-
-  registerProcedureRoute(fastify, {
-    router: appRouter,
-    path: "pipelineRun.get",
-    buildCaller,
-  });
-
-  registerProcedureRoute(fastify, {
-    router: appRouter,
-    path: "pipelineRun.list",
-    buildCaller,
-  });
-
-  registerProcedureRoute(fastify, {
-    router: appRouter,
-    path: "pipelineRun.logs",
-    buildCaller,
-  });
-
-  // ---------------------------------------------------------------------------
-  // Projects
-  // ---------------------------------------------------------------------------
-
-  registerProcedureRoute(fastify, {
-    router: appRouter,
-    path: "project.list",
-    buildCaller,
-  });
-
-  registerProcedureRoute(fastify, {
-    router: appRouter,
-    path: "project.get",
-    buildCaller,
-  });
-
-  registerProcedureRoute(fastify, {
-    router: appRouter,
-    path: "branch.list",
-    buildCaller,
-  });
-
-  registerProcedureRoute(fastify, {
-    router: appRouter,
-    path: "branch.get",
-    buildCaller,
-  });
-
-  // ---------------------------------------------------------------------------
-  // Deployments
-  // ---------------------------------------------------------------------------
-
-  registerProcedureRoute(fastify, {
-    router: appRouter,
-    path: "deployment.list",
-    buildCaller,
-  });
-
-  registerProcedureRoute(fastify, {
-    router: appRouter,
-    path: "deployment.get",
-    buildCaller,
-  });
-
-  registerProcedureRoute(fastify, {
-    router: appRouter,
-    path: "environment.list",
-    buildCaller,
-  });
-
-  registerProcedureRoute(fastify, {
-    router: appRouter,
-    path: "environment.get",
-    buildCaller,
-  });
-
-  // ---------------------------------------------------------------------------
-  // SonarQube
-  // ---------------------------------------------------------------------------
-
-  for (const path of [
-    "sonarqube.getProjects",
-    "sonarqube.getProject",
-    "sonarqube.getQualityGateDetails",
-    "sonarqube.getProjectIssues",
-  ] as const) {
-    registerProcedureRoute(fastify, { router: appRouter, path, buildCaller });
-  }
-
-  // ---------------------------------------------------------------------------
-  // Dependency-Track
-  // ---------------------------------------------------------------------------
-
-  for (const path of [
-    "sca.list",
-    "sca.get",
-    "sca.components",
-    "sca.findings",
-  ] as const) {
-    registerProcedureRoute(fastify, { router: appRouter, path, buildCaller });
-  }
 
   // ---------------------------------------------------------------------------
   // OpenAPI spec (development only)

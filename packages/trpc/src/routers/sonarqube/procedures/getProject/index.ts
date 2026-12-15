@@ -43,25 +43,25 @@ export const getProjectProcedure = protectedProcedure
   )
   .output(projectWithMetricsSchema)
   .query(async ({ input }) => {
-    const { projectKey: componentKey, pullRequest, branch } = input;
+    const { projectKey, pullRequest, branch } = input;
     const sonarqubeClient = createSonarQubeClient();
     const scope = pullRequest || branch ? { pullRequest, branch } : undefined;
 
     try {
       // Fetch component and measures in parallel — measures failures are tolerated.
       const [componentResponse, measuresResponse] = await Promise.all([
-        sonarqubeClient.getComponent(componentKey, scope),
-        sonarqubeClient.getMeasures(componentKey, SONARQUBE_METRIC_KEYS, scope).catch((error) => {
-          console.warn(`[SonarQube] Failed to fetch measures for ${componentKey}:`, error);
+        sonarqubeClient.getComponent(projectKey, scope),
+        sonarqubeClient.getMeasures(projectKey, SONARQUBE_METRIC_KEYS, scope).catch((error) => {
+          console.warn(`[SonarQube] Failed to fetch measures for ${projectKey}:`, error);
           return null;
         }),
       ]);
 
       if (!componentResponse) {
-        console.warn(`[SonarQube] Component not found: ${componentKey}`);
+        console.warn(`[SonarQube] Component not found: ${projectKey}`);
         throw new TRPCError({
           code: "NOT_FOUND",
-          message: notFoundMessage(componentKey, pullRequest, branch),
+          message: notFoundMessage(projectKey, pullRequest, branch),
         });
       }
 
@@ -82,10 +82,10 @@ export const getProjectProcedure = protectedProcedure
       if (error instanceof TRPCError) {
         throw error;
       }
-      console.error(`[SonarQube] Failed to fetch project: ${componentKey}`, error);
+      console.error(`[SonarQube] Failed to fetch project: ${projectKey}`, error);
       throw new TRPCError({
         code: "INTERNAL_SERVER_ERROR",
-        message: `SonarQube upstream failure for ${componentKey}`,
+        message: `SonarQube upstream failure for ${projectKey}`,
         cause: error,
       });
     }

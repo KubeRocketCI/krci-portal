@@ -1,4 +1,4 @@
-/** Same limit as the `gitBranchName` input schema of the REST routes. */
+/** The `gitBranchName` input schema of the REST routes takes the same limit. */
 export const GIT_BRANCH_NAME_MAX_LENGTH = 253;
 
 interface GitBranchNameRule {
@@ -7,7 +7,8 @@ interface GitBranchNameRule {
 }
 
 // Latin and Cyrillic letters, digits, CJK and fullwidth forms, and the symbols / . _ - @ # $ % !
-const ALLOWED_CHARACTERS = /^[a-zA-Z0-9/._\-а-яА-Я一-鿿぀-ゟ゠-ヿ㐀-䶿＀-￯@#$%!]+$/;
+const ALLOWED_CHARACTERS =
+  /^[a-zA-Z0-9/._\-а-яА-Я\u4e00-\u9fff\u3040-\u309f\u30a0-\u30ff\u3400-\u4dbf\uff00-\uffef@#$%!]+$/;
 
 const GIT_BRANCH_NAME_RULES: readonly GitBranchNameRule[] = [
   {

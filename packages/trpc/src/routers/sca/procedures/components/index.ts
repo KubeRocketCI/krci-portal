@@ -1,4 +1,3 @@
-import { createDependencyTrackClient } from "../../../../clients/dependencyTrack/index.js";
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
 import {
   SCA_LIST_PAGE_SIZE_MAX,
@@ -6,13 +5,8 @@ import {
   scaComponentsSchema,
   type ScaComponents,
 } from "../../../../schemas/sca.js";
-import {
-  componentMatchesSeverity,
-  fetchAllComponents,
-  paginate,
-  SCA_UPSTREAM_MAX_PAGES,
-  SCA_UPSTREAM_PAGE_SIZE,
-} from "../../../../utils/sca/index.js";
+import { componentMatchesSeverity, fetchAllComponents, paginate } from "../../../../utils/sca/index.js";
+import { findBranchProject, SCA_BRANCH_ROUTE_NOTE, SCA_UPSTREAM_ERRORS_NOTE } from "../../shared.js";
 
 export const scaComponentsProcedure = protectedProcedure
   .meta({
@@ -23,18 +17,16 @@ export const scaComponentsProcedure = protectedProcedure
       tags: ["sca"],
       summary: "List the Dependency-Track components of a Branch, paged by number",
       description:
-        "The route does not read Kubernetes: a Project or a Branch that does not exist gives the status `NONE`, as a Branch with no Dependency-Track project. " +
+        SCA_BRANCH_ROUTE_NOTE +
         "`onlyOutdated` and `onlyDirect` are filters of Dependency-Track. " +
-        "502: Dependency-Track answered with an error. 503: the integration is not configured, or Dependency-Track is unreachable. " +
-        "504: Dependency-Track timed out.",
+        SCA_UPSTREAM_ERRORS_NOTE,
       errorResponses: [400, 401, 500, 502, 503, 504],
     },
   })
   .input(scaComponentsInputSchema)
   .output(scaComponentsSchema)
   .query(async ({ input, signal, ctx }): Promise<ScaComponents> => {
-    const client = createDependencyTrackClient();
-    const project = await client.getProjectByNameAndVersion(input.project, input.branch);
+    const { client, project } = await findBranchProject(input);
     if (!project) return { status: "NONE", items: [], totalCount: 0, truncated: false };
 
     const filters = { onlyOutdated: input.onlyOutdated, onlyDirect: input.onlyDirect };
@@ -53,7 +45,7 @@ export const scaComponentsProcedure = protectedProcedure
     const { items: all, truncated } = await fetchAllComponents(
       (pageNumber, upstreamPageSize) =>
         client.getComponents(project.uuid, { pageNumber, pageSize: upstreamPageSize, ...filters }, signal),
-      { maxPages: SCA_UPSTREAM_MAX_PAGES, upstreamPageSize: SCA_UPSTREAM_PAGE_SIZE, signal }
+      { signal }
     );
     if (truncated) {
       ctx.req?.log?.warn(

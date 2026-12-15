@@ -61,9 +61,8 @@ export const pipelineRunBuildProcedure = protectedProcedure
 async function build(input: BuildInput, ctx: TRPCContext): Promise<StartRunOutput> {
   const { project } = input;
 
-  // Checked before any K8s call. These params are the project identity this
-  // route resolves; an override would build another codebase or branch with
-  // no error. `pipelineRun.start` accepts raw params.
+  // Checked before any K8s call: an override of a managed param builds another
+  // codebase or branch with no error. `pipelineRun.start` accepts raw params.
   const managedParam = Object.keys(input.params ?? {}).find((name) => MANAGED_PARAM_NAMES.has(name));
 
   if (managedParam) {

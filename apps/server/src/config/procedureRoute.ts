@@ -1,7 +1,6 @@
-import { OPENAPI_DOCUMENT_OPTIONS } from "@my-project/trpc";
+import { OPENAPI_DOCUMENT_OPTIONS, type PortalMeta } from "@my-project/trpc";
 import type { AnyProcedure, AnyRouter } from "@trpc/server";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import type { OpenApiMeta } from "trpc-to-openapi";
 import { sendRestError } from "./rest-errors.js";
 
 export type ProcedurePath<TRecord, TPrefix extends string = ""> = {
@@ -36,8 +35,7 @@ export function registerProcedureRoute<TRouter extends AnyRouter>(
   const procedure = (
     router._def.procedures as Record<string, AnyProcedure | undefined>
   )[dotPath];
-  const meta = procedure?._def.meta as
-    (OpenApiMeta & { successStatus?: number }) | undefined;
+  const meta = procedure?._def.meta as PortalMeta | undefined;
   const openapi = meta?.openapi;
   if (!procedure || !openapi) {
     throw new Error(`Procedure ${dotPath} has no meta.openapi`);

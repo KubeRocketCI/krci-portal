@@ -6,9 +6,9 @@ import {
   SCA_UPSTREAM_MAX_PAGES,
   SCA_UPSTREAM_PAGE_SIZE,
 } from "../utils/sca/index.js";
+import { branchPathSchema } from "./branch.js";
 import { tektonInputSchemas } from "./tektonInput.js";
 
-/** Dependency-Track sends more fields than these: the object passes them through. */
 export const scaMetricsSchema = z
   .object({
     critical: z.number().int().optional(),
@@ -23,11 +23,10 @@ export const scaMetricsSchema = z
   .passthrough()
   .describe("Vulnerability counts of a Dependency-Track project.");
 
-/** Dependency-Track sends more fields than these: the object passes them through. */
 export const scaProjectSchema = z
   .object({
     uuid: z.string(),
-    name: z.string().describe("The name of the Project."),
+    name: z.string().describe("The name of the Dependency-Track project. It is the name of the Project."),
     version: z.string().describe("The Git branch name of the Branch."),
     classifier: z.string().optional(),
     active: z.boolean().optional(),
@@ -76,13 +75,15 @@ export type ScaProjectList = z.infer<typeof scaProjectListSchema>;
 /** The path parts of the routes under `/v1/projects/{project}/branches/{branch}/sca`. */
 const scaBranchPath = {
   project: tektonInputSchemas.k8sSubdomainName,
-  branch: tektonInputSchemas.gitBranchName.describe("The Git branch name. Send each slash as `%2F`."),
+  branch: branchPathSchema,
 };
+
+const scaStatusSchema = z.enum(["OK", "NONE"]).describe("`NONE`: Dependency-Track has no project for the Branch.");
 
 export const scaSummaryInputSchema = z.object(scaBranchPath).strict();
 
 export const scaSummarySchema = z.object({
-  status: z.enum(["OK", "NONE"]).describe("`NONE`: Dependency-Track has no project for the Branch."),
+  status: scaStatusSchema,
   project: scaProjectSchema.optional().describe("Absent with the status `NONE`."),
   metrics: scaMetricsSchema
     .optional()
@@ -121,7 +122,6 @@ export const scaComponentsInputSchema = z
   })
   .strict();
 
-/** Dependency-Track sends more fields than these: the object passes them through. */
 export const scaComponentSchema = z
   .object({
     uuid: z.string(),
@@ -142,7 +142,7 @@ export const scaComponentSchema = z
   .passthrough();
 
 export const scaComponentsSchema = z.object({
-  status: z.enum(["OK", "NONE"]).describe("`NONE`: Dependency-Track has no project for the Branch."),
+  status: scaStatusSchema,
   items: z.array(scaComponentSchema),
   totalCount: z.number().int().describe("The components of all pages, after the filters."),
   truncated: z.boolean().describe("The severity scan stopped at its page limit: more components are left upstream."),
@@ -164,7 +164,6 @@ export const scaFindingsInputSchema = z
   })
   .strict();
 
-/** Dependency-Track sends more fields than these: the object passes them through. */
 export const scaFindingSchema = z
   .object({
     component: z
@@ -205,7 +204,7 @@ export const scaFindingSchema = z
   .passthrough();
 
 export const scaFindingsSchema = z.object({
-  status: z.enum(["OK", "NONE"]).describe("`NONE`: Dependency-Track has no project for the Branch."),
+  status: scaStatusSchema,
   items: z.array(scaFindingSchema).describe("Most severe first, then by component name and vulnerability id."),
   truncated: z.boolean().describe(`More findings matched than the ${SCA_FINDINGS_MAX} returned.`),
 });

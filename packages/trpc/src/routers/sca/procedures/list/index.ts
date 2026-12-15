@@ -6,6 +6,7 @@ import {
   scaProjectListSchema,
   type ScaProjectList,
 } from "../../../../schemas/sca.js";
+import { SCA_UPSTREAM_ERRORS_NOTE } from "../../shared.js";
 
 export const scaListProcedure = protectedProcedure
   .meta({
@@ -16,9 +17,7 @@ export const scaListProcedure = protectedProcedure
       tags: ["sca"],
       summary: "List the Dependency-Track projects, paged by number",
       description:
-        "An empty Dependency-Track portfolio gives `items: []` and `totalCount: 0`. " +
-        "502: Dependency-Track answered with an error. 503: the integration is not configured, or Dependency-Track is unreachable. " +
-        "504: Dependency-Track timed out.",
+        "An empty Dependency-Track portfolio gives `items: []` and `totalCount: 0`. " + SCA_UPSTREAM_ERRORS_NOTE,
       errorResponses: [400, 401, 500, 502, 503, 504],
     },
   })
