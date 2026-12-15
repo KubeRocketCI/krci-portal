@@ -26,6 +26,7 @@ const NUMBER_PATTERN = /^-?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?$/;
  * A query or path value becomes a number or boolean when its schema field is one.
  * An empty query value is dropped. A `z.void()` input, or an optional object
  * input with no query or path value, gets no input.
+ * Success status: `meta.successStatus`, default 200.
  */
 export function registerProcedureRoute<TRouter extends AnyRouter>(
   fastify: FastifyInstance,
@@ -35,10 +36,13 @@ export function registerProcedureRoute<TRouter extends AnyRouter>(
   const procedure = (
     router._def.procedures as Record<string, AnyProcedure | undefined>
   )[dotPath];
-  const openapi = (procedure?._def.meta as OpenApiMeta | undefined)?.openapi;
+  const meta = procedure?._def.meta as
+    (OpenApiMeta & { successStatus?: number }) | undefined;
+  const openapi = meta?.openapi;
   if (!procedure || !openapi) {
     throw new Error(`Procedure ${dotPath} has no meta.openapi`);
   }
+  const successStatus = meta?.successStatus;
 
   const shape = inputShape(procedure);
 
@@ -56,7 +60,9 @@ export function registerProcedureRoute<TRouter extends AnyRouter>(
             (node, key) => (node as Record<string, unknown>)[key],
             caller
           ) as (input: unknown) => Promise<unknown>;
-        return await call(procedureInput(req, openapi.method, shape));
+        const result = await call(procedureInput(req, openapi.method, shape));
+        if (successStatus !== undefined) res.code(successStatus);
+        return result;
       } catch (error) {
         return sendRestError(error, req, res);
       }

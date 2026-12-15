@@ -1,9 +1,10 @@
 import { compareNames } from "@my-project/shared";
-import { TRPCError } from "@trpc/server";
+import { TRPCError, type AnyProcedure, type AnyRouter } from "@trpc/server";
 import { getHTTPStatusCodeFromError } from "@trpc/server/http";
 import { TRPC_ERROR_CODES_BY_KEY } from "@trpc/server/rpc";
 import { generateOpenApiDocument, type OpenAPIObject } from "trpc-to-openapi";
 import { appRouter } from "../../routers/index.js";
+import type { PortalMeta } from "../../trpc.js";
 import { CONTRACT_VERSION } from "../contractVersion/index.js";
 import { httpStatusPhrase } from "../httpStatusPhrase/index.js";
 import { REST_ERROR_REASONS } from "../restErrorReason/index.js";
@@ -110,6 +111,29 @@ function errorEnvelopeSchema(trpcCode: string): SchemaObject {
   };
 }
 
+/**
+ * The generator documents every success as 200. Moves that response of each
+ * procedure with `meta.successStatus` to its status.
+ */
+export function applySuccessStatuses(doc: OpenAPIObject, router: AnyRouter): void {
+  const procedures = router._def.procedures as Record<string, AnyProcedure>;
+  for (const procedure of Object.values(procedures)) {
+    const meta = procedure._def.meta as PortalMeta | undefined;
+    if (!meta?.openapi || meta.successStatus === undefined || meta.successStatus === 200) continue;
+
+    const operation = (doc.paths?.[meta.openapi.path] as Record<string, unknown> | undefined)?.[
+      meta.openapi.method.toLowerCase()
+    ] as { responses?: Record<string, unknown> } | undefined;
+    const responses = operation?.responses;
+    if (!responses || !("200" in responses)) {
+      throw new Error(`${meta.openapi.method} ${meta.openapi.path} has successStatus but no generated 200 response`);
+    }
+    // Rebuilt so the success response stays first.
+    const { "200": success, ...rest } = responses;
+    operation.responses = { [String(meta.successStatus)]: success, ...rest };
+  }
+}
+
 export interface OpenApiFragment {
   paths: PathsObject;
   components: { schemas: Record<string, SchemaObject> };
@@ -120,6 +144,7 @@ export const ROUTES_WITHOUT_PROCEDURE_FILE = "openapi.routes-without-procedure.j
 export function buildOpenApiDocument(fragment: OpenApiFragment): OpenAPIObject {
   const doc = generateOpenApiDocument(appRouter, OPENAPI_DOCUMENT_OPTIONS);
   rewriteErrorEnvelopeSchemas(doc);
+  applySuccessStatuses(doc, appRouter);
 
   const schemas: Record<string, SchemaOrReference> = { ...doc.components?.schemas };
   // sendRestError keeps any tRPC code (apps/server/src/config/rest-errors.ts).

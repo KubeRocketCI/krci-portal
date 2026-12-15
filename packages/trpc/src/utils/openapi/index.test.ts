@@ -1,9 +1,12 @@
 import { describe, it, expect } from "vitest";
+import { initTRPC } from "@trpc/server";
 import { generateOpenApiDocument, type OpenAPIObject } from "trpc-to-openapi";
-import { BUILD_MANAGED_PARAM_NAMES } from "@my-project/shared";
+import { BUILD_MANAGED_PARAM_NAMES, z } from "@my-project/shared";
 import { appRouter } from "../../routers/index.js";
+import type { PortalMeta } from "../../trpc.js";
 import { REST_ERROR_REASONS } from "../restErrorReason/index.js";
 import {
+  applySuccessStatuses,
   buildOpenApiDocument,
   OPENAPI_DOCUMENT_OPTIONS,
   rewriteErrorEnvelopeSchemas,
@@ -135,6 +138,44 @@ describe("rewriteErrorEnvelopeSchemas", () => {
   });
 });
 
+describe("applySuccessStatuses", () => {
+  const toy = initTRPC.meta<PortalMeta>().create();
+  const toyRouter = toy.router({
+    gadgets: toy.router({
+      create: toy.procedure
+        .meta({ openapi: { method: "POST", path: "/gadgets/{kind}" }, successStatus: 201 })
+        .input(z.object({ kind: z.string(), name: z.string() }))
+        .output(z.object({ name: z.string() }))
+        .mutation(({ input }) => ({ name: input.name })),
+      list: toy.procedure
+        .meta({ openapi: { method: "GET", path: "/gadgets" } })
+        .input(z.void())
+        .output(z.array(z.string()))
+        .query(() => []),
+    }),
+  });
+  const generateToy = () => generateOpenApiDocument(toyRouter, { title: "toy", version: "1.0.0", baseUrl: "/rest" });
+
+  it("moves the generated 200 response of the operation to its status and keeps its content", () => {
+    const doc = generateToy();
+    const original = doc.paths?.["/gadgets/{kind}"]?.post?.responses?.["200"];
+
+    applySuccessStatuses(doc, toyRouter);
+
+    const responses = doc.paths?.["/gadgets/{kind}"]?.post?.responses ?? {};
+    expect(responses["200"]).toBeUndefined();
+    expect(responses["201"]).toEqual(original);
+  });
+
+  it("leaves a procedure without successStatus on 200", () => {
+    const doc = generateToy();
+
+    applySuccessStatuses(doc, toyRouter);
+
+    expect(Object.keys(doc.paths?.["/gadgets"]?.get?.responses ?? {})).toContain("200");
+  });
+});
+
 const EMPTY_FRAGMENT: OpenApiFragment = { paths: {}, components: { schemas: {} } };
 
 describe("buildOpenApiDocument", () => {
@@ -217,6 +258,15 @@ describe("buildOpenApiDocument", () => {
     );
   });
 
+  it("shows the generated success response of a procedure with meta.successStatus under that status", () => {
+    const doc = buildOpenApiDocument(EMPTY_FRAGMENT);
+    const statuses = (method: "get" | "post") =>
+      Object.keys(doc.paths?.["/v1/pipelineruns"]?.[method]?.responses ?? {});
+
+    expect(statuses("post")).toEqual(["201", "400", "401", "403", "404", "500"]);
+    expect(statuses("get")).toContain("200");
+  });
+
   it("lists paths and schemas by name", () => {
     const doc = buildOpenApiDocument(fragmentWith("/v1/a-first", "#/components/schemas/WidgetList"));
     const pathNames = Object.keys(doc.paths ?? {});
@@ -251,7 +301,9 @@ describe("generated document", () => {
       Object.keys(doc.paths?.[path]?.[method]?.responses ?? {});
 
     expect(statuses("/v1/pipelineruns/build")).toEqual(["200", "400", "401", "403", "404", "409", "500"]);
-    expect(statuses("/v1/pipelineruns/start")).toEqual(["200", "400", "401", "403", "404", "500"]);
+    expect(
+      Object.keys(buildOpenApiDocument(EMPTY_FRAGMENT).paths?.["/v1/pipelineruns"]?.post?.responses ?? {})
+    ).toEqual(["201", "400", "401", "403", "404", "500"]);
     expect(statuses("/v1/pipelineruns/{name}", "patch")).toEqual(["200", "400", "401", "500"]);
   });
 
@@ -474,12 +526,13 @@ describe("generated document", () => {
   }
 
   it.each([
-    ["build", "/v1/pipelineruns/build", "post"],
-    ["start", "/v1/pipelineruns/start", "post"],
-    ["stop", "/v1/pipelineruns/{name}", "patch"],
-  ] as const)("the %s response has no closed object", (operation, path, method) => {
-    const response = generate().paths?.[path]?.[method]?.responses?.["200"];
+    ["build", "/v1/pipelineruns/build", "post", "200"],
+    ["start", "/v1/pipelineruns", "post", "201"],
+    ["stop", "/v1/pipelineruns/{name}", "patch", "200"],
+  ] as const)("the %s response has no closed object", (operation, path, method, status) => {
+    const response = buildOpenApiDocument(EMPTY_FRAGMENT).paths?.[path]?.[method]?.responses?.[status];
 
+    expect(response).toBeDefined();
     expect(closedObjects(response, operation)).toEqual([]);
   });
 });

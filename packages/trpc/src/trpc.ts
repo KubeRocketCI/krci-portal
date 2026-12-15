@@ -32,7 +32,13 @@ export function formatError({
   };
 }
 
-export const t = initTRPC.context<TRPCContext>().meta<OpenApiMeta>().create({
+/**
+ * `successStatus`: HTTP status of the REST answer of the route; default 200.
+ * `registerProcedureRoute` sets it on the reply, `buildOpenApiDocument` moves the generated 200 response to it.
+ */
+export type PortalMeta = OpenApiMeta & { successStatus?: 200 | 201 | 202 };
+
+export const t = initTRPC.context<TRPCContext>().meta<PortalMeta>().create({
   errorFormatter: formatError,
 });
 

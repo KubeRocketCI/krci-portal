@@ -5,7 +5,7 @@ import type { OpenApiMeta } from "trpc-to-openapi";
 import { z } from "zod";
 import { registerProcedureRoute } from "./procedureRoute.js";
 
-const t = initTRPC.meta<OpenApiMeta>().create();
+const t = initTRPC.meta<OpenApiMeta & { successStatus?: number }>().create();
 
 const testRouter = t.router({
   widgets: t.router({
@@ -38,6 +38,24 @@ const testRouter = t.router({
         });
       }),
   }),
+  gadgets: t.router({
+    create: t.procedure
+      .meta({
+        openapi: { method: "POST", path: "/v1/gadgets" },
+        successStatus: 201,
+      })
+      .input(z.object({ name: z.string() }))
+      .mutation(({ input }) => input),
+    clash: t.procedure
+      .meta({
+        openapi: { method: "POST", path: "/v1/gadgets-clash" },
+        successStatus: 201,
+      })
+      .input(z.object({ name: z.string() }))
+      .mutation(() => {
+        throw new TRPCError({ code: "CONFLICT", message: "gadget exists" });
+      }),
+  }),
   ping: t.procedure
     .meta({ openapi: { method: "GET", path: "/v1/ping" } })
     .input(z.void())
@@ -59,6 +77,8 @@ beforeAll(async () => {
     "widgets.get",
     "widgets.create",
     "widgets.busy",
+    "gadgets.create",
+    "gadgets.clash",
     "ping",
     "search",
   ] as const) {
@@ -80,6 +100,33 @@ describe("registerProcedureRoute", () => {
     expect(app.hasRoute({ method: "GET", url: "/rest/v1/widgets/:name" })).toBe(
       true
     );
+  });
+
+  it("answers a route with a successStatus in its meta with that status, and other routes with 200", async () => {
+    const created = await app.inject({
+      method: "POST",
+      url: "/rest/v1/gadgets",
+      payload: { name: "g1" },
+    });
+    const plain = await app.inject({
+      method: "POST",
+      url: "/rest/v1/widgets/w1",
+      payload: { name: "n", count: 1 },
+    });
+
+    expect(created.statusCode).toBe(201);
+    expect(created.json()).toEqual({ name: "g1" });
+    expect(plain.statusCode).toBe(200);
+  });
+
+  it("keeps the error status of a route with a successStatus", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/rest/v1/gadgets-clash",
+      payload: { name: "g1" },
+    });
+
+    expect(res.statusCode).toBe(409);
   });
 
   it("converts query values to the types of the input schema and drops empty values", async () => {

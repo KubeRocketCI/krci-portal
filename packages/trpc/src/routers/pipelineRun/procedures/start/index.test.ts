@@ -86,8 +86,8 @@ describe("pipelineRun.start", () => {
 
     expect(result.kind).toBe("created");
     if (result.kind !== "created") throw new Error("expected created");
-    expect(result.row.name).toBe("foo-build-run-x9k2p");
-    expect(result.row.type).toBe("build");
+    expect(result.pipelineRun.name).toBe("foo-build-run-x9k2p");
+    expect(result.pipelineRun.type).toBe("build");
   });
 
   describe("namespace of the request", () => {
@@ -147,7 +147,7 @@ describe("pipelineRun.start", () => {
     });
   });
 
-  it("the answer of a created run holds the row and the PipelineRun object with the Portal link", async () => {
+  it("the answer of a created run holds the PipelineRun object with the Portal link and no row", async () => {
     vi.stubEnv("DEFAULT_CLUSTER_NAME", "main");
     mockK8sClientInstance.getResource.mockResolvedValueOnce(minimalPipeline);
     mockK8sClientInstance.createResource.mockResolvedValueOnce(minimalCreatedPipelineRun);
@@ -157,16 +157,6 @@ describe("pipelineRun.start", () => {
 
     expect(result).toEqual({
       kind: "created",
-      row: {
-        name: "foo-build-run-x9k2p",
-        status: "Pending",
-        project: "",
-        pr: "",
-        author: "",
-        type: "build",
-        started: "",
-        duration: "",
-      },
       pipelineRun: {
         name: "foo-build-run-x9k2p",
         namespace: "edp",
@@ -311,7 +301,7 @@ describe("pipelineRun.start", () => {
 
     expect(result.kind).toBe("created");
     if (result.kind !== "created") throw new Error("expected created");
-    expect(result.row.name).toBe("foo-build-run-7zxQ4");
+    expect(result.pipelineRun.name).toBe("foo-build-run-7zxQ4");
   });
 
   it("uninitialized K8s client — throws INTERNAL_SERVER_ERROR before any K8s call", async () => {

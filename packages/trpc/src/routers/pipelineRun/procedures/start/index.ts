@@ -7,7 +7,7 @@ import {
   z,
 } from "@my-project/shared";
 import { optionalNamespaceSchema } from "../../../../schemas/pipelineRunNamespace.js";
-import { startOutputSchema, type StartOutput } from "../../../../schemas/pipelineRunStartOutput.js";
+import { startRunOutputSchema, type StartRunOutput } from "../../../../schemas/pipelineRunStartOutput.js";
 import { TRPCError } from "@trpc/server";
 import { K8sClient } from "../../../../clients/k8s/index.js";
 import { createLiveRun } from "../../../../facades/pipelineRun/liveStore.js";
@@ -15,7 +15,7 @@ import { toPipelineRunObject } from "../../../../facades/pipelineRun/object.js";
 import { ERROR_K8S_CLIENT_NOT_INITIALIZED } from "../../../k8s/errors/index.js";
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
 import { tektonInputSchemas } from "../../../../schemas/tektonInput.js";
-import { getTriggerTemplateLabel, prepareStartDraft, projectPipelineRunRow } from "../../helpers.js";
+import { getTriggerTemplateLabel, prepareStartDraft } from "../../helpers.js";
 import { getResourceOrThrowNotFound } from "../../lookup.js";
 import { namespaceOrDefault } from "../../defaultNamespace.js";
 import { validationCause } from "../../../../utils/restErrorReason/index.js";
@@ -34,19 +34,23 @@ export const pipelineRunStartProcedure = protectedProcedure
   .meta({
     openapi: {
       method: "POST",
-      path: "/v1/pipelineruns/start",
+      path: "/v1/pipelineruns",
       protect: true,
       tags: ["pipelinerun"],
       summary: "Start a PipelineRun of a Pipeline",
+      description:
+        "Answers 201 with `kind` `created` and the new run in `pipelineRun`. " +
+        "With `dryRun` true nothing is created and the answer is also 201, with `kind` `dryRun` and the rendered `manifest`.",
       // Statuses this procedure raises itself; K8s API failures pass through
       // handleK8sError with their own status and are not listed.
       // trpc-to-openapi's POST default omits 404.
       errorResponses: [400, 401, 403, 404, 500],
     },
+    successStatus: 201,
   })
   .input(startInputSchema)
-  .output(startOutputSchema)
-  .mutation(async ({ input, ctx }): Promise<StartOutput> => {
+  .output(startRunOutputSchema)
+  .mutation(async ({ input, ctx }): Promise<StartRunOutput> => {
     const namespace = namespaceOrDefault(input.namespace, ctx);
     const k8sClient = new K8sClient(ctx.session);
 
@@ -103,7 +107,6 @@ export const pipelineRunStartProcedure = protectedProcedure
 
     return {
       kind: "created",
-      row: projectPipelineRunRow(created),
       pipelineRun: toPipelineRunObject(created, "live", ctx.portalUrl),
     };
   });
