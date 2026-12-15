@@ -150,6 +150,10 @@ _Avoid_: Codebase (the Kubernetes resource name only), repository, application, 
 A Git branch of a Project that KubeRocketCI builds: one CodebaseBranch resource, identified by its Project and its Git branch name. The name of the resource does not identify it.
 _Avoid_: CodebaseBranch (the Kubernetes resource name only), codebase branch, ref
 
+**Default Branch**:
+The Branch of a Project whose Git branch name is `spec.defaultBranch` of its Project.
+_Avoid_: main branch, first Branch, base branch
+
 **Stale Branch**:
 A Branch whose Git branch the codebase operator did not find in the Git repository at its last check: the `Stale` condition is True, or the Branch has the label `app.edp.epam.com/stale` and no `Stale` condition. The default Branch of a Project is never stale: the operator does not check it. A build of a stale Branch does not start.
 _Avoid_: deleted branch, orphan branch
