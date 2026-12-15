@@ -1380,6 +1380,20 @@ describe("PATCH /rest/v1/pipelineruns/{name}", () => {
     );
   });
 
+  it("stops a run whose name has a dot and answers that name", async () => {
+    const dotted = "build-my-app-release-0.4-x9k2p";
+    cluster.add({ ...REVIEW_RUN_IN_PROGRESS, name: dotted });
+
+    const res = await stop(dotted);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      namespace: "team-a",
+      name: dotted,
+      result: "stopping",
+    });
+  });
+
   it("answers skipped with already_stopping for a run that winds down a stop", async () => {
     cluster.add({
       ...REVIEW_RUN_IN_PROGRESS,

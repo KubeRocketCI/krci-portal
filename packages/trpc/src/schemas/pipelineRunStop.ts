@@ -9,7 +9,7 @@ import { tektonInputSchemas } from "./tektonInput.js";
 
 const pipelineRunRefSchema = z.object({
   namespace: tektonInputSchemas.namespace,
-  name: tektonInputSchemas.k8sName,
+  name: tektonInputSchemas.k8sSubdomainName,
 });
 
 const pipelineRunStopRefSchema = pipelineRunRefSchema.extend({ namespace: optionalNamespaceSchema }).strict();
