@@ -255,6 +255,15 @@ describe("generated document", () => {
     expect(statuses("/v1/pipelineruns/{name}", "patch")).toEqual(["200", "400", "401", "500"]);
   });
 
+  it("declares the Dependency-Track statuses on the SCA list and summary routes", () => {
+    const doc = generate();
+    const statuses = (path: string) => Object.keys(doc.paths?.[path]?.get?.responses ?? {}).sort();
+    const all = ["200", "400", "401", "500", "502", "503", "504"];
+
+    expect(statuses("/v1/sca/projects")).toEqual(all);
+    expect(statuses("/v1/projects/{project}/branches/{branch}/sca")).toEqual(all);
+  });
+
   it("carries the managed param names on the build input's params schema", () => {
     const paramsSchema = buildOperation(generate()).requestBody.content["application/json"].schema.properties.params;
 

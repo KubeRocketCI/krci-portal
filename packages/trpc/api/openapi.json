@@ -3587,6 +3587,239 @@
         }
       }
     },
+    "/v1/projects/{project}/branches/{branch}/sca": {
+      "get": {
+        "operationId": "sca-get",
+        "summary": "Read the Dependency-Track project and the latest metrics of a Branch",
+        "description": "The route does not read Kubernetes: a Project or a Branch that does not exist gives the status `NONE`, as a Branch with no Dependency-Track project. 502: Dependency-Track answered with an error. 503: the integration is not configured, or Dependency-Track is unreachable. 504: Dependency-Track timed out.",
+        "tags": [
+          "sca"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$",
+              "minLength": 1,
+              "maxLength": 253
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "branch",
+            "description": "The Git branch name. Send each slash as `%2F`.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 253,
+              "description": "The Git branch name. Send each slash as `%2F`."
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "OK",
+                        "NONE"
+                      ],
+                      "description": "`NONE`: Dependency-Track has no project for the Branch."
+                    },
+                    "project": {
+                      "type": "object",
+                      "properties": {
+                        "uuid": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "The name of the Project."
+                        },
+                        "version": {
+                          "type": "string",
+                          "description": "The Git branch name of the Branch."
+                        },
+                        "classifier": {
+                          "type": "string"
+                        },
+                        "active": {
+                          "type": "boolean"
+                        },
+                        "isLatest": {
+                          "type": "boolean"
+                        },
+                        "lastBomImport": {
+                          "type": "integer",
+                          "description": "Unix time in milliseconds."
+                        },
+                        "lastBomImportFormat": {
+                          "type": "string"
+                        },
+                        "lastVulnerabilityAnalysis": {
+                          "type": "integer",
+                          "description": "Unix time in milliseconds."
+                        },
+                        "riskScore": {
+                          "type": "number"
+                        },
+                        "metrics": {
+                          "type": "object",
+                          "properties": {
+                            "critical": {
+                              "type": "integer"
+                            },
+                            "high": {
+                              "type": "integer"
+                            },
+                            "medium": {
+                              "type": "integer"
+                            },
+                            "low": {
+                              "type": "integer"
+                            },
+                            "unassigned": {
+                              "type": "integer"
+                            },
+                            "vulnerabilities": {
+                              "type": "integer"
+                            },
+                            "components": {
+                              "type": "integer"
+                            },
+                            "vulnerableComponents": {
+                              "type": "integer"
+                            }
+                          },
+                          "additionalProperties": true,
+                          "description": "Vulnerability counts of a Dependency-Track project."
+                        }
+                      },
+                      "required": [
+                        "uuid",
+                        "name",
+                        "version"
+                      ],
+                      "additionalProperties": true,
+                      "description": "Absent with the status `NONE`."
+                    },
+                    "metrics": {
+                      "type": "object",
+                      "properties": {
+                        "critical": {
+                          "type": "integer"
+                        },
+                        "high": {
+                          "type": "integer"
+                        },
+                        "medium": {
+                          "type": "integer"
+                        },
+                        "low": {
+                          "type": "integer"
+                        },
+                        "unassigned": {
+                          "type": "integer"
+                        },
+                        "vulnerabilities": {
+                          "type": "integer"
+                        },
+                        "components": {
+                          "type": "integer"
+                        },
+                        "vulnerableComponents": {
+                          "type": "integer"
+                        }
+                      },
+                      "additionalProperties": true,
+                      "description": "The latest snapshot of the project metrics. Absent with the status `NONE`, or with no snapshot."
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_REQUEST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization not provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad gateway",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_GATEWAY"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.SERVICE_UNAVAILABLE"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Gateway timeout",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.GATEWAY_TIMEOUT"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/resources/get": {
       "post": {
         "operationId": "k8s-get",
@@ -4358,150 +4591,14 @@
         }
       }
     },
-    "/v1/sca/get": {
-      "get": {
-        "operationId": "sca-get",
-        "tags": [
-          "sca"
-        ],
-        "description": "Return Dep-Track project overview for `(codebase, branch)`. When `branch` is omitted, the Portal resolves `Codebase.spec.defaultBranch` from the Kubernetes API and uses that value. A missing Codebase CR or empty `spec.defaultBranch` yields 404; a missing Dep-Track project yields 200 with `{ status: \"NONE\" }`. Authentication required. Upstream failures: 502 unreachable, 503 unconfigured.",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "in": "query",
-            "name": "codebase",
-            "schema": {
-              "type": "string"
-            },
-            "required": true
-          },
-          {
-            "in": "query",
-            "name": "branch",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SCAGetResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input data",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/error.BAD_REQUEST"
-                    },
-                    {
-                      "$ref": "#/components/schemas/PlainError"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authorization not provided",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "No permission to read the Codebase",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/error.FORBIDDEN"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Codebase not found or default branch missing",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/error.NOT_FOUND"
-                    },
-                    {
-                      "$ref": "#/components/schemas/ScaBranchResolutionError"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "Dependency-Track returned an error response; REST error envelope with code BAD_GATEWAY",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/error.BAD_GATEWAY"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Dependency-Track integration not configured, or Dependency-Track unreachable; REST error envelope with code SERVICE_UNAVAILABLE",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/error.SERVICE_UNAVAILABLE"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "Dependency-Track request timed out; REST error envelope with code GATEWAY_TIMEOUT",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/error.GATEWAY_TIMEOUT"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/sca/list": {
+    "/v1/sca/projects": {
       "get": {
         "operationId": "sca-list",
+        "summary": "List the Dependency-Track projects, paged by number",
+        "description": "An empty Dependency-Track portfolio gives `items: []` and `totalCount: 0`. 502: Dependency-Track answered with an error. 503: the integration is not configured, or Dependency-Track is unreachable. 504: Dependency-Track timed out.",
         "tags": [
           "sca"
         ],
-        "description": "List Dependency-Track projects known to the Portal. Returns `{ items, totalCount }` envelope; an empty Dep-Track portfolio yields `items: []` with `totalCount: 0`. Authentication required (401 when the session/bearer token is missing). Upstream failures: 502 Bad Gateway when the Dep-Track instance is unreachable, 503 Service Unavailable when the Portal's DEPENDENCY_TRACK_URL / DEPENDENCY_TRACK_API_KEY environment is unset.",
         "security": [
           {
             "bearerAuth": []
@@ -4511,17 +4608,23 @@
           {
             "in": "query",
             "name": "pageNumber",
+            "description": "The page, counted from 1. Default 1.",
             "schema": {
               "type": "integer",
-              "minimum": 1
+              "minimum": 1,
+              "default": 1,
+              "description": "The page, counted from 1. Default 1."
             }
           },
           {
             "in": "query",
             "name": "pageSize",
+            "description": "The items of a page. Default 25. A value above 100 is lowered to 100.",
             "schema": {
               "type": "integer",
-              "minimum": 1
+              "minimum": 1,
+              "default": 25,
+              "description": "The items of a page. Default 25. A value above 100 is lowered to 100."
             }
           },
           {
@@ -4534,23 +4637,21 @@
           {
             "in": "query",
             "name": "onlyRoot",
+            "description": "Skip child projects. Default true.",
             "schema": {
-              "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
+              "type": "boolean",
+              "default": true,
+              "description": "Skip child projects. Default true."
             }
           },
           {
             "in": "query",
             "name": "excludeInactive",
+            "description": "Skip inactive projects. Default true.",
             "schema": {
-              "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
+              "type": "boolean",
+              "default": true,
+              "description": "Skip inactive projects. Default true."
             }
           }
         ],
@@ -4560,7 +4661,96 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SCAListResponse"
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "uuid": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "The name of the Project."
+                          },
+                          "version": {
+                            "type": "string",
+                            "description": "The Git branch name of the Branch."
+                          },
+                          "classifier": {
+                            "type": "string"
+                          },
+                          "active": {
+                            "type": "boolean"
+                          },
+                          "isLatest": {
+                            "type": "boolean"
+                          },
+                          "lastBomImport": {
+                            "type": "integer",
+                            "description": "Unix time in milliseconds."
+                          },
+                          "lastBomImportFormat": {
+                            "type": "string"
+                          },
+                          "lastVulnerabilityAnalysis": {
+                            "type": "integer",
+                            "description": "Unix time in milliseconds."
+                          },
+                          "riskScore": {
+                            "type": "number"
+                          },
+                          "metrics": {
+                            "type": "object",
+                            "properties": {
+                              "critical": {
+                                "type": "integer"
+                              },
+                              "high": {
+                                "type": "integer"
+                              },
+                              "medium": {
+                                "type": "integer"
+                              },
+                              "low": {
+                                "type": "integer"
+                              },
+                              "unassigned": {
+                                "type": "integer"
+                              },
+                              "vulnerabilities": {
+                                "type": "integer"
+                              },
+                              "components": {
+                                "type": "integer"
+                              },
+                              "vulnerableComponents": {
+                                "type": "integer"
+                              }
+                            },
+                            "additionalProperties": true,
+                            "description": "Vulnerability counts of a Dependency-Track project."
+                          }
+                        },
+                        "required": [
+                          "uuid",
+                          "name",
+                          "version"
+                        ],
+                        "additionalProperties": true
+                      }
+                    },
+                    "totalCount": {
+                      "type": "integer",
+                      "description": "The projects of all pages."
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "totalCount"
+                  ]
                 }
               }
             }
@@ -4570,14 +4760,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/error.BAD_REQUEST"
-                    },
-                    {
-                      "$ref": "#/components/schemas/PlainError"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/error.BAD_REQUEST"
                 }
               }
             }
@@ -4603,7 +4786,7 @@
             }
           },
           "502": {
-            "description": "Dependency-Track returned an error response; REST error envelope with code BAD_GATEWAY",
+            "description": "Bad gateway",
             "content": {
               "application/json": {
                 "schema": {
@@ -4613,7 +4796,7 @@
             }
           },
           "503": {
-            "description": "Dependency-Track integration not configured, or Dependency-Track unreachable; REST error envelope with code SERVICE_UNAVAILABLE",
+            "description": "Service unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -4623,7 +4806,7 @@
             }
           },
           "504": {
-            "description": "Dependency-Track request timed out; REST error envelope with code GATEWAY_TIMEOUT",
+            "description": "Gateway timeout",
             "content": {
               "application/json": {
                 "schema": {
@@ -5534,46 +5717,6 @@
           "truncated"
         ]
       },
-      "SCAGetResponse": {
-        "type": "object",
-        "description": "Either `{ status: \"OK\", project, metrics }` or `{ status: \"NONE\" }` when the codebase has no Dep-Track binding.",
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "OK",
-              "NONE"
-            ]
-          },
-          "project": {
-            "$ref": "#/components/schemas/SCAProject"
-          },
-          "metrics": {
-            "$ref": "#/components/schemas/SCAMetrics"
-          }
-        },
-        "required": [
-          "status"
-        ]
-      },
-      "SCAListResponse": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SCAProject"
-            }
-          },
-          "totalCount": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "items",
-          "totalCount"
-        ]
-      },
       "SCAMetrics": {
         "type": "object",
         "description": "Vulnerability-count metrics for a project or component.",
@@ -5603,51 +5746,6 @@
             "type": "integer"
           }
         }
-      },
-      "SCAProject": {
-        "type": "object",
-        "properties": {
-          "uuid": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "version": {
-            "type": "string"
-          },
-          "classifier": {
-            "type": "string"
-          },
-          "active": {
-            "type": "boolean"
-          },
-          "isLatest": {
-            "type": "boolean"
-          },
-          "lastBomImport": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "lastBomImportFormat": {
-            "type": "string"
-          },
-          "lastVulnerabilityAnalysis": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "riskScore": {
-            "type": "number"
-          },
-          "metrics": {
-            "$ref": "#/components/schemas/SCAMetrics"
-          }
-        },
-        "required": [
-          "uuid",
-          "name",
-          "version"
-        ]
       },
       "ScaBranchResolutionError": {
         "type": "object",

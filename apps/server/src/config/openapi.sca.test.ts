@@ -1,8 +1,7 @@
-// Integration tests for the four SCA REST routes registered by registerOpenApi:
-//   GET /rest/v1/sca/list
-//   GET /rest/v1/sca/get
+// Integration tests for the SCA REST routes that registerOpenApi writes by hand:
 //   GET /rest/v1/sca/components
 //   GET /rest/v1/sca/findings
+// and the SonarQube get route (upstream failures).
 //
 // Mocking strategy: `@my-project/trpc` is mocked at module level so that
 // `createCaller` returns a stub caller whose individual procedure methods can
@@ -12,12 +11,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Fastify, { type FastifyInstance } from "fastify";
 import { TRPCError } from "@trpc/server";
-import {
-  HttpNetworkError,
-  HttpNotConfiguredError,
-  HttpStatusError,
-  HttpTimeoutError,
-} from "@my-project/trpc";
+import { HttpNotConfiguredError, HttpStatusError } from "@my-project/trpc";
 import { createRegisterOpenApiOptions } from "./__fixtures__/registerOpenApiOptions.js";
 import { SCA_PAGE_SIZE_MAX_PAGES } from "./sca-helpers.js";
 
@@ -32,7 +26,6 @@ import { SCA_PAGE_SIZE_MAX_PAGES } from "./sca-helpers.js";
 
 const stubCaller = vi.hoisted(() => ({
   dependencyTrack: {
-    getProjects: vi.fn(),
     getProjectByNameAndVersion: vi.fn(),
     getProjectMetrics: vi.fn(),
     getComponents: vi.fn(),
@@ -124,161 +117,6 @@ function makeFinding(severity: string, name: string, vulnId: string) {
 // Tests
 // ---------------------------------------------------------------------------
 
-describe("GET /rest/v1/sca/list", () => {
-  let app: FastifyInstance;
-
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    resetStubCaller();
-    app = buildFastify();
-    await app.ready();
-  });
-
-  afterEach(async () => {
-    await app.close();
-  });
-
-  it("happy path — returns items and totalCount from caller", async () => {
-    stubCaller.dependencyTrack.getProjects.mockResolvedValue({
-      projects: [MOCK_PROJECT],
-      totalCount: 1,
-    });
-
-    const res = await app.inject({
-      method: "GET",
-      url: "/rest/v1/sca/list",
-    });
-
-    expect(res.statusCode).toBe(200);
-    const body = res.json<{ items: unknown[]; totalCount: number }>();
-    expect(body.items).toHaveLength(1);
-    expect(body.totalCount).toBe(1);
-    expect(body.items[0]).toMatchObject({ uuid: MOCK_PROJECT.uuid });
-  });
-
-  it("returns 400 when pageNumber is not a positive integer", async () => {
-    const res = await app.inject({
-      method: "GET",
-      url: "/rest/v1/sca/list?pageNumber=abc",
-    });
-
-    expect(res.statusCode).toBe(400);
-    const body = res.json<{ error: string }>();
-    expect(body.error).toMatch(/pageNumber/);
-  });
-});
-
-describe("GET /rest/v1/sca/get", () => {
-  let app: FastifyInstance;
-
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    resetStubCaller();
-    app = buildFastify();
-    await app.ready();
-  });
-
-  afterEach(async () => {
-    await app.close();
-  });
-
-  it("happy path — returns project and latest metrics snapshot", async () => {
-    // k8s.get resolves branch from codebase CR
-    stubCaller.k8s.get.mockResolvedValue({
-      spec: { defaultBranch: "main" },
-    });
-    stubCaller.dependencyTrack.getProjectByNameAndVersion.mockResolvedValue(
-      MOCK_PROJECT
-    );
-    stubCaller.dependencyTrack.getProjectMetrics.mockResolvedValue([
-      { critical: 0, high: 0 },
-      { critical: 1, high: 2 },
-    ]);
-
-    const res = await app.inject({
-      method: "GET",
-      url: "/rest/v1/sca/get?codebase=my-service",
-    });
-
-    expect(res.statusCode).toBe(200);
-    const body = res.json<{
-      status: string;
-      project: { uuid: string };
-      metrics: unknown;
-    }>();
-    expect(body.status).toBe("OK");
-    expect(body.project.uuid).toBe(MOCK_PROJECT.uuid);
-    // latestMetricsSnapshot returns the last element of the series
-    expect(body.metrics).toEqual({ critical: 1, high: 2 });
-  });
-
-  it("returns 200 NONE when Dependency-Track has no project", async () => {
-    stubCaller.dependencyTrack.getProjectByNameAndVersion.mockRejectedValue(
-      NO_DEPENDENCY_TRACK_PROJECT
-    );
-
-    const res = await app.inject({
-      method: "GET",
-      url: "/rest/v1/sca/get?codebase=my-service&branch=main",
-    });
-
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ status: "NONE" });
-    expect(stubCaller.dependencyTrack.getProjectMetrics).not.toHaveBeenCalled();
-  });
-
-  it("returns 400 when codebase query param is missing", async () => {
-    const res = await app.inject({
-      method: "GET",
-      url: "/rest/v1/sca/get",
-    });
-
-    expect(res.statusCode).toBe(400);
-    const body = res.json<{ error: string }>();
-    expect(body.error).toMatch(/codebase/);
-  });
-
-  it("returns 503 when Dep-Track is not configured", async () => {
-    stubCaller.dependencyTrack.getProjectByNameAndVersion.mockRejectedValue(
-      new TRPCError({
-        code: "INTERNAL_SERVER_ERROR",
-        message: "DEPENDENCY_TRACK_URL environment variable is not configured",
-        cause: new HttpNotConfiguredError("Dependency-Track"),
-      })
-    );
-
-    const res = await app.inject({
-      method: "GET",
-      url: "/rest/v1/sca/get?codebase=my-service&branch=main",
-    });
-
-    expect(res.statusCode).toBe(503);
-    expect(res.json()).toEqual({
-      error: {
-        code: "SERVICE_UNAVAILABLE",
-        message: "Dependency-Track integration is not configured",
-      },
-    });
-  });
-
-  it("returns 404 when codebase CR does not exist", async () => {
-    stubCaller.k8s.get.mockRejectedValue(
-      new TRPCError({ code: "NOT_FOUND", message: "not found" })
-    );
-
-    const res = await app.inject({
-      method: "GET",
-      url: "/rest/v1/sca/get?codebase=missing-svc",
-    });
-
-    expect(res.statusCode).toBe(404);
-    expect(res.json()).toEqual({
-      reason: "project_not_found",
-      message: "Codebase 'missing-svc' not found",
-    });
-  });
-});
-
 // Planted in every upstream-derived field of the stubbed errors. Must never
 // appear in a response body.
 const SENTINEL = "SENTINEL-LEAK";
@@ -291,108 +129,6 @@ function wrappedByTrpc(cause: unknown): TRPCError {
     cause,
   });
 }
-
-describe("GET /rest/v1/sca/get — upstream failures", () => {
-  let app: FastifyInstance;
-
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    resetStubCaller();
-    app = buildFastify();
-    await app.ready();
-  });
-
-  afterEach(async () => {
-    await app.close();
-  });
-
-  async function getWithFailure(error: unknown) {
-    stubCaller.dependencyTrack.getProjectByNameAndVersion.mockRejectedValue(
-      error
-    );
-    return app.inject({
-      method: "GET",
-      url: "/rest/v1/sca/get?codebase=my-service&branch=main",
-    });
-  }
-
-  it.each([401, 403, 500])(
-    "returns 502 BAD_GATEWAY on an upstream %i",
-    async (status) => {
-      const res = await getWithFailure(
-        wrappedByTrpc(
-          new HttpStatusError({
-            service: "Dependency-Track",
-            url: `https://${SENTINEL}/api/v1/project/lookup`,
-            status,
-            statusText: SENTINEL,
-            body: `{"detail":"${SENTINEL}"}`,
-          })
-        )
-      );
-
-      expect(res.statusCode).toBe(502);
-      expect(res.json()).toEqual({
-        error: { code: "BAD_GATEWAY", message: "Bad Gateway" },
-      });
-      expect(res.body).not.toContain(SENTINEL);
-    }
-  );
-
-  it("returns 503 SERVICE_UNAVAILABLE when Dep-Track is unreachable", async () => {
-    const res = await getWithFailure(
-      wrappedByTrpc(
-        new HttpNetworkError("Dependency-Track", {
-          cause: new TypeError(`fetch failed ${SENTINEL}`),
-        })
-      )
-    );
-
-    expect(res.statusCode).toBe(503);
-    expect(res.json()).toEqual({
-      error: { code: "SERVICE_UNAVAILABLE", message: "Service Unavailable" },
-    });
-    expect(res.body).not.toContain(SENTINEL);
-  });
-
-  it("returns 504 GATEWAY_TIMEOUT when Dep-Track times out", async () => {
-    const res = await getWithFailure(
-      wrappedByTrpc(new HttpTimeoutError("Dependency-Track", 30_000, true))
-    );
-
-    expect(res.statusCode).toBe(504);
-    expect(res.json()).toEqual({
-      error: { code: "GATEWAY_TIMEOUT", message: "Gateway Timeout" },
-    });
-    expect(res.body).not.toContain(SENTINEL);
-  });
-
-  it("keeps 500 for a Portal defect wrapped by tRPC", async () => {
-    const res = await getWithFailure(wrappedByTrpc(new Error(SENTINEL)));
-
-    expect(res.statusCode).toBe(500);
-    expect(res.json()).toEqual({
-      error: {
-        code: "INTERNAL_SERVER_ERROR",
-        message: "Internal Server Error",
-      },
-    });
-    expect(res.body).not.toContain(SENTINEL);
-  });
-
-  it("answers the static 500 envelope for an error that escapes tRPC entirely", async () => {
-    const res = await getWithFailure(new Error(SENTINEL));
-
-    expect(res.statusCode).toBe(500);
-    expect(res.json()).toEqual({
-      error: {
-        code: "INTERNAL_SERVER_ERROR",
-        message: "Internal Server Error",
-      },
-    });
-    expect(res.body).not.toContain(SENTINEL);
-  });
-});
 
 describe("GET /rest/v1/sonar/get — upstream failures", () => {
   let app: FastifyInstance;
