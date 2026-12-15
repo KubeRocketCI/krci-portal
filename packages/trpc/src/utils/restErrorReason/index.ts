@@ -8,7 +8,6 @@ import { z } from "@my-project/shared";
  * `cause.reason` outside this list is dropped. Published in the OpenAPI
  * document as `x-krci-reasons`; the krci CLI keys on these values
  * (`cli/internal/portal/start.go`, `build.go`).
- * The SCA 404 body (`sendResolveBranchFailure`) is not this envelope; its tags are in `ResolvedBranch`.
  */
 export const REST_ERROR_REASONS = [
   "archive_not_configured",
@@ -16,7 +15,6 @@ export const REST_ERROR_REASONS = [
   "branch_ambiguous",
   "branch_not_found",
   "branch_not_ready",
-  "branch_not_specified",
   "branch_stale",
   "build_in_progress",
   "build_pipeline_not_configured",
@@ -86,7 +84,6 @@ const REST_ERROR_PARAMS = {
   branch_ambiguous: z.object({ project: publicName, branch: publicName }).strict(),
   branch_not_found: z.object({ project: publicName, branch: publicName }).strict(),
   branch_not_ready: z.object({ project: publicName, branch: publicName }).strict(),
-  branch_not_specified: z.object({ project: publicName }).strict(),
   branch_stale: z.object({ project: publicName, branch: publicName }).strict(),
   build_in_progress: z.object({ pipelineRun: publicName, namespace: publicName }).strict(),
   build_pipeline_not_configured: z.object({ project: publicName, branch: publicName }).strict(),
@@ -131,8 +128,6 @@ const REST_ERROR_MESSAGES: { [R in RestErrorReason]: (params: RestErrorParams<R>
   branch_not_ready: ({ project, branch }) =>
     `The Branch ${branch} of the Project ${project} is not ready. ` +
     "A build can start when the status of the Branch is created.",
-  branch_not_specified: ({ project }) =>
-    `The Project ${project} has no default Branch. Give the Branch in the request.`,
   branch_stale: ({ project, branch }) =>
     `The codebase operator did not find the Git branch ${branch} in the Git repository of the Project ${project} at its last check. ` +
     "After a push of the Git branch, a build can start at the next check. A restart of the codebase operator starts a check.",
@@ -241,8 +236,6 @@ export function toRestErrorReason(value: unknown): RestErrorReason | undefined {
       return "branch_not_found";
     case "branch_not_ready":
       return "branch_not_ready";
-    case "branch_not_specified":
-      return "branch_not_specified";
     case "branch_stale":
       return "branch_stale";
     case "build_in_progress":

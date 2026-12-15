@@ -22,7 +22,7 @@ afterEach(async () => {
 });
 
 describe("GET /rest/v1/config", () => {
-  it("gives the configuration and the contract version of the committed contract document", async () => {
+  it("gives the configuration and contract version 3.0.0", async () => {
     const response = await app.inject({
       method: "GET",
       url: "/rest/v1/config",
@@ -34,8 +34,19 @@ describe("GET /rest/v1/config", () => {
       defaultNamespace: "team-a",
       sonarWebUrl: "https://sonar.example.com",
       dependencyTrackWebUrl: "https://dt.example.com",
-      contractVersion: readCommittedDocument().info.version,
+      contractVersion: "3.0.0",
     });
+  });
+
+  it("gives the contract version of the committed contract document", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: "/rest/v1/config",
+    });
+
+    expect(response.json<{ contractVersion: string }>().contractVersion).toBe(
+      readCommittedDocument().info.version
+    );
   });
 
   it("gives 401 unauthenticated with the request id to a request with no session and no token", async () => {

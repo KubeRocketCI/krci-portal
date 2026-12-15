@@ -10,7 +10,6 @@ import {
   buildOpenApiDocument,
   OPENAPI_DOCUMENT_OPTIONS,
   rewriteErrorEnvelopeSchemas,
-  type OpenApiFragment,
 } from "./index.js";
 
 interface RewrittenSchema {
@@ -178,8 +177,6 @@ describe("applySuccessStatuses", () => {
   });
 });
 
-const EMPTY_FRAGMENT: OpenApiFragment = { paths: {}, components: { schemas: {} } };
-
 describe("buildOpenApiDocument", () => {
   const schemaTitles = (doc: OpenAPIObject) =>
     Object.fromEntries(
@@ -190,13 +187,13 @@ describe("buildOpenApiDocument", () => {
     );
 
   it("states the contract rule for clients", () => {
-    expect(buildOpenApiDocument(EMPTY_FRAGMENT).info.description).toBe(
+    expect(buildOpenApiDocument().info.description).toBe(
       "Contract rule: a client ignores unknown response fields and accepts an unknown enum value in a response."
     );
   });
 
   it("has an error envelope schema with its HTTP status for each code the REST layer sends", () => {
-    const titles = schemaTitles(buildOpenApiDocument(EMPTY_FRAGMENT));
+    const titles = schemaTitles(buildOpenApiDocument());
 
     expect(titles).toMatchObject({
       "error.BAD_REQUEST": "BAD_REQUEST error envelope (400)",
@@ -215,53 +212,8 @@ describe("buildOpenApiDocument", () => {
     });
   });
 
-  const fragmentWith = (path: string, ref: string): OpenApiFragment => ({
-    paths: {
-      [path]: {
-        get: {
-          operationId: "widgets-list",
-          responses: {
-            "200": { description: "ok", content: { "application/json": { schema: { $ref: ref } } } },
-            "502": {
-              description: "Bad gateway",
-              content: { "application/json": { schema: { $ref: "#/components/schemas/error.BAD_GATEWAY" } } },
-            },
-          },
-        },
-      },
-    },
-    components: { schemas: { WidgetList: { type: "object", properties: { items: { type: "array" } } } } },
-  });
-
-  it("merges the paths and schemas of the fragment", () => {
-    const doc = buildOpenApiDocument(fragmentWith("/v1/widgets/list", "#/components/schemas/WidgetList"));
-
-    expect(doc.paths?.["/v1/widgets/list"]?.get?.operationId).toBe("widgets-list");
-    expect(doc.components?.schemas?.WidgetList).toEqual({ type: "object", properties: { items: { type: "array" } } });
-    expect(doc.paths?.[BUILD_PATH]?.post).toBeDefined();
-  });
-
-  it("rejects a fragment path that a procedure also has", () => {
-    expect(() => buildOpenApiDocument(fragmentWith("/v1/config", "#/components/schemas/WidgetList"))).toThrow(
-      "/v1/config"
-    );
-  });
-
-  it("rejects a fragment schema that the generator also makes", () => {
-    const fragment = fragmentWith("/v1/widgets/list", "#/components/schemas/WidgetList");
-    fragment.components.schemas["error.NOT_FOUND"] = { type: "object" };
-
-    expect(() => buildOpenApiDocument(fragment)).toThrow("error.NOT_FOUND");
-  });
-
-  it("rejects a $ref that does not resolve", () => {
-    expect(() => buildOpenApiDocument(fragmentWith("/v1/widgets/list", "#/components/schemas/Missing"))).toThrow(
-      "#/components/schemas/Missing"
-    );
-  });
-
   it("shows the generated success response of a procedure with meta.successStatus under that status", () => {
-    const doc = buildOpenApiDocument(EMPTY_FRAGMENT);
+    const doc = buildOpenApiDocument();
     const statuses = (method: "get" | "post") =>
       Object.keys(doc.paths?.["/v1/pipelineruns"]?.[method]?.responses ?? {});
 
@@ -270,11 +222,10 @@ describe("buildOpenApiDocument", () => {
   });
 
   it("lists paths and schemas by name", () => {
-    const doc = buildOpenApiDocument(fragmentWith("/v1/a-first", "#/components/schemas/WidgetList"));
+    const doc = buildOpenApiDocument();
     const pathNames = Object.keys(doc.paths ?? {});
     const schemaNames = Object.keys(doc.components?.schemas ?? {});
 
-    expect(pathNames[0]).toBe("/v1/a-first");
     expect(pathNames).toEqual([...pathNames].sort());
     expect(schemaNames).toEqual([...schemaNames].sort());
   });
@@ -302,7 +253,7 @@ describe("generated document", () => {
     const statuses = (path: string, method: "post" | "patch" = "post") =>
       Object.keys(doc.paths?.[path]?.[method]?.responses ?? {});
 
-    expect(Object.keys(buildOpenApiDocument(EMPTY_FRAGMENT).paths?.[BUILD_PATH]?.post?.responses ?? {})).toEqual([
+    expect(Object.keys(buildOpenApiDocument().paths?.[BUILD_PATH]?.post?.responses ?? {})).toEqual([
       "201",
       "400",
       "401",
@@ -311,9 +262,14 @@ describe("generated document", () => {
       "409",
       "500",
     ]);
-    expect(
-      Object.keys(buildOpenApiDocument(EMPTY_FRAGMENT).paths?.["/v1/pipelineruns"]?.post?.responses ?? {})
-    ).toEqual(["201", "400", "401", "403", "404", "500"]);
+    expect(Object.keys(buildOpenApiDocument().paths?.["/v1/pipelineruns"]?.post?.responses ?? {})).toEqual([
+      "201",
+      "400",
+      "401",
+      "403",
+      "404",
+      "500",
+    ]);
     expect(statuses("/v1/pipelineruns/{name}", "patch")).toEqual(["200", "400", "401", "500"]);
   });
 
@@ -434,7 +390,7 @@ describe("generated document", () => {
   });
 
   it("lists the Project, Branch, Deployment and Environment tags in each error schema", () => {
-    const schemas = buildOpenApiDocument(EMPTY_FRAGMENT).components?.schemas ?? {};
+    const schemas = buildOpenApiDocument().components?.schemas ?? {};
     const errorSchemas = Object.entries(schemas).filter(([name]) => name.startsWith("error."));
 
     expect(errorSchemas.length).toBeGreaterThan(0);
@@ -478,7 +434,7 @@ describe("generated document", () => {
   type Schema = Record<string, unknown>;
 
   const createdBuildSchema = () => {
-    const response = buildOpenApiDocument(EMPTY_FRAGMENT).paths?.[BUILD_PATH]?.post?.responses?.["201"] as {
+    const response = buildOpenApiDocument().paths?.[BUILD_PATH]?.post?.responses?.["201"] as {
       content: Record<string, { schema: { oneOf?: Schema[]; anyOf?: Schema[] } }>;
     };
     const { schema } = response.content["application/json"];
@@ -536,7 +492,7 @@ describe("generated document", () => {
     ["start", "/v1/pipelineruns", "post", "201"],
     ["stop", "/v1/pipelineruns/{name}", "patch", "200"],
   ] as const)("the %s response has no closed object", (operation, path, method, status) => {
-    const response = buildOpenApiDocument(EMPTY_FRAGMENT).paths?.[path]?.[method]?.responses?.[status];
+    const response = buildOpenApiDocument().paths?.[path]?.[method]?.responses?.[status];
 
     expect(response).toBeDefined();
     expect(closedObjects(response, operation)).toEqual([]);

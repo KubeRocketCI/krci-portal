@@ -1,15 +1,11 @@
-import fs from "node:fs";
 import {
   appRouter,
   buildOpenApiDocument,
   createCaller,
   createContext,
-  ROUTES_WITHOUT_PROCEDURE_FILE,
   type CustomSession,
-  type OpenApiFragment,
   type RouterInput,
 } from "@my-project/trpc";
-import { fromMonorepoRoot } from "@/paths";
 import type { INotificationsStore, ISessionStore } from "@my-project/shared";
 import { registerProcedureRoute } from "./procedureRoute.js";
 import { sendRestError } from "./rest-errors.js";
@@ -239,19 +235,7 @@ export function registerOpenApi(
   // ---------------------------------------------------------------------------
 
   if (process.env.NODE_ENV !== "production") {
-    const openApiDocument = buildOpenApiDocument(
-      JSON.parse(
-        fs.readFileSync(
-          fromMonorepoRoot(
-            "packages",
-            "trpc",
-            "api",
-            ROUTES_WITHOUT_PROCEDURE_FILE
-          ),
-          "utf8"
-        )
-      ) as OpenApiFragment
-    );
+    const openApiDocument = buildOpenApiDocument();
 
     // `/v1/internal/events` is a raw Fastify route (see `internalEvents.ts`),
     // invisible to trpc-to-openapi, so its document entry is hand-authored.
