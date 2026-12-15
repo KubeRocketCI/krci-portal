@@ -3,11 +3,11 @@ import { TRPCError } from "@trpc/server";
 import { createLiveRun, findBuildInProgress } from "../../../../facades/pipelineRun/liveStore.js";
 import { toPipelineRunObject } from "../../../../facades/pipelineRun/object.js";
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
-import { optionalNamespaceSchema } from "../../../../schemas/pipelineRunNamespace.js";
-import { startOutputSchema, type StartOutput } from "../../../../schemas/pipelineRunStartOutput.js";
+import { branchRefShape } from "../../../../schemas/branch.js";
+import { startRunOutputSchema, type StartRunOutput } from "../../../../schemas/pipelineRunStartOutput.js";
 import { tektonInputSchemas } from "../../../../schemas/tektonInput.js";
 import { getInitializedK8sClient } from "../../../k8s/utils/getInitializedK8sClient/index.js";
-import { mergeDraftParams, projectPipelineRunRow, withGenerateName } from "../../helpers.js";
+import { mergeDraftParams, withGenerateName } from "../../helpers.js";
 import { resolveBuildDraft } from "../../resolveBuild.js";
 import { validationCause } from "../../../../utils/restErrorReason/index.js";
 import type { TRPCContext } from "../../../../context/types.js";
@@ -16,16 +16,9 @@ import { defaultNamespace } from "../../defaultNamespace.js";
 
 const MANAGED_PARAM_NAMES: ReadonlySet<string> = new Set(BUILD_MANAGED_PARAM_NAMES);
 
-/** Each rule of a custom issue is public text: `invalidInputParams` sends it. */
 export const buildInputSchema = z
   .object({
-    namespace: optionalNamespaceSchema,
-    project: tektonInputSchemas.k8sName.describe("Required unless the deprecated `codebase` is given.").optional(),
-    codebase: tektonInputSchemas.k8sName
-      .describe("Deprecated alias of `project`. With the two fields, the values must be equal.")
-      .openapi({ deprecated: true })
-      .optional(),
-    branch: tektonInputSchemas.gitBranchName.optional(),
+    ...branchRefShape,
     // Read by CLI pre-validation to reject a managed --param locally.
     params: z
       .record(tektonInputSchemas.paramName, z.string())
@@ -33,19 +26,7 @@ export const buildInputSchema = z
       .optional(),
     dryRun: z.boolean().optional().default(false),
   })
-  .strict()
-  .superRefine(({ project, codebase }, ctx) => {
-    if (project === undefined && codebase === undefined) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["project"], params: { rule: "is required" } });
-    } else if (project !== undefined && codebase !== undefined && project !== codebase) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["codebase"],
-        params: { rule: "must be equal to project when the two are given" },
-      });
-    }
-  })
-  .transform(({ project, codebase, ...rest }) => ({ ...rest, project: project ?? codebase ?? "" }));
+  .strict();
 
 type BuildInput = z.output<typeof buildInputSchema>;
 
@@ -53,19 +34,23 @@ export const pipelineRunBuildProcedure = protectedProcedure
   .meta({
     openapi: {
       method: "POST",
-      path: "/v1/pipelineruns/build",
+      path: "/v1/projects/{project}/branches/{branch}/builds",
       protect: true,
       tags: ["pipelinerun"],
       summary: "Start a Build run of a Project Branch",
+      description:
+        "Answers 201 with `kind` `created` and the new run in `pipelineRun`. " +
+        "With `dryRun` true nothing is created and the answer is also 201, with `kind` `dryRun` and the rendered `manifest`.",
       // Statuses this procedure raises itself; K8s API failures pass through
       // handleK8sError with their own status and are not listed.
       // trpc-to-openapi's POST default omits 404 and 409.
       errorResponses: [400, 401, 403, 404, 409, 500],
     },
+    successStatus: 201,
   })
   .input(buildInputSchema)
-  .output(startOutputSchema)
-  .mutation(async ({ input, ctx }): Promise<StartOutput> => {
+  .output(startRunOutputSchema)
+  .mutation(async ({ input, ctx }): Promise<StartRunOutput> => {
     try {
       return await build(input, ctx);
     } catch (error) {
@@ -73,11 +58,11 @@ export const pipelineRunBuildProcedure = protectedProcedure
     }
   });
 
-async function build(input: BuildInput, ctx: TRPCContext): Promise<StartOutput> {
+async function build(input: BuildInput, ctx: TRPCContext): Promise<StartRunOutput> {
   const { project } = input;
 
   // Checked before any K8s call. These params are the project identity this
-  // verb resolves; an override would build another codebase or branch with
+  // route resolves; an override would build another codebase or branch with
   // no error. `pipelineRun.start` accepts raw params.
   const managedParam = Object.keys(input.params ?? {}).find((name) => MANAGED_PARAM_NAMES.has(name));
 
@@ -157,7 +142,6 @@ async function build(input: BuildInput, ctx: TRPCContext): Promise<StartOutput> 
 
   return {
     kind: "created",
-    row: projectPipelineRunRow(created),
     pipelineRun: toPipelineRunObject(created, "live", ctx.portalUrl),
   };
 }

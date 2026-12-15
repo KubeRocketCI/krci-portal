@@ -1,27 +1,4 @@
-import {
-  getPipelineRunAnnotation,
-  pipelineLabels,
-  pipelineRunLabels,
-  tektonResultAnnotations,
-  type Pipeline,
-  type PipelineRun,
-  type PipelineRunDraft,
-} from "@my-project/shared";
-import { pipelineRunStatusOf } from "../../facades/pipelineRun/status.js";
-import type { PipelineRunStatus } from "../../schemas/pipelineRunObject.js";
-import { type PipelineRunStartRow } from "../../schemas/pipelineRunStartRow.js";
-
-/** Empty start row. Used in the dry-run path (no live resource exists yet). */
-export const EMPTY_START_ROW: PipelineRunStartRow = {
-  name: "",
-  status: "",
-  project: "",
-  pr: "",
-  author: "",
-  type: "",
-  started: "",
-  duration: "",
-};
+import { pipelineLabels, type Pipeline, type PipelineRunDraft } from "@my-project/shared";
 
 /** Tekton PipelineRun param entry as supplied by the platform's CRD. */
 export interface PipelineParam {
@@ -161,67 +138,6 @@ export function prepareStartDraft(
   metadata.labels = mergeLabels(metadata.labels as Record<string, string | undefined> | undefined, userLabels);
 
   return mergeDraftParams(cloned, userParams) as unknown as PipelineRunDraft;
-}
-
-/** Project a created PipelineRun into the start-procedure row shape. */
-export function projectPipelineRunRow(pr: PipelineRun | undefined | null): PipelineRunStartRow {
-  if (!pr) {
-    return { ...EMPTY_START_ROW };
-  }
-
-  const labels = pr.metadata?.labels ?? {};
-  // Git facts come from the resultAnnotations JSON, as in the portal UI: build runs carry no change-number label.
-  const resultAnnotation = (key: string) => (pr.metadata ? getPipelineRunAnnotation(pr, key) : undefined);
-
-  return {
-    name: pr.metadata?.name ?? "",
-    status: projectStatus(pr),
-    project: labels[pipelineRunLabels.codebase] ?? "",
-    pr: resultAnnotation(tektonResultAnnotations.gitChangeNumber) ?? "",
-    author: resultAnnotation(tektonResultAnnotations.gitAuthor) ?? "",
-    type: labels[pipelineRunLabels.pipelineType] ?? "",
-    started: pr.status?.startTime ?? pr.metadata?.creationTimestamp ?? "",
-    duration: deriveDuration(pr.status?.startTime, pr.status?.completionTime),
-  };
-}
-
-/**
- * The row's wire `status` string. This row is a public OpenAPI contract
- * (`POST /v1/pipelineruns/build`); these strings must not change.
- */
-const START_ROW_STATUS: Record<PipelineRunStatus, string> = {
-  Pending: "Pending",
-  Running: "Running",
-  Cancelling: "Cancelled",
-  Succeeded: "Succeeded",
-  Failed: "Failed",
-  Timeout: "Timeout",
-  Cancelled: "Cancelled",
-  Unknown: "Pending",
-};
-
-function projectStatus(pr: PipelineRun): string {
-  return START_ROW_STATUS[pipelineRunStatusOf(pr)];
-}
-
-/** Compute "Xm Ys" style duration. Empty when start or completion is missing. */
-export function deriveDuration(startTime: string | undefined, completionTime: string | undefined): string {
-  if (!startTime || !completionTime) {
-    return "";
-  }
-
-  const start = Date.parse(startTime);
-  const end = Date.parse(completionTime);
-
-  if (Number.isNaN(start) || Number.isNaN(end) || end < start) {
-    return "";
-  }
-
-  const totalSec = Math.round((end - start) / 1000);
-  const m = Math.floor(totalSec / 60);
-  const s = totalSec % 60;
-
-  return m > 0 ? `${m}m${s}s` : `${s}s`;
 }
 
 /**

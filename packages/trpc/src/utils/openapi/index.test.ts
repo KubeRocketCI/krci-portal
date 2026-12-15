@@ -39,6 +39,8 @@ const makeDoc = (schemas: Record<string, unknown>): DocWithSchemas =>
     components: { schemas },
   }) as DocWithSchemas;
 
+const BUILD_PATH = "/v1/projects/{project}/branches/{branch}/builds";
+
 describe("rewriteErrorEnvelopeSchemas", () => {
   it("rewrites every error.* schema to describe the {error: {code, reason?, message}} envelope", () => {
     const doc = makeDoc({
@@ -236,7 +238,7 @@ describe("buildOpenApiDocument", () => {
 
     expect(doc.paths?.["/v1/widgets/list"]?.get?.operationId).toBe("widgets-list");
     expect(doc.components?.schemas?.WidgetList).toEqual({ type: "object", properties: { items: { type: "array" } } });
-    expect(doc.paths?.["/v1/pipelineruns/build"]?.post).toBeDefined();
+    expect(doc.paths?.[BUILD_PATH]?.post).toBeDefined();
   });
 
   it("rejects a fragment path that a procedure also has", () => {
@@ -289,7 +291,7 @@ describe("generated document", () => {
   }
 
   const buildOperation = (doc: ReturnType<typeof generate>) =>
-    doc.paths?.["/v1/pipelineruns/build"]?.post as unknown as BuildOperation;
+    doc.paths?.[BUILD_PATH]?.post as unknown as BuildOperation;
 
   it("exposes the build operation behind bearerAuth", () => {
     expect(buildOperation(generate()).security).toEqual([{ bearerAuth: [] }]);
@@ -300,7 +302,15 @@ describe("generated document", () => {
     const statuses = (path: string, method: "post" | "patch" = "post") =>
       Object.keys(doc.paths?.[path]?.[method]?.responses ?? {});
 
-    expect(statuses("/v1/pipelineruns/build")).toEqual(["200", "400", "401", "403", "404", "409", "500"]);
+    expect(Object.keys(buildOpenApiDocument(EMPTY_FRAGMENT).paths?.[BUILD_PATH]?.post?.responses ?? {})).toEqual([
+      "201",
+      "400",
+      "401",
+      "403",
+      "404",
+      "409",
+      "500",
+    ]);
     expect(
       Object.keys(buildOpenApiDocument(EMPTY_FRAGMENT).paths?.["/v1/pipelineruns"]?.post?.responses ?? {})
     ).toEqual(["201", "400", "401", "403", "404", "500"]);
@@ -444,14 +454,20 @@ describe("generated document", () => {
     }
   });
 
-  it("takes project in the build request and keeps codebase as a deprecated alias, no field required", () => {
+  it("takes the Project and the Branch from the build path, not from the request body", () => {
+    const operation = generate().paths?.[BUILD_PATH]?.post as unknown as {
+      parameters: Array<{ name: string; in: string; required: boolean }>;
+    };
     const schema = buildOperation(generate()).requestBody.content["application/json"].schema as {
       properties: Record<string, Record<string, unknown>>;
       required?: string[];
     };
 
-    expect(schema.properties.project).toMatchObject({ type: "string" });
-    expect(schema.properties.codebase).toMatchObject({ type: "string", deprecated: true });
+    expect(operation.parameters.map(({ name, in: place, required }) => [name, place, required])).toEqual([
+      ["project", "path", true],
+      ["branch", "path", true],
+    ]);
+    expect(Object.keys(schema.properties).sort()).toEqual(["dryRun", "namespace", "params"]);
     expect(schema.properties.namespace).toMatchObject({
       type: "string",
       description: "Default: the default namespace of the Portal.",
@@ -461,8 +477,8 @@ describe("generated document", () => {
 
   type Schema = Record<string, unknown>;
 
-  const createdBuildSchema = (doc: ReturnType<typeof generate>) => {
-    const response = doc.paths?.["/v1/pipelineruns/build"]?.post?.responses?.["200"] as {
+  const createdBuildSchema = () => {
+    const response = buildOpenApiDocument(EMPTY_FRAGMENT).paths?.[BUILD_PATH]?.post?.responses?.["201"] as {
       content: Record<string, { schema: { oneOf?: Schema[]; anyOf?: Schema[] } }>;
     };
     const { schema } = response.content["application/json"];
@@ -471,20 +487,10 @@ describe("generated document", () => {
     ) as { properties: Record<string, Schema>; required: string[] };
   };
 
-  it("answers the deprecated row and the PipelineRun object on a created build", () => {
-    const created = createdBuildSchema(generate());
+  it("answers the PipelineRun object and no row on a created build", () => {
+    const created = createdBuildSchema();
 
-    expect(created.properties.row).toMatchObject({ deprecated: true });
-    expect(Object.keys(created.properties.row.properties as Schema)).toEqual([
-      "name",
-      "status",
-      "project",
-      "pr",
-      "author",
-      "type",
-      "started",
-      "duration",
-    ]);
+    expect(created.properties.row).toBeUndefined();
     expect(Object.keys(created.properties.pipelineRun.properties as Schema)).toEqual([
       "name",
       "namespace",
@@ -506,7 +512,7 @@ describe("generated document", () => {
       "origin",
       "portalUrl",
     ]);
-    expect(created.required).toEqual(expect.arrayContaining(["kind", "row", "pipelineRun"]));
+    expect(created.required).toEqual(["kind", "pipelineRun"]);
   });
 
   it("requires contractVersion, a string, in the config answer", () => {
@@ -526,7 +532,7 @@ describe("generated document", () => {
   }
 
   it.each([
-    ["build", "/v1/pipelineruns/build", "post", "200"],
+    ["build", BUILD_PATH, "post", "201"],
     ["start", "/v1/pipelineruns", "post", "201"],
     ["stop", "/v1/pipelineruns/{name}", "patch", "200"],
   ] as const)("the %s response has no closed object", (operation, path, method, status) => {

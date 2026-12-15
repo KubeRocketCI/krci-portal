@@ -188,7 +188,7 @@ function primeK8sClient(scenario: Scenario = {}) {
 }
 
 interface BuildInputOverrides {
-  codebase?: string;
+  project?: string;
   branch?: string;
   params?: Record<string, string>;
   dryRun?: boolean;
@@ -196,7 +196,8 @@ interface BuildInputOverrides {
 
 const buildInput = (overrides: BuildInputOverrides = {}) => ({
   namespace: NAMESPACE,
-  codebase: CODEBASE,
+  project: CODEBASE,
+  branch: BRANCH,
   ...overrides,
 });
 
@@ -222,27 +223,20 @@ describe("pipelineRun.build", () => {
   });
 
   describe("create path", () => {
-    it("creates a build PipelineRun and returns the projected row", async () => {
-      primeK8sClient();
-
-      const caller = createCaller(mockContext);
-      const result = await caller.pipelineRun.build(buildInput({ branch: BRANCH }));
-
-      expect(result.kind).toBe("created");
-      if (result.kind !== "created") throw new Error("expected created");
-      expect(result.row.name).toBe(`build-${CODEBASE_BRANCH_NAME}-x9k2p`);
-      expect(result.row.project).toBe(CODEBASE);
-      expect(result.row.type).toBe("build");
-    });
-
-    it("resolves the branch from codebase.spec.defaultBranch when none is given", async () => {
+    it("creates a build PipelineRun and returns the PipelineRun object", async () => {
       primeK8sClient();
 
       const caller = createCaller(mockContext);
       const result = await caller.pipelineRun.build(buildInput());
 
       expect(result.kind).toBe("created");
-      expect(k8s.createResource).toHaveBeenCalledOnce();
+      if (result.kind !== "created") throw new Error("expected created");
+      expect(result.pipelineRun).toMatchObject({
+        name: `build-${CODEBASE_BRANCH_NAME}-x9k2p`,
+        project: CODEBASE,
+        type: "build",
+      });
+      expect(result).not.toHaveProperty("row");
     });
 
     it("hands createResource a manifest with identity labels, generateName and pinned namespace", async () => {
@@ -394,7 +388,11 @@ describe("pipelineRun.build", () => {
       try {
         const caller = createCaller(mockContext);
         await expect(
-          caller.pipelineRun.build({ codebase: CODEBASE, params: { "git-source-url": "ssh://evil/repo" } })
+          caller.pipelineRun.build({
+            project: CODEBASE,
+            branch: BRANCH,
+            params: { "git-source-url": "ssh://evil/repo" },
+          })
         ).rejects.toMatchObject({
           code: "BAD_REQUEST",
           cause: { reason: "managed_param_override" },
@@ -408,13 +406,29 @@ describe("pipelineRun.build", () => {
       const caller = createCaller(mockContext);
       await expect(
         // @ts-expect-error — labels is not an input field
-        caller.pipelineRun.build({ namespace: NAMESPACE, codebase: CODEBASE, labels: { app: "x" } })
+        caller.pipelineRun.build({ namespace: NAMESPACE, project: CODEBASE, branch: BRANCH, labels: { app: "x" } })
       ).rejects.toThrow();
     });
 
-    it("rejects a codebase name that is not a Kubernetes name", async () => {
+    it("rejects the old field codebase", async () => {
       const caller = createCaller(mockContext);
-      await expect(caller.pipelineRun.build(buildInput({ codebase: "My_App" }))).rejects.toThrow();
+      await expect(
+        // @ts-expect-error — codebase is not an input field
+        caller.pipelineRun.build({ ...buildInput(), codebase: CODEBASE })
+      ).rejects.toThrow();
+    });
+
+    it("rejects a call with no branch", async () => {
+      const caller = createCaller(mockContext);
+      await expect(
+        // @ts-expect-error — branch is required
+        caller.pipelineRun.build({ namespace: NAMESPACE, project: CODEBASE })
+      ).rejects.toThrow();
+    });
+
+    it("rejects a project name that is not a Kubernetes name", async () => {
+      const caller = createCaller(mockContext);
+      await expect(caller.pipelineRun.build(buildInput({ project: "My_App" }))).rejects.toThrow();
     });
 
     it("accepts a branch name containing a slash", async () => {
@@ -437,12 +451,6 @@ describe("pipelineRun.build", () => {
       scenario: () => Scenario;
     }> = [
       { reason: "project_not_found", code: "NOT_FOUND", scenario: () => ({ resources: { Codebase: undefined } }) },
-      {
-        reason: "branch_not_specified",
-        code: "BAD_REQUEST",
-        input: {},
-        scenario: () => ({ resources: { Codebase: codebaseWithSpec({ defaultBranch: "" }) } }),
-      },
       { reason: "branch_not_found", code: "NOT_FOUND", scenario: () => ({ codebaseBranches: [] }) },
       {
         reason: "branch_ambiguous",

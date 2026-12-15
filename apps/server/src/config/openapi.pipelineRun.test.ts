@@ -36,16 +36,6 @@ function buildFastify(): FastifyInstance {
 function createdAnswer(name: string) {
   return {
     kind: "created",
-    row: {
-      name,
-      status: "Pending",
-      project: "my-app",
-      pr: "",
-      author: "",
-      type: "build",
-      started: "",
-      duration: "",
-    },
     pipelineRun: {
       name,
       namespace: "edp",
@@ -269,10 +259,11 @@ describe("POST /rest/v1/pipelineruns", () => {
 
 const BUILD_PAYLOAD = {
   namespace: "edp",
-  codebase: "my-app",
 };
 
-describe("POST /rest/v1/pipelineruns/build", () => {
+const BUILD_URL = "/rest/v1/projects/my-app/branches/main/builds";
+
+describe("POST /rest/v1/projects/{project}/branches/{branch}/builds", () => {
   let app: FastifyInstance;
 
   beforeEach(async () => {
@@ -285,25 +276,24 @@ describe("POST /rest/v1/pipelineruns/build", () => {
     await app.close();
   });
 
-  it("happy path — forwards body to caller.pipelineRun.build and returns created row", async () => {
+  it("happy path — forwards path and body to caller.pipelineRun.build and answers 201", async () => {
     const answer = createdAnswer("build-my-app-main-a1b2c-x9k2p");
     stubCaller.pipelineRun.build.mockResolvedValue(answer);
 
     const res = await app.inject({
       method: "POST",
-      url: "/rest/v1/pipelineruns/build",
+      url: "/rest/v1/projects/my-app/branches/feat%2Fx/builds",
       payload: {
         ...BUILD_PAYLOAD,
-        branch: "feat/x",
         params: { "image-tag": "v1" },
       },
     });
 
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(201);
     expect(res.json()).toEqual(answer);
     expect(stubCaller.pipelineRun.build).toHaveBeenCalledWith({
       namespace: "edp",
-      codebase: "my-app",
+      project: "my-app",
       branch: "feat/x",
       params: { "image-tag": "v1" },
     });
@@ -317,11 +307,11 @@ describe("POST /rest/v1/pipelineruns/build", () => {
 
     const res = await app.inject({
       method: "POST",
-      url: "/rest/v1/pipelineruns/build",
+      url: BUILD_URL,
       payload: { ...BUILD_PAYLOAD, dryRun: true },
     });
 
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(201);
     const body = res.json<{
       kind: string;
       manifest: Record<string, unknown>;
@@ -330,7 +320,8 @@ describe("POST /rest/v1/pipelineruns/build", () => {
     expect(body.manifest.kind).toBe("PipelineRun");
     expect(stubCaller.pipelineRun.build).toHaveBeenCalledWith({
       namespace: "edp",
-      codebase: "my-app",
+      project: "my-app",
+      branch: "main",
       dryRun: true,
     });
   });
@@ -343,6 +334,7 @@ describe("POST /rest/v1/pipelineruns/build", () => {
       reason?: string;
       params?: Record<string, string>;
     };
+    url?: string;
     payload: Record<string, unknown>;
     status: number;
     publicMessage: string;
@@ -374,7 +366,8 @@ describe("POST /rest/v1/pipelineruns/build", () => {
         reason: "branch_not_found",
         params: { project: "my-app", branch: "ghost" },
       },
-      payload: { ...BUILD_PAYLOAD, branch: "ghost" },
+      url: "/rest/v1/projects/my-app/branches/ghost/builds",
+      payload: BUILD_PAYLOAD,
       status: 404,
       publicMessage: "The Project my-app has no Branch ghost.",
       mustNotLeak: ["codebase 'my-app' not found"],
@@ -421,7 +414,7 @@ describe("POST /rest/v1/pipelineruns/build", () => {
 
   it.each(REJECTIONS)(
     "$name — HTTP $status carries the reason and its public message only",
-    async ({ error, payload, status, publicMessage, mustNotLeak }) => {
+    async ({ error, url, payload, status, publicMessage, mustNotLeak }) => {
       stubCaller.pipelineRun.build.mockRejectedValue(
         new TRPCError({
           code: error.code,
@@ -438,7 +431,7 @@ describe("POST /rest/v1/pipelineruns/build", () => {
 
       const res = await app.inject({
         method: "POST",
-        url: "/rest/v1/pipelineruns/build",
+        url: url ?? BUILD_URL,
         payload,
       });
 
@@ -498,9 +491,9 @@ describe("GET /rest/v1/openapi.json", () => {
   it("publishes a summary of the start, stop and build routes", async () => {
     const doc = await getOpenApiDocument();
 
-    expect(doc.paths["/v1/pipelineruns/build"].post.summary).toBe(
-      "Start a Build run of a Project Branch"
-    );
+    expect(
+      doc.paths["/v1/projects/{project}/branches/{branch}/builds"].post.summary
+    ).toBe("Start a Build run of a Project Branch");
     expect(doc.paths["/v1/pipelineruns"].post.summary).toBe(
       "Start a PipelineRun of a Pipeline"
     );
@@ -553,9 +546,9 @@ describe("GET /rest/v1/openapi.json", () => {
   it("publishes the build managed params on the live document", async () => {
     const doc = await getOpenApiDocument();
     const paramsSchema =
-      doc.paths?.["/v1/pipelineruns/build"]?.post?.requestBody?.content?.[
-        "application/json"
-      ]?.schema?.properties?.params;
+      doc.paths?.["/v1/projects/{project}/branches/{branch}/builds"]?.post
+        ?.requestBody?.content?.["application/json"]?.schema?.properties
+        ?.params;
 
     expect(paramsSchema?.["x-krci-managed-params"]).toEqual([
       ...BUILD_MANAGED_PARAM_NAMES,
