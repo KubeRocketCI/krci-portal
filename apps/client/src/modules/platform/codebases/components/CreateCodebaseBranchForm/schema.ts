@@ -1,6 +1,5 @@
 import z from "zod";
-import { validationRules } from "@/core/constants/validation";
-import { validateField } from "@/core/utils/forms/validation";
+import { validateGitBranchName } from "@my-project/shared";
 import { NAMES } from "./constants";
 
 const baseSchema = z.object({
@@ -52,15 +51,13 @@ export const createCodebaseBranchSchema = (context: CreateCodebaseBranchValidati
           });
         }
 
-        if (validationRules.BRANCH_NAME && typeof data.branchName === "string") {
-          const validationResult = validateField(data.branchName, validationRules.BRANCH_NAME);
-          if (validationResult !== true) {
-            ctx.addIssue({
-              code: z.ZodIssueCode.custom,
-              path: [NAMES.BRANCH_NAME],
-              message: validationResult,
-            });
-          }
+        const branchNameError = validateGitBranchName(data.branchName);
+        if (branchNameError) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [NAMES.BRANCH_NAME],
+            message: branchNameError,
+          });
         }
       }
     }
@@ -129,15 +126,13 @@ export const createCodebaseBranchSchema = (context: CreateCodebaseBranchValidati
           });
         }
       } else if (fromType === "branch") {
-        if (validationRules.BRANCH_NAME && typeof data.fromCommit === "string") {
-          const validationResult = validateField(data.fromCommit, validationRules.BRANCH_NAME);
-          if (validationResult !== true) {
-            ctx.addIssue({
-              code: z.ZodIssueCode.custom,
-              path: [NAMES.FROM_COMMIT],
-              message: validationResult,
-            });
-          }
+        const fromBranchError = validateGitBranchName(data.fromCommit);
+        if (fromBranchError) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [NAMES.FROM_COMMIT],
+            message: fromBranchError,
+          });
         }
       }
     }
