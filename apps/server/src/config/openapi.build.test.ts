@@ -793,6 +793,33 @@ describe("POST /rest/v1/projects/{project}/branches/{branch}/builds: invalid inp
     expect(k8s.createResource).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["no body", {}],
+    [
+      "a text body",
+      {
+        headers: { "content-type": "text/plain" },
+        payload: '{"dryRun":false}',
+      },
+    ],
+  ])(
+    "a request with %s gives 400 invalid_input and starts nothing",
+    async (_, request) => {
+      vi.stubEnv("DEFAULT_CLUSTER_NAMESPACE", "edp");
+      primeCluster();
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/rest/v1/projects/my-app/branches/main/builds",
+        ...request,
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json<ErrorBody>().error.reason).toBe("invalid_input");
+      expect(k8s.createResource).not.toHaveBeenCalled();
+    }
+  );
+
   it("names 5 bad fields maximum and counts the others", async () => {
     const res = await build(
       {},

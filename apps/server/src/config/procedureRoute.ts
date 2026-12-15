@@ -22,6 +22,8 @@ const NUMBER_PATTERN = /^-?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?$/;
 
 /**
  * Input: path parameters over the JSON body (POST, PUT, PATCH) or over the query.
+ * A body that is not a JSON object goes to the input schema as it is: 400.
+ * A JSON body needs a CORS preflight; a text body or no body does not.
  * A query or path value becomes a number or boolean when its schema field is one.
  * An empty query value is dropped. A `z.void()` input, or an optional object
  * input with no query or path value, gets no input.
@@ -147,9 +149,10 @@ function procedureInput(
   );
 
   if (BODY_METHODS.has(method)) {
-    if (Object.keys(params).length === 0) return req.body;
-    const body = isPlainObject(req.body) ? req.body : {};
-    return { ...body, ...params };
+    if (Object.keys(params).length === 0 || !isPlainObject(req.body)) {
+      return req.body;
+    }
+    return { ...req.body, ...params };
   }
 
   const input = {
