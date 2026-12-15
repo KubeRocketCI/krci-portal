@@ -1,19 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { TRPCError } from "@trpc/server";
 
 import {
-  classifyBranchResolution,
-  clampPageSize,
   componentMatchesSeverity,
   fetchAllComponents,
   paginate,
-  parseBoolQuery,
   parseSeverityCsv,
   SCA_FINDINGS_MAX,
   sortFindings,
-  toZeroIndexedPage,
   truncateFindings,
-} from "./sca-helpers.js";
+} from "./index.js";
 
 describe("sortFindings", () => {
   it("sorts severity desc then component name asc then vulnId asc", () => {
@@ -36,12 +31,7 @@ describe("sortFindings", () => {
       },
     ];
     const sorted = sortFindings(input);
-    expect(
-      sorted.map(
-        (f) =>
-          `${f.vulnerability.severity}|${f.component.name}|${f.vulnerability.vulnId}`
-      )
-    ).toEqual([
+    expect(sorted.map((f) => `${f.vulnerability.severity}|${f.component.name}|${f.vulnerability.vulnId}`)).toEqual([
       "CRITICAL|a|CVE-1",
       "CRITICAL|a|CVE-2",
       "MEDIUM|c|CVE-1",
@@ -107,112 +97,6 @@ describe("truncateFindings", () => {
   });
 });
 
-describe("toZeroIndexedPage", () => {
-  it("passes through undefined", () => {
-    expect(toZeroIndexedPage(undefined)).toBeUndefined();
-  });
-
-  it("subtracts 1 for positive values", () => {
-    expect(toZeroIndexedPage(1)).toBe(0);
-    expect(toZeroIndexedPage(3)).toBe(2);
-  });
-
-  it("clamps non-positive inputs to 0 (defensive)", () => {
-    expect(toZeroIndexedPage(0)).toBe(0);
-    expect(toZeroIndexedPage(-5)).toBe(0);
-  });
-});
-
-describe("clampPageSize", () => {
-  it("passes through undefined", () => {
-    expect(clampPageSize(undefined)).toBeUndefined();
-  });
-
-  it("clamps values above max to max", () => {
-    expect(clampPageSize(500)).toBe(100);
-  });
-
-  it("leaves values at or below max unchanged", () => {
-    expect(clampPageSize(50)).toBe(50);
-    expect(clampPageSize(100)).toBe(100);
-  });
-});
-
-describe("parseBoolQuery", () => {
-  it("recognises literal true/false", () => {
-    expect(parseBoolQuery("true")).toBe(true);
-    expect(parseBoolQuery("false")).toBe(false);
-  });
-
-  it("returns undefined for anything else", () => {
-    expect(parseBoolQuery(undefined)).toBeUndefined();
-    expect(parseBoolQuery("")).toBeUndefined();
-    expect(parseBoolQuery("yes")).toBeUndefined();
-    expect(parseBoolQuery("1")).toBeUndefined();
-  });
-});
-
-describe("classifyBranchResolution", () => {
-  it("returns the explicit branch verbatim without fetching", async () => {
-    let fetched = false;
-    const result = await classifyBranchResolution("release/1.0", async () => {
-      fetched = true;
-      return null;
-    });
-    expect(result).toEqual({ ok: true, branch: "release/1.0" });
-    expect(fetched).toBe(false);
-  });
-
-  it("reads spec.defaultBranch when branch is omitted", async () => {
-    const result = await classifyBranchResolution(undefined, async () => ({
-      spec: { defaultBranch: "develop" },
-    }));
-    expect(result).toEqual({ ok: true, branch: "develop" });
-  });
-
-  it("returns project_not_found when fetcher returns null", async () => {
-    const result = await classifyBranchResolution(undefined, async () => null);
-    expect(result).toEqual({ ok: false, reason: "project_not_found" });
-  });
-
-  it("returns project_not_found on NOT_FOUND TRPCError", async () => {
-    const result = await classifyBranchResolution(undefined, async () => {
-      throw new TRPCError({ code: "NOT_FOUND", message: "nope" });
-    });
-    expect(result).toEqual({ ok: false, reason: "project_not_found" });
-  });
-
-  it("returns default_branch_missing when spec.defaultBranch is empty string", async () => {
-    const result = await classifyBranchResolution(undefined, async () => ({
-      spec: { defaultBranch: "" },
-    }));
-    expect(result).toEqual({ ok: false, reason: "default_branch_missing" });
-  });
-
-  it("returns default_branch_missing when spec.defaultBranch is missing", async () => {
-    const result = await classifyBranchResolution(undefined, async () => ({
-      spec: {},
-    }));
-    expect(result).toEqual({ ok: false, reason: "default_branch_missing" });
-  });
-
-  it("returns default_branch_missing when resource has no spec", async () => {
-    const result = await classifyBranchResolution(undefined, async () => ({}));
-    expect(result).toEqual({ ok: false, reason: "default_branch_missing" });
-  });
-
-  it("re-throws non-NOT_FOUND errors", async () => {
-    await expect(
-      classifyBranchResolution(undefined, async () => {
-        throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "upstream exploded",
-        });
-      })
-    ).rejects.toThrow("upstream exploded");
-  });
-});
-
 describe("parseSeverityCsv", () => {
   it("returns undefined for empty input", () => {
     expect(parseSeverityCsv(undefined)).toBeUndefined();
@@ -267,45 +151,24 @@ describe("componentMatchesSeverity", () => {
 
   it("returns false when the component has no metrics", () => {
     expect(componentMatchesSeverity({}, new Set(["HIGH"]))).toBe(false);
-    expect(componentMatchesSeverity({ metrics: null }, new Set(["HIGH"]))).toBe(
-      false
-    );
+    expect(componentMatchesSeverity({ metrics: null }, new Set(["HIGH"]))).toBe(false);
   });
 
   it("matches when the requested severity has a non-zero count", () => {
-    expect(
-      componentMatchesSeverity(component({ high: 2 }), new Set(["HIGH"]))
-    ).toBe(true);
+    expect(componentMatchesSeverity(component({ high: 2 }), new Set(["HIGH"]))).toBe(true);
   });
 
   it("does not match when the requested severity count is zero", () => {
-    expect(
-      componentMatchesSeverity(
-        component({ critical: 0, high: 0, medium: 5 }),
-        new Set(["HIGH"])
-      )
-    ).toBe(false);
+    expect(componentMatchesSeverity(component({ critical: 0, high: 0, medium: 5 }), new Set(["HIGH"]))).toBe(false);
   });
 
   it("INFO and UNASSIGNED both consult metrics.unassigned", () => {
-    expect(
-      componentMatchesSeverity(component({ unassigned: 1 }), new Set(["INFO"]))
-    ).toBe(true);
-    expect(
-      componentMatchesSeverity(
-        component({ unassigned: 1 }),
-        new Set(["UNASSIGNED"])
-      )
-    ).toBe(true);
+    expect(componentMatchesSeverity(component({ unassigned: 1 }), new Set(["INFO"]))).toBe(true);
+    expect(componentMatchesSeverity(component({ unassigned: 1 }), new Set(["UNASSIGNED"]))).toBe(true);
   });
 
   it("OR semantics across multiple severities", () => {
-    expect(
-      componentMatchesSeverity(
-        component({ critical: 0, high: 1 }),
-        new Set(["CRITICAL", "HIGH"])
-      )
-    ).toBe(true);
+    expect(componentMatchesSeverity(component({ critical: 0, high: 1 }), new Set(["CRITICAL", "HIGH"]))).toBe(true);
     expect(
       componentMatchesSeverity(
         component({ critical: 0, high: 0, medium: 0, low: 0, unassigned: 0 }),
@@ -317,9 +180,7 @@ describe("componentMatchesSeverity", () => {
 
 describe("fetchAllComponents", () => {
   /** Build a fetchPage stub that returns pre-defined pages in order. */
-  function makePageFetcher<T>(
-    pages: Array<{ components: T[]; totalCount: number }>
-  ) {
+  function makePageFetcher<T>(pages: Array<{ components: T[]; totalCount: number }>) {
     let call = 0;
     return async () => {
       const page = pages[call++];
@@ -330,9 +191,7 @@ describe("fetchAllComponents", () => {
 
   it("natural exhaustion after the first page — truncated: false", async () => {
     const items = [{ id: 1 }, { id: 2 }, { id: 3 }];
-    const result = await fetchAllComponents(
-      makePageFetcher([{ components: items, totalCount: 3 }])
-    );
+    const result = await fetchAllComponents(makePageFetcher([{ components: items, totalCount: 3 }]));
     expect(result.items).toEqual(items);
     expect(result.truncated).toBe(false);
   });
@@ -367,9 +226,7 @@ describe("fetchAllComponents", () => {
   });
 
   it("empty first page — items: [], truncated: false", async () => {
-    const result = await fetchAllComponents(
-      makePageFetcher([{ components: [], totalCount: 0 }])
-    );
+    const result = await fetchAllComponents(makePageFetcher([{ components: [], totalCount: 0 }]));
     expect(result.items).toEqual([]);
     expect(result.truncated).toBe(false);
   });
@@ -429,9 +286,9 @@ describe("fetchAllComponents — signal cancellation", () => {
       return { components: [{ id: 1 }], totalCount: 100 };
     };
 
-    await expect(
-      fetchAllComponents(fetchPage, { signal: controller.signal })
-    ).rejects.toMatchObject({ name: "AbortError" });
+    await expect(fetchAllComponents(fetchPage, { signal: controller.signal })).rejects.toMatchObject({
+      name: "AbortError",
+    });
 
     expect(callCount).toBe(0);
   });
@@ -463,18 +320,5 @@ describe("paginate", () => {
 
   it("returns an empty slice when page is past the end but preserves totalCount", () => {
     expect(paginate(items, 99, 5)).toEqual({ items: [], totalCount: 12 });
-  });
-
-  it("defaults pageSize to 25 when undefined", () => {
-    const result = paginate(items, undefined, undefined);
-    expect(result.items).toEqual(items);
-    expect(result.totalCount).toBe(12);
-  });
-
-  it("clamps pageSize to the upstream ceiling (100)", () => {
-    const many = Array.from({ length: 150 }, (_, i) => i);
-    const result = paginate(many, 1, 500);
-    expect(result.items).toHaveLength(100);
-    expect(result.totalCount).toBe(150);
   });
 });

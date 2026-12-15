@@ -1,4 +1,4 @@
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import { expect } from "vitest";
 import { mockSession } from "@my-project/trpc/__mocks__/session.js";
 import { registerOpenApi } from "../openapi.js";
@@ -14,11 +14,13 @@ export interface RestErrorBody {
 /**
  * The REST routes with the error envelope and the session `sessionUser`; `null` sends no session.
  * `logLines` gets each server log line at `logLevel` or above.
+ * `onRequest` runs before the route handler of each request.
  * A test file mocks the K8s and Tekton Results clients before it calls this.
  */
 export async function createRestTestApp(
   logLevel: "info" | "warn",
-  sessionUser: unknown = mockSession.user
+  sessionUser: unknown = mockSession.user,
+  options: { onRequest?: (req: FastifyRequest) => void } = {}
 ): Promise<{ app: FastifyInstance; logLines: string[] }> {
   const logLines: string[] = [];
   const app = Fastify({
@@ -35,6 +37,7 @@ export async function createRestTestApp(
   app.addHook("onRequest", async (req) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (req as any).session = { user: structuredClone(sessionUser) };
+    options.onRequest?.(req);
   });
   registerOpenApi(app, createRegisterOpenApiOptions());
   await app.ready();

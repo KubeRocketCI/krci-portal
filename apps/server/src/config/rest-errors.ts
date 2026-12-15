@@ -44,7 +44,7 @@ const TRPC_CODES = Object.keys(
  * Order:
  * 1. A transport failure on the cause chain: not configured → 503,
  *    unreachable → 503, timeout → 504, cancelled by the caller → 499.
- *    An `AbortError` raised by a handler on `req.signal` is also 499.
+ *    An `AbortError` raised on `req.signal`, also under a `TRPCError` cause, is also 499.
  * 2. A `TRPCError` with any code other than INTERNAL_SERVER_ERROR keeps
  *    tRPC's status and code, plus a `reason` tag when the cause carries one.
  *    This includes a procedure's own translation of an upstream status.
@@ -184,13 +184,14 @@ function toPublicCode(code: unknown): TRPC_ERROR_CODE_KEY {
   return TRPC_CODES.find((known) => known === code) ?? "INTERNAL_SERVER_ERROR";
 }
 
-/** Structural: a `DOMException` from another realm fails `instanceof Error`. */
+/**
+ * Structural: a `DOMException` from another realm fails `instanceof Error`.
+ * Also true for a `TRPCError` that tRPC wrapped around an `AbortError`.
+ */
 function isAbortError(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    (error as { name?: unknown }).name === "AbortError"
-  );
+  if (typeof error !== "object" || error === null) return false;
+  if ((error as { name?: unknown }).name === "AbortError") return true;
+  return error instanceof TRPCError && isAbortError(error.cause);
 }
 
 function isRejectedBeforeProcedure(error: unknown): boolean {
