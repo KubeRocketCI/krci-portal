@@ -182,7 +182,7 @@ describe("POST /rest/v1/pipelineruns: the new run", () => {
     expect(k8s.getResource).not.toHaveBeenCalled();
     expect(k8s.createResource).not.toHaveBeenCalled();
   });
-  it("the old path POST /rest/v1/pipelineruns/start answers the JSON 404 and starts nothing", async () => {
+  it("answers 404 for POST /rest/v1/pipelineruns/start and starts nothing", async () => {
     const res = await start(
       { pipeline: "foo-build" },
       "/rest/v1/pipelineruns/start"

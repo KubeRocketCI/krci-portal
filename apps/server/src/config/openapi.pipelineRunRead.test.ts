@@ -1554,7 +1554,7 @@ describe("PATCH /rest/v1/pipelineruns/{name}", () => {
     expect(k8s.getResource).not.toHaveBeenCalled();
   });
 
-  it("answers the JSON 404 for the removed route POST /rest/v1/pipelineruns/stop", async () => {
+  it("answers the JSON 404 for POST /rest/v1/pipelineruns/stop", async () => {
     const res = await app.inject({
       method: "POST",
       url: "/rest/v1/pipelineruns/stop",

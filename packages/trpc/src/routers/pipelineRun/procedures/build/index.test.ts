@@ -410,7 +410,7 @@ describe("pipelineRun.build", () => {
       ).rejects.toThrow();
     });
 
-    it("rejects the old field codebase", async () => {
+    it("rejects a call with a codebase field", async () => {
       const caller = createCaller(mockContext);
       await expect(
         // @ts-expect-error — codebase is not an input field

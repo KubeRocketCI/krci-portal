@@ -1,12 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { TRPCError } from "@trpc/server";
-import {
-  HttpNetworkError,
-  HttpNotConfiguredError,
-  HttpStatusError,
-  HttpTimeoutError,
-} from "@my-project/trpc";
+import { HttpNotConfiguredError } from "@my-project/trpc";
+import { itMapsDependencyTrackFailures } from "./__fixtures__/dependencyTrackFailures.js";
 import {
   createRestTestApp,
   type RestErrorBody,
@@ -157,7 +153,7 @@ describe("GET /rest/v1/sca/projects", () => {
     });
   });
 
-  it("answers the JSON 404 on the old path /rest/v1/sca/list", async () => {
+  it("answers 404 for GET /rest/v1/sca/list", async () => {
     const response = await app.inject({
       method: "GET",
       url: "/rest/v1/sca/list",
@@ -281,7 +277,7 @@ describe("GET /rest/v1/projects/:project/branches/:branch/sca", () => {
     expect(dependencyTrack.getProjectByNameAndVersion).not.toHaveBeenCalled();
   });
 
-  it("answers the JSON 404 on the old path /rest/v1/sca/get", async () => {
+  it("answers 404 for GET /rest/v1/sca/get", async () => {
     const response = await app.inject({
       method: "GET",
       url: "/rest/v1/sca/get?codebase=my-service&branch=main",
@@ -314,19 +310,6 @@ describe("GET /rest/v1/projects/:project/branches/:branch/sca", () => {
   });
 });
 
-// Planted in every upstream-derived field of the stubbed errors. Must never
-// appear in a response body.
-const SENTINEL = "SENTINEL-LEAK";
-
-/** Mirrors tRPC wrapping a thrown non-TRPCError inside a procedure. */
-function wrappedByTrpc(cause: unknown): TRPCError {
-  return new TRPCError({
-    code: "INTERNAL_SERVER_ERROR",
-    message: SENTINEL,
-    cause,
-  });
-}
-
 describe("the SCA routes, upstream failures", () => {
   const routes = [
     {
@@ -344,73 +327,9 @@ describe("the SCA routes, upstream failures", () => {
   ];
 
   describe.each(routes)("$route", ({ url, fail }) => {
-    async function getWithFailure(error: unknown) {
+    itMapsDependencyTrackFailures(async (error) => {
       fail(error);
       return app.inject({ method: "GET", url });
-    }
-
-    it.each([401, 403, 500])(
-      "gives 502 BAD_GATEWAY on an upstream %i",
-      async (status) => {
-        const response = await getWithFailure(
-          wrappedByTrpc(
-            new HttpStatusError({
-              service: "Dependency-Track",
-              url: `https://${SENTINEL}/api/v1/project/lookup`,
-              status,
-              statusText: SENTINEL,
-              body: `{"detail":"${SENTINEL}"}`,
-            })
-          )
-        );
-
-        expect(response.statusCode).toBe(502);
-        expect(response.json()).toEqual({
-          error: { code: "BAD_GATEWAY", message: "Bad Gateway" },
-        });
-        expect(response.body).not.toContain(SENTINEL);
-      }
-    );
-
-    it("gives 503 SERVICE_UNAVAILABLE when Dependency-Track is unreachable", async () => {
-      const response = await getWithFailure(
-        wrappedByTrpc(
-          new HttpNetworkError("Dependency-Track", {
-            cause: new TypeError(`fetch failed ${SENTINEL}`),
-          })
-        )
-      );
-
-      expect(response.statusCode).toBe(503);
-      expect(response.json()).toEqual({
-        error: { code: "SERVICE_UNAVAILABLE", message: "Service Unavailable" },
-      });
-      expect(response.body).not.toContain(SENTINEL);
-    });
-
-    it("gives 504 GATEWAY_TIMEOUT when Dependency-Track times out", async () => {
-      const response = await getWithFailure(
-        wrappedByTrpc(new HttpTimeoutError("Dependency-Track", 30_000, true))
-      );
-
-      expect(response.statusCode).toBe(504);
-      expect(response.json()).toEqual({
-        error: { code: "GATEWAY_TIMEOUT", message: "Gateway Timeout" },
-      });
-      expect(response.body).not.toContain(SENTINEL);
-    });
-
-    it("keeps 500 for a Portal defect wrapped by tRPC", async () => {
-      const response = await getWithFailure(wrappedByTrpc(new Error(SENTINEL)));
-
-      expect(response.statusCode).toBe(500);
-      expect(response.json()).toEqual({
-        error: {
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Internal Server Error",
-        },
-      });
-      expect(response.body).not.toContain(SENTINEL);
     });
   });
 });

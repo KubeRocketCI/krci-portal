@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CONTRACT_VERSION } from "@my-project/trpc";
 import { readCommittedDocument } from "./__fixtures__/committedDocument.js";
 import {
   createRestTestApp,
@@ -22,7 +23,7 @@ afterEach(async () => {
 });
 
 describe("GET /rest/v1/config", () => {
-  it("gives the configuration and contract version 3.0.0", async () => {
+  it("gives the configuration and the contract version", async () => {
     const response = await app.inject({
       method: "GET",
       url: "/rest/v1/config",
@@ -34,7 +35,7 @@ describe("GET /rest/v1/config", () => {
       defaultNamespace: "team-a",
       sonarWebUrl: "https://sonar.example.com",
       dependencyTrackWebUrl: "https://dt.example.com",
-      contractVersion: "3.0.0",
+      contractVersion: CONTRACT_VERSION,
     });
   });
 

@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { GIT_BRANCH_NAME_MAX_LENGTH, validateGitBranchName } from "./gitBranchName.js";
 
 describe("validateGitBranchName", () => {
-  it.each(["main", "dev", "feature/EPMDEDP-1-short-description", "release/0.4.3", "release/0.1", "v1_2.x", "ветка/1"])(
+  it.each(["main", "dev", "feature/short-description", "release/0.4.3", "release/0.1", "v1_2.x", "ветка/1"])(
     "accepts %s",
     (name) => {
       expect(validateGitBranchName(name)).toBeNull();

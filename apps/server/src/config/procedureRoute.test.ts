@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import Fastify, { type FastifyInstance } from "fastify";
 import { initTRPC, TRPCError } from "@trpc/server";
-import type { OpenApiMeta } from "trpc-to-openapi";
+import type { PortalMeta } from "@my-project/trpc";
 import { z } from "zod";
 import { registerProcedureRoute } from "./procedureRoute.js";
 
-const t = initTRPC.meta<OpenApiMeta & { successStatus?: number }>().create();
+const t = initTRPC.meta<PortalMeta>().create();
 
 const testRouter = t.router({
   widgets: t.router({

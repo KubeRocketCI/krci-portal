@@ -43,12 +43,13 @@ const ROUTES_OUTSIDE_CONTRACT: Record<string, string> = {
     "Serves the document itself, in development only.",
 };
 
+const RESOURCES_REASON =
+  "The CLI commands env projects, env pods, env events, project versions and project deployments read through it; no noun route serves that data yet.";
+
 /** ADR 0007: the exception to registration with `registerProcedureRoute`. */
 const ROUTES_REGISTERED_BY_HAND: Record<string, string> = {
-  "POST /rest/v1/resources/get":
-    "The CLI commands env projects, env pods, env events, project versions and project deployments read through it; no noun route serves that data yet.",
-  "POST /rest/v1/resources/list":
-    "The CLI commands env projects, env pods, env events, project versions and project deployments read through it; no noun route serves that data yet.",
+  "POST /rest/v1/resources/get": RESOURCES_REASON,
+  "POST /rest/v1/resources/list": RESOURCES_REASON,
 };
 
 /** True while a `registerProcedureRoute` call runs; Fastify calls the `onRoute` hook synchronously. */
@@ -230,7 +231,7 @@ describe("unknown paths under /rest/", () => {
     ["GET", "/rest/v1/sonar/gate?projectKey=my-app"],
     ["GET", "/rest/v1/sonar/issues?projectKey=my-app"],
   ] as const)(
-    "the removed route %s %s answers 404 with the REST envelope",
+    "%s %s answers 404 with the REST envelope",
     async (method, url) => {
       const res = await app.inject({ method, url });
 
