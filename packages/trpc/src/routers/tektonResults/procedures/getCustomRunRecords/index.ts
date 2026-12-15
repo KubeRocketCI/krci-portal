@@ -5,14 +5,6 @@ import { tektonInputSchemas } from "../../../../schemas/tektonInput.js";
 
 /** All CustomRun records of a PipelineRun result. Custom tasks such as the KRCI ApprovalTask run as CustomRuns. */
 export const getCustomRunRecordsProcedure = protectedProcedure
-  .meta({
-    openapi: {
-      method: "GET",
-      path: "/v1/pipeline-runs/{resultUid}/custom-runs",
-      protect: true,
-      tags: ["tekton-results"],
-    },
-  })
   .input(
     z.object({
       namespace: tektonInputSchemas.namespace,
