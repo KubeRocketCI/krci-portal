@@ -1,15 +1,5 @@
 import { compareNames } from "@my-project/shared";
 
-/** Dependency-Track severity rank for the findings sort; a higher value is more severe. */
-const SCA_SEVERITY_RANK: Record<string, number> = {
-  CRITICAL: 5,
-  HIGH: 4,
-  MEDIUM: 3,
-  LOW: 2,
-  INFO: 1,
-  UNASSIGNED: 0,
-};
-
 /** Upper bound of the findings answer; Dependency-Track does not page its findings. */
 export const SCA_FINDINGS_MAX = 1000;
 
@@ -19,11 +9,18 @@ export const SCA_UPSTREAM_PAGE_SIZE = 100;
 /** Upstream components requests of one severity scan. */
 export const SCA_UPSTREAM_MAX_PAGES = 50;
 
+/** Most severe first. */
 export const SCA_SEVERITIES = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO", "UNASSIGNED"] as const;
 export type ScaSeverity = (typeof SCA_SEVERITIES)[number];
 export type SeveritySet = ReadonlySet<ScaSeverity>;
 
 const SCA_SEVERITIES_SET = new Set<string>(SCA_SEVERITIES);
+
+/** Position in `SCA_SEVERITIES`: lower is more severe. A severity outside the list sorts last. */
+function severityPosition(severity: string): number {
+  const position = SCA_SEVERITIES.findIndex((known) => known === severity);
+  return position === -1 ? SCA_SEVERITIES.length : position;
+}
 
 /** Severity descending, then component name, then vulnerability id. Returns a copy. */
 export function sortFindings<
@@ -33,9 +30,8 @@ export function sortFindings<
   },
 >(findings: readonly T[]): T[] {
   return [...findings].sort((a, b) => {
-    const sa = SCA_SEVERITY_RANK[a.vulnerability.severity] ?? -1;
-    const sb = SCA_SEVERITY_RANK[b.vulnerability.severity] ?? -1;
-    if (sa !== sb) return sb - sa;
+    const severityDiff = severityPosition(a.vulnerability.severity) - severityPosition(b.vulnerability.severity);
+    if (severityDiff !== 0) return severityDiff;
 
     return (
       compareNames(a.component.name ?? "", b.component.name ?? "") ||
@@ -82,6 +78,15 @@ interface VulnerabilityMetrics {
   readonly unassigned: number;
 }
 
+const METRIC_OF_SEVERITY: Record<ScaSeverity, keyof VulnerabilityMetrics> = {
+  CRITICAL: "critical",
+  HIGH: "high",
+  MEDIUM: "medium",
+  LOW: "low",
+  INFO: "unassigned",
+  UNASSIGNED: "unassigned",
+};
+
 /**
  * True when the component has a vulnerability at one of the severities.
  * `INFO` and `UNASSIGNED` both read `metrics.unassigned`, the way Dependency-Track rolls them up.
@@ -91,14 +96,9 @@ export function componentMatchesSeverity(
   component: { readonly metrics?: VulnerabilityMetrics | null },
   allowed: SeveritySet
 ): boolean {
-  const m = component.metrics;
-  if (!m) return false;
-  if (allowed.has("CRITICAL") && m.critical > 0) return true;
-  if (allowed.has("HIGH") && m.high > 0) return true;
-  if (allowed.has("MEDIUM") && m.medium > 0) return true;
-  if (allowed.has("LOW") && m.low > 0) return true;
-  if ((allowed.has("INFO") || allowed.has("UNASSIGNED")) && m.unassigned > 0) return true;
-  return false;
+  const metrics = component.metrics;
+  if (!metrics) return false;
+  return [...allowed].some((severity) => metrics[METRIC_OF_SEVERITY[severity]] > 0);
 }
 
 /**
@@ -141,7 +141,7 @@ export async function fetchAllComponents<T>(
   const signal = opts?.signal;
 
   const out: T[] = [];
-  let hitSafetyCap = false;
+  let truncated = false;
 
   for (let page = 0; page < maxPages; page += 1) {
     if (signal?.aborted) {
@@ -154,9 +154,9 @@ export async function fetchAllComponents<T>(
     out.push(...batch);
     if (out.length >= res.totalCount) break;
     if (page === maxPages - 1) {
-      hitSafetyCap = true;
+      truncated = true;
     }
   }
 
-  return { items: out, truncated: hitSafetyCap };
+  return { items: out, truncated };
 }

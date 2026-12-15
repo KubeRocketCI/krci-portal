@@ -2,10 +2,14 @@ export type { AppRouter, RouterInput, RouterOutput } from "./routers/index.js";
 
 export type { TRPCContext, CustomSession } from "./context/types.js";
 
+export type { PortalMeta } from "./trpc.js";
+
 export { createContext } from "./context/create.js";
 export { appRouter, createCaller } from "./routers/index.js";
 
 export { buildOpenApiDocument, OPENAPI_DOCUMENT_OPTIONS } from "./utils/openapi/index.js";
+
+export { CONTRACT_VERSION } from "./utils/contractVersion/index.js";
 
 export { httpStatusPhrase, UNKNOWN_ERROR_PHRASE } from "./utils/httpStatusPhrase/index.js";
 

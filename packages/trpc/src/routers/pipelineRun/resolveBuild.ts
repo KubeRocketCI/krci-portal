@@ -21,7 +21,6 @@ import { findCodebaseBranch, getCodebase, getResourceOrThrowNotFound, getResourc
 export interface ResolveBuildDraftInput {
   namespace: string;
   codebase: string;
-  /** Git branch name. */
   branch: string;
 }
 

@@ -1,4 +1,4 @@
-import { validateCELFilter, z } from "@my-project/shared";
+import { GIT_BRANCH_NAME_MAX_LENGTH, validateCELFilter, z } from "@my-project/shared";
 
 /**
  * Zod schemas for Tekton / Kubernetes input validation, shared across routers
@@ -16,7 +16,7 @@ export const tektonInputSchemas = {
   /** Also a valid label value: a PipelineRun label holds the name. */
   dnsLabel: z.string().min(1).max(MAX_LABEL_VALUE_LENGTH).regex(DNS_LABEL, "Invalid name"),
   /** Git branch name, not a Kubernetes name: `/` is legal and common. */
-  gitBranchName: z.string().min(1).max(253),
+  gitBranchName: z.string().min(1).max(GIT_BRANCH_NAME_MAX_LENGTH),
   /** RFC 1123 DNS subdomain, the name rule of a PipelineRun: DNS labels joined by dots, 1-253 chars */
   k8sSubdomainName: z
     .string()
