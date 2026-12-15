@@ -5,12 +5,7 @@ export type { TRPCContext, CustomSession } from "./context/types.js";
 export { createContext } from "./context/create.js";
 export { appRouter, createCaller } from "./routers/index.js";
 
-export {
-  buildOpenApiDocument,
-  OPENAPI_DOCUMENT_OPTIONS,
-  ROUTES_WITHOUT_PROCEDURE_FILE,
-  type OpenApiFragment,
-} from "./utils/openapi/index.js";
+export { buildOpenApiDocument, OPENAPI_DOCUMENT_OPTIONS } from "./utils/openapi/index.js";
 
 export { httpStatusPhrase, UNKNOWN_ERROR_PHRASE } from "./utils/httpStatusPhrase/index.js";
 

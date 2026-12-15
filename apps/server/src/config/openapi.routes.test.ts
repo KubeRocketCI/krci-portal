@@ -43,15 +43,48 @@ const ROUTES_OUTSIDE_CONTRACT: Record<string, string> = {
     "Serves the document itself, in development only.",
 };
 
+/** ADR 0007: the exception to registration with `registerProcedureRoute`. */
+const ROUTES_REGISTERED_BY_HAND: Record<string, string> = {
+  "POST /rest/v1/resources/get":
+    "The CLI commands env projects, env pods, env events, project versions and project deployments read through it; no noun route serves that data yet.",
+  "POST /rest/v1/resources/list":
+    "The CLI commands env projects, env pods, env events, project versions and project deployments read through it; no noun route serves that data yet.",
+};
+
+/** True while a `registerProcedureRoute` call runs; Fastify calls the `onRoute` hook synchronously. */
+let insideProcedureRoute = false;
+
+vi.mock("./procedureRoute.js", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./procedureRoute.js")>();
+  return {
+    ...original,
+    registerProcedureRoute: ((...args) => {
+      insideProcedureRoute = true;
+      try {
+        original.registerProcedureRoute(...args);
+      } finally {
+        insideProcedureRoute = false;
+      }
+    }) as typeof original.registerProcedureRoute,
+  };
+});
+
 /** The route groups `production/index.ts` registers. */
-function buildApp(clientRoot: string, routes: string[] = []): FastifyInstance {
+function buildApp(
+  clientRoot: string,
+  routes: string[] = [],
+  routesByHand: string[] = []
+): FastifyInstance {
   const app = Fastify({ logger: false });
   const options = createRegisterOpenApiOptions();
 
   app.addHook("onRoute", (route) => {
     if (!route.url.startsWith(REST_V1_PREFIX)) return;
     const methods = Array.isArray(route.method) ? route.method : [route.method];
-    for (const method of methods) routes.push(`${method} ${route.url}`);
+    for (const method of methods) {
+      routes.push(`${method} ${route.url}`);
+      if (!insideProcedureRoute) routesByHand.push(`${method} ${route.url}`);
+    }
   });
 
   registerClientApp(app, { root: clientRoot, apiPrefix: "/api" });
@@ -88,15 +121,20 @@ function unservedOperations(
 let clientRoot: string;
 let app: FastifyInstance;
 let registeredRoutes: string[];
+let routesRegisteredByHand: string[];
 
 beforeAll(async () => {
   clientRoot = fs.mkdtempSync(path.join(os.tmpdir(), "client-dist-"));
   fs.writeFileSync(path.join(clientRoot, "index.html"), INDEX_HTML);
   const routes: string[] = [];
-  app = buildApp(clientRoot, routes);
+  const routesByHand: string[] = [];
+  app = buildApp(clientRoot, routes, routesByHand);
   await app.ready();
   // Fastify adds a HEAD route for each GET route.
   registeredRoutes = routes.filter((route) => !route.startsWith("HEAD "));
+  routesRegisteredByHand = routesByHand.filter(
+    (route) => !route.startsWith("HEAD ")
+  );
 });
 
 afterAll(async () => {
@@ -136,6 +174,16 @@ describe("REST routes of the OpenAPI document", () => {
     ).toEqual([]);
   });
 
+  it("registers each route of the contract with registerProcedureRoute, except the listed routes", () => {
+    const byHand = routesRegisteredByHand.filter(
+      (route) => !(route in ROUTES_OUTSIDE_CONTRACT)
+    );
+
+    expect([...byHand].sort()).toEqual(
+      Object.keys(ROUTES_REGISTERED_BY_HAND).sort()
+    );
+  });
+
   it("has no Tekton Results path", () => {
     const paths = Object.keys(readCommittedDocument().paths);
 
@@ -152,7 +200,6 @@ describe("unknown paths under /rest/", () => {
     ["GET", "/rest/"],
     ["GET", "/rest/v2/pipeline-runs"],
     ["PUT", "/rest/v1/pipelineruns/stop"],
-    ["POST", "/rest/v1/pipelineruns/stop"],
     ["DELETE", "/rest/v1/config"],
     ["GET", "/rest/v1/pipeline-runs?namespace=krci"],
     ["GET", `/rest/v1/pipeline-runs/${RESULT_UID}/logs`],
@@ -161,6 +208,29 @@ describe("unknown paths under /rest/", () => {
     ["GET", `/rest/v1/task-runs/${RESULT_UID}/logs`],
   ] as const)(
     "%s %s answers 404 with the REST envelope",
+    async (method, url) => {
+      const res = await app.inject({ method, url });
+
+      expect(res.statusCode).toBe(404);
+      expect(res.headers["content-type"]).toContain("application/json");
+      expect(res.json()).toEqual(NOT_FOUND_ENVELOPE);
+    }
+  );
+
+  it.each([
+    ["POST", "/rest/v1/pipelineruns/start"],
+    ["POST", "/rest/v1/pipelineruns/build"],
+    ["POST", "/rest/v1/pipelineruns/stop"],
+    ["GET", "/rest/v1/sca/get?codebase=my-app&branch=main"],
+    ["GET", "/rest/v1/sca/list"],
+    ["GET", "/rest/v1/sca/components?codebase=my-app&branch=main"],
+    ["GET", "/rest/v1/sca/findings?codebase=my-app&branch=main"],
+    ["GET", "/rest/v1/sonar/list"],
+    ["GET", "/rest/v1/sonar/get?projectKey=my-app"],
+    ["GET", "/rest/v1/sonar/gate?projectKey=my-app"],
+    ["GET", "/rest/v1/sonar/issues?projectKey=my-app"],
+  ] as const)(
+    "the removed route %s %s answers 404 with the REST envelope",
     async (method, url) => {
       const res = await app.inject({ method, url });
 

@@ -34,7 +34,6 @@ const SAMPLE_PARAMS: { [R in RestErrorReason]: RestErrorParams<R> } = {
   branch_ambiguous: { project: "my-app", branch: "main" },
   branch_not_found: { project: "my-app", branch: "main" },
   branch_not_ready: { project: "my-app", branch: "main" },
-  branch_not_specified: { project: "my-app" },
   branch_stale: { project: "my-app", branch: "feature" },
   build_in_progress: { pipelineRun: "build-main-x1", namespace: "edp" },
   build_pipeline_not_configured: { project: "my-app", branch: "main" },

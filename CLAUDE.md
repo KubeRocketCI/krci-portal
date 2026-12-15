@@ -12,13 +12,13 @@ KubeRocketCI Portal — monorepo for a Kubernetes CI/CD platform UI.
 - Before each commit: `pnpm check:changed`, a targeted subset (changed packages, and the tests in the import graph of the change). `.githooks/pre-commit` (set by `pnpm install`) blocks a commit on `main` and a commit whose staged contents are not formatted.
 - Format with `pnpm check:changed` or `pnpm --filter=<package> format`, never the root Prettier binary on package files: Prettier reads `.prettierignore` and its plugins from the directory it runs in.
 - Before you hand over a push command: `git fetch`, rebase on `origin/main`, then `pnpm check:changed` after the last change.
-- After a change to a procedure with `meta.openapi` or to `packages/trpc/api/openapi.routes-without-procedure.json`: `pnpm generate:openapi`, then commit `packages/trpc/api`. No hand edit in `packages/trpc/api/openapi.json`; CI fails on a difference from the generator output.
+- After a change to a procedure with `meta.openapi`: `pnpm generate:openapi`, then commit `packages/trpc/api`. No hand edit in `packages/trpc/api/openapi.json`; CI fails on a difference from the generator output.
 - After a change in `packages/shared` or `packages/trpc`, before `tsc` or a build: `pnpm --filter=shared build && pnpm --filter=trpc build`.
 - Before a test or probe that depends on module identity or load order: `docs/agents/shared-copies.md` (which copy of shared each runtime, test and `tsc` loads).
 
 ## Critical Conventions
 
-- A new REST route under `/rest/v1`: `registerProcedureRoute` (`apps/server/src/config/procedureRoute.ts`), with no path string of its own. A route outside the contract goes into `ROUTES_OUTSIDE_CONTRACT` of `openapi.routes.test.ts`, with its reason
+- A new REST route under `/rest/v1`: `registerProcedureRoute` (`apps/server/src/config/procedureRoute.ts`), with no path string of its own; `openapi.routes.test.ts` fails on a route registered by hand, except `ROUTES_REGISTERED_BY_HAND` (ADR 0007). A route outside the contract goes into `ROUTES_OUTSIDE_CONTRACT` of `openapi.routes.test.ts`, with its reason
 - All tRPC endpoints use `protectedProcedure` (never `publicProcedure`)
 - All tRPC inputs validated with Zod schemas (no raw string params)
 - K8s API calls use `idToken` as bearer — never service account tokens (except Tekton Results client)

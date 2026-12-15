@@ -9,7 +9,6 @@ import { CONTRACT_VERSION } from "../contractVersion/index.js";
 import { httpStatusPhrase } from "../httpStatusPhrase/index.js";
 import { REST_ERROR_REASONS } from "../restErrorReason/index.js";
 
-type PathsObject = NonNullable<OpenAPIObject["paths"]>;
 type SchemaOrReference = NonNullable<NonNullable<OpenAPIObject["components"]>["schemas"]>[string];
 type SchemaObject = Exclude<SchemaOrReference, { $ref: string }>;
 
@@ -134,14 +133,7 @@ export function applySuccessStatuses(doc: OpenAPIObject, router: AnyRouter): voi
   }
 }
 
-export interface OpenApiFragment {
-  paths: PathsObject;
-  components: { schemas: Record<string, SchemaObject> };
-}
-
-export const ROUTES_WITHOUT_PROCEDURE_FILE = "openapi.routes-without-procedure.json";
-
-export function buildOpenApiDocument(fragment: OpenApiFragment): OpenAPIObject {
+export function buildOpenApiDocument(): OpenAPIObject {
   const doc = generateOpenApiDocument(appRouter, OPENAPI_DOCUMENT_OPTIONS);
   rewriteErrorEnvelopeSchemas(doc);
   applySuccessStatuses(doc, appRouter);
@@ -152,54 +144,11 @@ export function buildOpenApiDocument(fragment: OpenApiFragment): OpenAPIObject {
     schemas[`${ERROR_SCHEMA_PREFIX}${code}`] ??= errorEnvelopeSchema(code);
   }
 
-  const paths: PathsObject = { ...doc.paths };
-  for (const [path, item] of Object.entries(fragment.paths)) {
-    if (path in paths) throw new Error(`OpenAPI fragment path ${path} is also a procedure path`);
-    paths[path] = item;
-  }
-  for (const [name, schema] of Object.entries(fragment.components.schemas)) {
-    if (name in schemas) throw new Error(`OpenAPI fragment schema ${name} is also a generated schema`);
-    schemas[name] = schema;
-  }
-
-  const result: OpenAPIObject = {
+  return {
     ...doc,
-    paths: sortByKey(paths),
+    paths: sortByKey({ ...doc.paths }),
     components: { ...doc.components, schemas: sortByKey(schemas) },
   };
-
-  const unresolved = unresolvedSchemaRefs(result);
-  if (unresolved.length > 0) {
-    throw new Error(`OpenAPI document has unresolved $ref: ${unresolved.join(", ")}`);
-  }
-  return result;
-}
-
-const SCHEMA_REF_PREFIX = "#/components/schemas/";
-
-function unresolvedSchemaRefs(doc: OpenAPIObject): string[] {
-  const schemas = doc.components?.schemas ?? {};
-  const unresolved = new Set<string>();
-
-  const visit = (node: unknown): void => {
-    if (Array.isArray(node)) {
-      node.forEach(visit);
-      return;
-    }
-    if (typeof node !== "object" || node === null) return;
-    for (const [key, value] of Object.entries(node)) {
-      if (key === "$ref" && typeof value === "string") {
-        if (!value.startsWith(SCHEMA_REF_PREFIX) || !(value.slice(SCHEMA_REF_PREFIX.length) in schemas)) {
-          unresolved.add(value);
-        }
-      } else {
-        visit(value);
-      }
-    }
-  };
-  visit(doc);
-
-  return [...unresolved].sort(compareNames);
 }
 
 function sortByKey<T>(record: Record<string, T>): Record<string, T> {
