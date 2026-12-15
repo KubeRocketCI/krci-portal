@@ -1568,348 +1568,6 @@
         }
       }
     },
-    "/v1/pipelineruns/build": {
-      "post": {
-        "operationId": "pipelineRun-build",
-        "summary": "Start a Build run of a Project Branch",
-        "tags": [
-          "pipelinerun"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "namespace": {
-                    "type": "string",
-                    "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
-                    "minLength": 1,
-                    "maxLength": 253,
-                    "description": "Default: the default namespace of the Portal."
-                  },
-                  "project": {
-                    "type": "string",
-                    "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
-                    "minLength": 1,
-                    "maxLength": 253,
-                    "description": "Required unless the deprecated `codebase` is given."
-                  },
-                  "codebase": {
-                    "type": "string",
-                    "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
-                    "minLength": 1,
-                    "maxLength": 253,
-                    "description": "Deprecated alias of `project`. With the two fields, the values must be equal.",
-                    "deprecated": true
-                  },
-                  "branch": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 253
-                  },
-                  "params": {
-                    "type": "object",
-                    "additionalProperties": {
-                      "type": "string"
-                    },
-                    "x-krci-managed-params": [
-                      "git-source-url",
-                      "git-source-revision",
-                      "targetBranch",
-                      "CODEBASE_NAME",
-                      "CODEBASEBRANCH_NAME",
-                      "gitfullrepositoryname",
-                      "changeNumber",
-                      "patchsetNumber"
-                    ]
-                  },
-                  "dryRun": {
-                    "type": "boolean",
-                    "default": false
-                  }
-                },
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "created"
-                          ]
-                        },
-                        "row": {
-                          "type": "object",
-                          "properties": {
-                            "name": {
-                              "type": "string"
-                            },
-                            "status": {
-                              "type": "string"
-                            },
-                            "project": {
-                              "type": "string"
-                            },
-                            "pr": {
-                              "type": "string"
-                            },
-                            "author": {
-                              "type": "string"
-                            },
-                            "type": {
-                              "type": "string"
-                            },
-                            "started": {
-                              "type": "string"
-                            },
-                            "duration": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "name",
-                            "status",
-                            "project",
-                            "pr",
-                            "author",
-                            "type",
-                            "started",
-                            "duration"
-                          ],
-                          "deprecated": true,
-                          "description": "Deprecated: `pipelineRun` holds the new run."
-                        },
-                        "pipelineRun": {
-                          "type": "object",
-                          "properties": {
-                            "name": {
-                              "type": "string"
-                            },
-                            "namespace": {
-                              "type": "string"
-                            },
-                            "project": {
-                              "type": "string",
-                              "nullable": true
-                            },
-                            "branch": {
-                              "type": "string",
-                              "nullable": true,
-                              "description": "Git branch name. For a Review run, the target Branch of the change."
-                            },
-                            "sourceBranch": {
-                              "type": "string",
-                              "nullable": true,
-                              "description": "The Git branch that the change comes from, for a run with a change number: a Review run, and a Build run that Git starts after the merge. Null for a run with no change number, and for a Gerrit change."
-                            },
-                            "changeNumber": {
-                              "type": "string",
-                              "nullable": true
-                            },
-                            "changeUrl": {
-                              "type": "string",
-                              "nullable": true
-                            },
-                            "author": {
-                              "type": "string",
-                              "nullable": true
-                            },
-                            "type": {
-                              "type": "string",
-                              "nullable": true
-                            },
-                            "pipeline": {
-                              "type": "string",
-                              "nullable": true
-                            },
-                            "deployment": {
-                              "type": "string",
-                              "nullable": true,
-                              "description": "The Deployment of a deploy or clean run."
-                            },
-                            "environment": {
-                              "type": "string",
-                              "nullable": true,
-                              "description": "The Environment name in the Deployment: the value that the list filter `environment` takes."
-                            },
-                            "status": {
-                              "type": "string",
-                              "enum": [
-                                "Pending",
-                                "Running",
-                                "Cancelling",
-                                "Succeeded",
-                                "Failed",
-                                "Timeout",
-                                "Cancelled",
-                                "Unknown"
-                              ],
-                              "description": "`Pending`, `Running` and `Cancelling` mean in progress; the other values are end statuses."
-                            },
-                            "message": {
-                              "type": "string",
-                              "nullable": true
-                            },
-                            "startTime": {
-                              "type": "string",
-                              "nullable": true
-                            },
-                            "completionTime": {
-                              "type": "string",
-                              "nullable": true
-                            },
-                            "commitSha": {
-                              "type": "string",
-                              "nullable": true,
-                              "description": "A full commit SHA of 40 hexadecimal characters, or null."
-                            },
-                            "origin": {
-                              "type": "string",
-                              "enum": [
-                                "live",
-                                "archived"
-                              ],
-                              "description": "`live`: the cluster copy of the run. `archived`: the run history copy. An ended run that both stores hold is `live` in a list and `archived` in a read."
-                            },
-                            "portalUrl": {
-                              "type": "string",
-                              "nullable": true
-                            }
-                          },
-                          "required": [
-                            "name",
-                            "namespace",
-                            "project",
-                            "branch",
-                            "sourceBranch",
-                            "changeNumber",
-                            "changeUrl",
-                            "author",
-                            "type",
-                            "pipeline",
-                            "deployment",
-                            "environment",
-                            "status",
-                            "message",
-                            "startTime",
-                            "completionTime",
-                            "commitSha",
-                            "origin",
-                            "portalUrl"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "kind",
-                        "row",
-                        "pipelineRun"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "dryRun"
-                          ]
-                        },
-                        "manifest": {
-                          "type": "object",
-                          "additionalProperties": {}
-                        }
-                      },
-                      "required": [
-                        "kind",
-                        "manifest"
-                      ]
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input data",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/error.BAD_REQUEST"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authorization not provided",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Insufficient access",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/error.FORBIDDEN"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/error.NOT_FOUND"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/error.CONFLICT"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/v1/pipelineruns/{name}": {
       "patch": {
         "operationId": "pipelineRun-update",
@@ -3476,6 +3134,312 @@
                     "available",
                     "stale",
                     "portalUrl"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_REQUEST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization not provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.FORBIDDEN"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.NOT_FOUND"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.CONFLICT"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/projects/{project}/branches/{branch}/builds": {
+      "post": {
+        "operationId": "pipelineRun-build",
+        "summary": "Start a Build run of a Project Branch",
+        "description": "Answers 201 with `kind` `created` and the new run in `pipelineRun`. With `dryRun` true nothing is created and the answer is also 201, with `kind` `dryRun` and the rendered `manifest`.",
+        "tags": [
+          "pipelinerun"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$",
+              "minLength": 1,
+              "maxLength": 253
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "branch",
+            "description": "The Git branch name. Send each slash as `%2F`.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 253,
+              "description": "The Git branch name. Send each slash as `%2F`."
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "namespace": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+                    "minLength": 1,
+                    "maxLength": 253,
+                    "description": "Default: the default namespace of the Portal."
+                  },
+                  "params": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "x-krci-managed-params": [
+                      "git-source-url",
+                      "git-source-revision",
+                      "targetBranch",
+                      "CODEBASE_NAME",
+                      "CODEBASEBRANCH_NAME",
+                      "gitfullrepositoryname",
+                      "changeNumber",
+                      "patchsetNumber"
+                    ]
+                  },
+                  "dryRun": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "created"
+                          ]
+                        },
+                        "pipelineRun": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "namespace": {
+                              "type": "string"
+                            },
+                            "project": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "branch": {
+                              "type": "string",
+                              "nullable": true,
+                              "description": "Git branch name. For a Review run, the target Branch of the change."
+                            },
+                            "sourceBranch": {
+                              "type": "string",
+                              "nullable": true,
+                              "description": "The Git branch that the change comes from, for a run with a change number: a Review run, and a Build run that Git starts after the merge. Null for a run with no change number, and for a Gerrit change."
+                            },
+                            "changeNumber": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "changeUrl": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "author": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "type": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "pipeline": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "deployment": {
+                              "type": "string",
+                              "nullable": true,
+                              "description": "The Deployment of a deploy or clean run."
+                            },
+                            "environment": {
+                              "type": "string",
+                              "nullable": true,
+                              "description": "The Environment name in the Deployment: the value that the list filter `environment` takes."
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "Pending",
+                                "Running",
+                                "Cancelling",
+                                "Succeeded",
+                                "Failed",
+                                "Timeout",
+                                "Cancelled",
+                                "Unknown"
+                              ],
+                              "description": "`Pending`, `Running` and `Cancelling` mean in progress; the other values are end statuses."
+                            },
+                            "message": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "startTime": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "completionTime": {
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "commitSha": {
+                              "type": "string",
+                              "nullable": true,
+                              "description": "A full commit SHA of 40 hexadecimal characters, or null."
+                            },
+                            "origin": {
+                              "type": "string",
+                              "enum": [
+                                "live",
+                                "archived"
+                              ],
+                              "description": "`live`: the cluster copy of the run. `archived`: the run history copy. An ended run that both stores hold is `live` in a list and `archived` in a read."
+                            },
+                            "portalUrl": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "namespace",
+                            "project",
+                            "branch",
+                            "sourceBranch",
+                            "changeNumber",
+                            "changeUrl",
+                            "author",
+                            "type",
+                            "pipeline",
+                            "deployment",
+                            "environment",
+                            "status",
+                            "message",
+                            "startTime",
+                            "completionTime",
+                            "commitSha",
+                            "origin",
+                            "portalUrl"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "pipelineRun"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "dryRun"
+                          ]
+                        },
+                        "manifest": {
+                          "type": "object",
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "manifest"
+                      ]
+                    }
                   ]
                 }
               }

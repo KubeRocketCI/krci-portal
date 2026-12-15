@@ -41,9 +41,10 @@ export const branchListSchema = collectionSchema(branchObjectSchema);
 
 export type BranchList = z.infer<typeof branchListSchema>;
 
-export const branchGetInputSchema = z
-  .object({
-    ...projectRefShape,
-    branch: tektonInputSchemas.gitBranchName.describe("The Git branch name. Send each slash as `%2F`."),
-  })
-  .strict();
+/** The Project and the Branch of a path. */
+export const branchRefShape = {
+  ...projectRefShape,
+  branch: tektonInputSchemas.gitBranchName.describe("The Git branch name. Send each slash as `%2F`."),
+};
+
+export const branchGetInputSchema = z.object(branchRefShape).strict();

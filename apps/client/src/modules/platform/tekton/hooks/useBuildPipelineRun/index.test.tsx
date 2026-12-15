@@ -37,7 +37,6 @@ const BUILD_IN_PROGRESS =
 
 const created = (name: string) => ({
   kind: "created",
-  row: {},
   pipelineRun: { name, namespace: "edp" },
 });
 

@@ -15,6 +15,7 @@ import {
 } from "./__fixtures__/pipelineRunStores.js";
 import { createRegisterOpenApiOptions } from "./__fixtures__/registerOpenApiOptions.js";
 import { createRestTestApp } from "./__fixtures__/restTestApp.js";
+import { ROUTER_OPTIONS } from "./routerOptions.js";
 
 const k8s = vi.hoisted(() => ({
   KubeConfig: {},
@@ -40,7 +41,7 @@ const RENEW =
   "Give the client a new token and call again. The Portal gives a user token with Copy Token. " +
   "A call with the same token fails.";
 
-const BUILD = { namespace: "edp", codebase: "my-app", branch: "main" };
+const BUILD = { namespace: "edp", project: "my-app", branch: "main" };
 
 interface ErrorBody {
   error: { code: string; reason?: string; message: string };
@@ -56,7 +57,7 @@ beforeEach(async () => {
     if (vi.isMockFunction(fake)) fake.mockReset();
   }
   sessionUser = undefined;
-  app = Fastify({ logger: false });
+  app = Fastify({ logger: false, routerOptions: ROUTER_OPTIONS });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   app.decorateRequest("session", null as any);
   app.addHook("onRequest", async (req) => {
@@ -181,16 +182,23 @@ function primeCluster(pipelineRuns: unknown[] = []) {
   );
 }
 
-function build(headers: Record<string, string> = {}, payload: unknown = BUILD) {
-  return app.inject({
-    method: "POST",
-    url: "/rest/v1/pipelineruns/build",
-    headers,
-    payload: payload as Record<string, unknown>,
-  });
+/** `project` and `branch` go into the path, each slash of a branch as `%2F`; the other fields are the body. */
+function buildRequest(input: Record<string, unknown>) {
+  const { project = "my-app", branch = "main", ...payload } = input;
+  return {
+    url: `/rest/v1/projects/${encodeURIComponent(String(project))}/branches/${encodeURIComponent(String(branch))}/builds`,
+    payload,
+  };
 }
 
-describe("POST /rest/v1/pipelineruns/build: token faults", () => {
+function build(
+  headers: Record<string, string> = {},
+  input: Record<string, unknown> = BUILD
+) {
+  return app.inject({ method: "POST", headers, ...buildRequest(input) });
+}
+
+describe("POST /rest/v1/projects/{project}/branches/{branch}/builds: token faults", () => {
   it("a request with no token gives 401 unauthenticated with the no-token sentence", async () => {
     const res = await build();
 
@@ -240,7 +248,7 @@ describe("POST /rest/v1/pipelineruns/build: token faults", () => {
   );
 });
 
-describe("POST /rest/v1/pipelineruns/build: Kubernetes faults", () => {
+describe("POST /rest/v1/projects/{project}/branches/{branch}/builds: Kubernetes faults", () => {
   beforeEach(() => {
     sessionUser = mockSession.user;
   });
@@ -266,7 +274,7 @@ describe("POST /rest/v1/pipelineruns/build: Kubernetes faults", () => {
   });
 });
 
-describe("POST /rest/v1/pipelineruns/build: permission faults", () => {
+describe("POST /rest/v1/projects/{project}/branches/{branch}/builds: permission faults", () => {
   beforeEach(() => {
     sessionUser = mockSession.user;
     primeCluster();
@@ -325,7 +333,7 @@ describe("POST /rest/v1/pipelineruns/build: permission faults", () => {
 
     const res = await build();
 
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(201);
     expect(k8s.createResource).toHaveBeenCalledOnce();
   });
 
@@ -344,7 +352,7 @@ describe("POST /rest/v1/pipelineruns/build: permission faults", () => {
   });
 });
 
-describe("POST /rest/v1/pipelineruns/build: input faults", () => {
+describe("POST /rest/v1/projects/{project}/branches/{branch}/builds: input faults", () => {
   beforeEach(() => {
     sessionUser = mockSession.user;
     primeCluster();
@@ -354,7 +362,7 @@ describe("POST /rest/v1/pipelineruns/build: input faults", () => {
     [
       "a wrong Project",
       "project_not_found",
-      { codebase: "ghost" },
+      { project: "ghost" },
       "The namespace edp has no Project ghost.",
     ],
     [
@@ -465,7 +473,7 @@ describe("POST /rest/v1/pipelineruns/build: input faults", () => {
       runOfBranch("build-my-app-main-b4c5d", "running"),
     ]);
 
-    const res = await build({}, { namespace: "edp", codebase: "my-app" });
+    const res = await build({}, { namespace: "edp" });
 
     expect(res.statusCode).toBe(409);
     expect(res.json<ErrorBody>().error.message).toContain(
@@ -495,17 +503,16 @@ describe("POST /rest/v1/pipelineruns/build: input faults", () => {
 
     const res = await build({}, { namespace: "edp", project: "my-app" });
 
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(201);
     expect(k8s.createResource).toHaveBeenCalledOnce();
   });
 });
 
-describe("POST /rest/v1/pipelineruns/build: the new Build run", () => {
+describe("POST /rest/v1/projects/{project}/branches/{branch}/builds: the new Build run", () => {
   const RESULT_ANNOTATIONS = "results.tekton.dev/resultAnnotations";
 
   interface CreatedBody {
     kind: "created";
-    row: Record<string, unknown>;
     pipelineRun: Record<string, unknown>;
   }
 
@@ -529,23 +536,13 @@ describe("POST /rest/v1/pipelineruns/build: the new Build run", () => {
     };
   }
 
-  it("a request with project answers the deprecated row and the PipelineRun object of the new run", async () => {
+  it("a request answers 201 with the PipelineRun object of the new run and no row", async () => {
     const res = await build({}, { namespace: "edp", project: "my-app" });
 
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(201);
     const body = res.json<CreatedBody>();
     expect(body).toEqual({
       kind: "created",
-      row: {
-        name: `build-my-app-main-a1b2c-${GENERATED_SUFFIX}`,
-        status: "Pending",
-        project: "my-app",
-        pr: "",
-        author: "",
-        type: "build",
-        started: "2026-12-10T10:00:00Z",
-        duration: "",
-      },
       pipelineRun: {
         name: `build-my-app-main-a1b2c-${GENERATED_SUFFIX}`,
         namespace: "edp",
@@ -570,55 +567,55 @@ describe("POST /rest/v1/pipelineruns/build: the new Build run", () => {
     });
   });
 
-  it("a request with codebase starts the same Build run as a request with project", async () => {
-    await build({}, { namespace: "edp", codebase: "my-app" });
+  it("the Project and the Branch of the path label the new run", async () => {
     await build({}, { namespace: "edp", project: "my-app" });
 
-    expect(k8s.createResource).toHaveBeenCalledTimes(2);
-    const [byCodebase, byProject] = k8s.createResource.mock.calls.map(
-      (call) => call[2]
-    );
-    expect(byProject).toEqual(byCodebase);
     expect(createdDraft().metadata.labels).toMatchObject({
       "app.edp.epam.com/codebase": "my-app",
+      "app.edp.epam.com/codebasebranch": BRANCH.metadata.name,
       "app.edp.epam.com/pipelinetype": "build",
     });
   });
 
-  it("a request with project and codebase of one value starts the build", async () => {
+  it("a body field codebase gives 400 invalid_input and starts nothing", async () => {
     const res = await build(
       {},
       { namespace: "edp", project: "my-app", codebase: "my-app" }
     );
 
-    expect(res.statusCode).toBe(200);
-    expect(k8s.createResource).toHaveBeenCalledOnce();
-  });
-
-  it("a request with project and codebase of different values gives 400 invalid_input and starts nothing", async () => {
-    const res = await build(
-      {},
-      { namespace: "edp", project: "my-app", codebase: "other-app" }
-    );
-
     expect(res.statusCode).toBe(400);
-    expect(res.json<ErrorBody>().error).toEqual({
-      code: "BAD_REQUEST",
-      reason: "invalid_input",
-      message:
-        "The input is not valid. `codebase` must be equal to project when the two are given.",
-    });
+    expect(res.json<ErrorBody>().error.reason).toBe("invalid_input");
     expect(k8s.getResource).not.toHaveBeenCalled();
     expect(k8s.createResource).not.toHaveBeenCalled();
   });
 
-  it("the Git branch name with a slash is the branch of the PipelineRun object", async () => {
-    const res = await build(
-      {},
-      { namespace: "edp", project: "my-app", branch: "feature/login" }
+  it("a body field project or branch does not replace the path", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/rest/v1/projects/my-app/branches/main/builds",
+      payload: { namespace: "edp", project: "ghost", branch: "gone" },
+    });
+
+    expect(res.statusCode).toBe(201);
+    expect(res.json<CreatedBody>().pipelineRun).toMatchObject({
+      project: "my-app",
+      branch: "main",
+    });
+  });
+
+  it("a Branch name with a slash, each slash sent as %2F, starts the build of that Branch", async () => {
+    const request = buildRequest({
+      namespace: "edp",
+      project: "my-app",
+      branch: "feature/login",
+    });
+    expect(request.url).toBe(
+      "/rest/v1/projects/my-app/branches/feature%2Flogin/builds"
     );
 
-    expect(res.statusCode).toBe(200);
+    const res = await app.inject({ method: "POST", ...request });
+
+    expect(res.statusCode).toBe(201);
     expect(res.json<CreatedBody>().pipelineRun).toMatchObject({
       name: `build-my-app-feature-login-${GENERATED_SUFFIX}`,
       branch: "feature/login",
@@ -647,7 +644,7 @@ describe("POST /rest/v1/pipelineruns/build: the new Build run", () => {
       { namespace: "edp", project: "my-app", dryRun: true }
     );
 
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(201);
     const manifest = res.json<{
       manifest: { metadata: { annotations: Record<string, string> } };
     }>().manifest;
@@ -667,7 +664,7 @@ describe("POST /rest/v1/pipelineruns/build: the new Build run", () => {
       { namespace: "edp", project: "my-app", branch }
     );
 
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(201);
     expect(res.json<CreatedBody>().pipelineRun).toMatchObject({
       branch,
       commitSha: null,
@@ -678,13 +675,30 @@ describe("POST /rest/v1/pipelineruns/build: the new Build run", () => {
     expect(annotations["app.edp.epam.com/git-commit-sha"]).not.toBe(branch);
   });
 
-  it("a request with no branch builds the default Branch of the Project", async () => {
-    const res = await build({}, { namespace: "edp", project: "my-app" });
-
-    expect(res.json<CreatedBody>().pipelineRun.branch).toBe("main");
-    expect(createdDraft().metadata.labels).toMatchObject({
-      "app.edp.epam.com/codebasebranch": BRANCH.metadata.name,
+  it("the old path POST /rest/v1/pipelineruns/build answers the JSON 404 and starts nothing", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/rest/v1/pipelineruns/build",
+      payload: { namespace: "edp", project: "my-app", branch: "main" },
     });
+
+    expect(res.statusCode).toBe(404);
+    expect(res.json()).toEqual({
+      error: { code: "NOT_FOUND", message: "Not Found" },
+    });
+    expect(k8s.createResource).not.toHaveBeenCalled();
+  });
+
+  it("a path with an empty Branch gives 400 invalid_input and starts nothing", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/rest/v1/projects/my-app/branches//builds",
+      payload: { namespace: "edp" },
+    });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json<ErrorBody>().error.reason).toBe("invalid_input");
+    expect(k8s.createResource).not.toHaveBeenCalled();
   });
 
   it("a request with no namespace builds in the default namespace of the Portal", async () => {
@@ -692,7 +706,7 @@ describe("POST /rest/v1/pipelineruns/build: the new Build run", () => {
 
     const res = await build({}, { project: "my-app", branch: "main" });
 
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(201);
     expect(res.json<CreatedBody>().pipelineRun.namespace).toBe("team-a");
     expect(k8s.checkSelfSubjectAccess).toHaveBeenCalledWith(
       expect.objectContaining({ verb: "create", namespace: "team-a" })
@@ -709,7 +723,7 @@ describe("POST /rest/v1/pipelineruns/build: the new Build run", () => {
 
     const res = await build({}, { namespace: "edp", project: "my-app" });
 
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(201);
     expect(res.json<CreatedBody>().pipelineRun.namespace).toBe("edp");
   });
 
@@ -719,7 +733,7 @@ describe("POST /rest/v1/pipelineruns/build: the new Build run", () => {
       { namespace: "edp", project: "my-app", dryRun: true }
     );
 
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(201);
     expect(Object.keys(res.json())).toEqual(["kind", "manifest"]);
     expect(k8s.createResource).not.toHaveBeenCalled();
   });
@@ -751,29 +765,18 @@ describe("POST /rest/v1/pipelineruns/build: the new Build run", () => {
 
     const res = await build({}, { namespace: "edp", project: "my-app" });
 
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(201);
     expect(res.json<CreatedBody>().pipelineRun.portalUrl).toBeNull();
   });
 });
 
-describe("POST /rest/v1/pipelineruns/build: invalid input", () => {
+describe("POST /rest/v1/projects/{project}/branches/{branch}/builds: invalid input", () => {
   beforeEach(() => {
     sessionUser = mockSession.user;
   });
 
   afterEach(() => {
     vi.unstubAllEnvs();
-  });
-
-  it("a request with no project and no codebase names project as required", async () => {
-    const res = await build({}, { namespace: "edp" });
-
-    expect(res.statusCode).toBe(400);
-    expect(res.json<ErrorBody>().error).toEqual({
-      code: "BAD_REQUEST",
-      reason: "invalid_input",
-      message: "The input is not valid. `project` is required.",
-    });
   });
 
   it("a request with no namespace on a Portal with no default namespace names namespace and starts nothing", async () => {
@@ -797,7 +800,7 @@ describe("POST /rest/v1/pipelineruns/build: invalid input", () => {
       {
         namespace: "Bad_NS",
         project: "Bad_Project",
-        branch: "",
+        branch: "x".repeat(254),
         params: { "1bad": "x" },
         dryRun: "yes",
         extra: 1,
@@ -810,9 +813,9 @@ describe("POST /rest/v1/pipelineruns/build: invalid input", () => {
       reason: "invalid_input",
       message:
         "The input is not valid. " +
-        "`namespace` has a format that is not valid. " +
         "`project` has a format that is not valid. " +
-        "`branch` must have 1 or more characters. " +
+        "`namespace` has a format that is not valid. " +
+        "`branch` must have 253 or fewer characters. " +
         "`params.1bad` has a format that is not valid. " +
         "`dryRun` must be a boolean. " +
         "1 more field is not valid.",
@@ -820,7 +823,7 @@ describe("POST /rest/v1/pipelineruns/build: invalid input", () => {
   });
 });
 
-describe("POST /rest/v1/pipelineruns/build: no internal detail", () => {
+describe("POST /rest/v1/projects/{project}/branches/{branch}/builds: no internal detail", () => {
   const API_SERVER = "10.96.0.1";
   const STATUS_BODY = JSON.stringify({
     kind: "Status",
@@ -880,7 +883,7 @@ describe("POST /rest/v1/pipelineruns/build: no internal detail", () => {
   });
 });
 
-describe("POST /rest/v1/pipelineruns/build: request id and log line", () => {
+describe("POST /rest/v1/projects/{project}/branches/{branch}/builds: request id and log line", () => {
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   let logApp: FastifyInstance;
   let logLines: string[];
@@ -934,28 +937,20 @@ describe("POST /rest/v1/pipelineruns/build: request id and log line", () => {
       "cannot create PipelineRuns in namespace 'edp'",
     ],
     [
-      "400 invalid_input of different values",
+      "400 invalid_input of a body field codebase",
       () => undefined,
-      { namespace: "edp", project: "my-app", codebase: "other-app" },
+      { namespace: "edp", project: "my-app", codebase: "my-app" },
       400,
-      "must be equal to project when the two are given",
-    ],
-    [
-      "400 invalid_input of no project",
-      () => undefined,
-      { namespace: "edp" },
-      400,
-      "is required",
+      "codebase",
     ],
   ])(
     "%s: the answer carries x-request-id, and a warn line with that reqId holds the internal error",
-    async (_, prime, payload, status, internal) => {
+    async (_, prime, input, status, internal) => {
       prime();
 
       const res = await logApp.inject({
         method: "POST",
-        url: "/rest/v1/pipelineruns/build",
-        payload,
+        ...buildRequest(input),
       });
 
       expect(res.statusCode).toBe(status);
@@ -969,7 +964,7 @@ describe("POST /rest/v1/pipelineruns/build: request id and log line", () => {
   );
 });
 
-describe("POST /rest/v1/pipelineruns/build: 401 log line", () => {
+describe("POST /rest/v1/projects/{project}/branches/{branch}/builds: 401 log line", () => {
   it.each([
     ["no token", null, {}, "No session found."],
     [
@@ -999,9 +994,8 @@ describe("POST /rest/v1/pipelineruns/build: 401 log line", () => {
       try {
         const res = await logApp.inject({
           method: "POST",
-          url: "/rest/v1/pipelineruns/build",
           headers,
-          payload: { namespace: "edp", project: "my-app" },
+          ...buildRequest({ namespace: "edp", project: "my-app" }),
         });
 
         expect(res.statusCode).toBe(401);

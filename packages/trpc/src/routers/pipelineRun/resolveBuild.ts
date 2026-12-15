@@ -21,8 +21,8 @@ import { findCodebaseBranch, getCodebase, getResourceOrThrowNotFound, getResourc
 export interface ResolveBuildDraftInput {
   namespace: string;
   codebase: string;
-  /** Git branch name. Falls back to `codebase.spec.defaultBranch` when absent. */
-  branch?: string;
+  /** Git branch name. */
+  branch: string;
 }
 
 export interface ResolvedBuildDraft {
@@ -55,24 +55,14 @@ export async function resolveBuildDraft(
     });
   }
 
-  const branchName = branch || codebase.spec.defaultBranch;
-
-  if (!branchName) {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: `codebase '${codebaseName}' has no default branch`,
-      cause: validationCause("branch_not_specified", { project: codebaseName }),
-    });
-  }
-
-  const codebaseBranch = await findCodebaseBranch(k8sClient, namespace, codebaseName, branchName);
+  const codebaseBranch = await findCodebaseBranch(k8sClient, namespace, codebaseName, branch);
   const buildPipelineName = codebaseBranch.spec?.pipelines?.build;
 
   if (!buildPipelineName) {
     throw new TRPCError({
       code: "BAD_REQUEST",
-      message: `branch '${branchName}' of codebase '${codebaseName}' has no build pipeline configured`,
-      cause: validationCause("build_pipeline_not_configured", { project: codebaseName, branch: branchName }),
+      message: `branch '${branch}' of codebase '${codebaseName}' has no build pipeline configured`,
+      cause: validationCause("build_pipeline_not_configured", { project: codebaseName, branch }),
     });
   }
 
