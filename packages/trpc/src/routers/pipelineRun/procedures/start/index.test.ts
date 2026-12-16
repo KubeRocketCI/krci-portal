@@ -14,6 +14,7 @@ describe("pipelineRun.start", () => {
     KubeConfig: object;
     getResource: Mock;
     createResource: Mock;
+    checkSelfSubjectAccess: Mock;
   };
 
   beforeEach(() => {
@@ -22,6 +23,7 @@ describe("pipelineRun.start", () => {
       KubeConfig: {},
       getResource: vi.fn(),
       createResource: vi.fn(),
+      checkSelfSubjectAccess: vi.fn().mockResolvedValue(true),
     };
     (K8sClient as unknown as Mock).mockImplementation(function () {
       return mockK8sClientInstance;
@@ -84,6 +86,7 @@ describe("pipelineRun.start", () => {
     const gitRevision = params.find((p) => p.name === "git-revision");
     expect(gitRevision?.value).toBe("feat-branch");
 
+    expect(mockK8sClientInstance.checkSelfSubjectAccess).toHaveBeenCalledOnce();
     expect(result.kind).toBe("created");
     if (result.kind !== "created") throw new Error("expected created");
     expect(result.pipelineRun.name).toBe("foo-build-run-x9k2p");
@@ -181,13 +184,13 @@ describe("pipelineRun.start", () => {
     });
   });
 
-  it("Pipeline 404 throws NOT_FOUND with verbatim message and pipeline_not_found reason", async () => {
+  it("Pipeline 404 throws NOT_FOUND with the public message and pipeline_not_found reason", async () => {
     mockK8sClientInstance.getResource.mockRejectedValueOnce(new K8sApiError(404, "Not Found", "{}"));
 
     const caller = createCaller(mockContext);
     await expect(caller.pipelineRun.start({ ...baseInput, pipeline: "ghost" })).rejects.toMatchObject({
       code: "NOT_FOUND",
-      message: "pipeline 'ghost' not found",
+      message: "The namespace edp has no Pipeline ghost.",
       cause: { source: "k8s", reason: "pipeline_not_found" },
     });
 
@@ -211,7 +214,7 @@ describe("pipelineRun.start", () => {
     const caller = createCaller(mockContext);
     await expect(caller.pipelineRun.start(baseInput)).rejects.toMatchObject({
       code: "NOT_FOUND",
-      message: "pipeline 'foo-build' references a TriggerTemplate that does not exist",
+      message: "The namespace edp has no TriggerTemplate foo-tt. A platform administrator adds the TriggerTemplate.",
       cause: { source: "k8s", reason: "trigger_template_not_found" },
     });
 
@@ -257,13 +260,71 @@ describe("pipelineRun.start", () => {
     expect(mockK8sClientInstance.createResource).not.toHaveBeenCalled();
   });
 
-  it("RBAC denied — K8s 403 maps to FORBIDDEN", async () => {
-    mockK8sClientInstance.getResource.mockResolvedValueOnce(minimalPipeline);
-    mockK8sClientInstance.createResource.mockRejectedValueOnce(new K8sApiError(403, "Forbidden", "{}"));
+  describe("access check", () => {
+    it.each([false, true])(
+      "a Caller who cannot create PipelineRuns gets permission_denied before any read (dryRun %s)",
+      async (dryRun) => {
+        mockK8sClientInstance.checkSelfSubjectAccess.mockResolvedValue(false);
 
-    const caller = createCaller(mockContext);
-    await expect(caller.pipelineRun.start(baseInput)).rejects.toMatchObject({
-      code: "FORBIDDEN",
+        const caller = createCaller(mockContext);
+        await expect(caller.pipelineRun.start({ ...baseInput, dryRun })).rejects.toMatchObject({
+          code: "FORBIDDEN",
+          cause: {
+            source: "k8s",
+            reason: "permission_denied",
+            params: { verb: "create", resource: "PipelineRuns", namespace: "edp" },
+          },
+        });
+
+        expect(mockK8sClientInstance.checkSelfSubjectAccess).toHaveBeenCalledWith({
+          verb: "create",
+          group: "tekton.dev",
+          version: "v1",
+          resource: "pipelineruns",
+          namespace: "edp",
+        });
+        expect(mockK8sClientInstance.getResource).not.toHaveBeenCalled();
+        expect(mockK8sClientInstance.createResource).not.toHaveBeenCalled();
+      }
+    );
+
+    it("a Caller who can create PipelineRuns gets pipeline_not_found for a missing Pipeline", async () => {
+      mockK8sClientInstance.getResource.mockRejectedValueOnce(new K8sApiError(404, "Not Found", "{}"));
+
+      const caller = createCaller(mockContext);
+      await expect(caller.pipelineRun.start({ ...baseInput, pipeline: "ghost" })).rejects.toMatchObject({
+        code: "NOT_FOUND",
+        cause: { reason: "pipeline_not_found" },
+      });
+
+      expect(mockK8sClientInstance.checkSelfSubjectAccess).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      ["answers 403", () => Promise.reject(new K8sApiError(403, "Forbidden", "{}"))],
+      ["answers 404", () => Promise.reject(new K8sApiError(404, "Not Found", "{}"))],
+      ["answers 503", () => Promise.reject(new K8sApiError(503, "Service Unavailable", "{}"))],
+      ["has no answer", () => Promise.resolve(undefined)],
+    ])("an access review that %s does not stop the start", async (_, review) => {
+      mockK8sClientInstance.checkSelfSubjectAccess.mockImplementation(review);
+      mockK8sClientInstance.getResource.mockResolvedValueOnce(minimalPipeline);
+      mockK8sClientInstance.createResource.mockResolvedValueOnce(minimalCreatedPipelineRun);
+
+      const caller = createCaller(mockContext);
+      const result = await caller.pipelineRun.start(baseInput);
+
+      expect(result.kind).toBe("created");
+    });
+
+    it("a K8s 403 on the create after an allowed review stays a plain FORBIDDEN with no reason", async () => {
+      mockK8sClientInstance.getResource.mockResolvedValueOnce(minimalPipeline);
+      mockK8sClientInstance.createResource.mockRejectedValueOnce(new K8sApiError(403, "Forbidden", "{}"));
+
+      const caller = createCaller(mockContext);
+      const error = await caller.pipelineRun.start(baseInput).catch((e: unknown) => e);
+
+      expect(error).toMatchObject({ code: "FORBIDDEN" });
+      expect((error as { cause?: { reason?: unknown } }).cause?.reason).toBeUndefined();
     });
   });
 
@@ -278,6 +339,7 @@ describe("pipelineRun.start", () => {
       dryRun: true,
     });
 
+    expect(mockK8sClientInstance.checkSelfSubjectAccess).toHaveBeenCalledOnce();
     expect(mockK8sClientInstance.createResource).not.toHaveBeenCalled();
     expect(result.kind).toBe("dryRun");
     if (result.kind !== "dryRun") throw new Error("expected dryRun");

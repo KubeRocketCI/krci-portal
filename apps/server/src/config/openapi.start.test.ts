@@ -7,6 +7,8 @@ import {
 } from "./__fixtures__/pipelineRunStores.js";
 import {
   createRestTestApp,
+  logLineOf,
+  PERMISSION_ADVICE,
   type RestErrorBody,
 } from "./__fixtures__/restTestApp.js";
 
@@ -14,6 +16,7 @@ const k8s = vi.hoisted(() => ({
   KubeConfig: {},
   getResource: vi.fn(),
   createResource: vi.fn(),
+  checkSelfSubjectAccess: vi.fn(),
 }));
 
 vi.mock("@my-project/trpc/clients/k8s/index.js", () => ({
@@ -37,12 +40,15 @@ const BUILD_TYPE = { "app.edp.epam.com/pipelinetype": "build" };
 const RUN_NAME = `foo-build-run-${GENERATED_SUFFIX}`;
 
 let app: FastifyInstance;
+let logLines: string[];
 
 beforeEach(async () => {
   vi.clearAllMocks();
   vi.stubEnv("DEFAULT_CLUSTER_NAME", "main");
   k8s.getResource.mockReset();
   k8s.createResource.mockReset();
+  k8s.checkSelfSubjectAccess.mockReset();
+  k8s.checkSelfSubjectAccess.mockResolvedValue(true);
   // Each namespace has the Pipeline.
   k8s.getResource.mockImplementation(
     async (config: { kind: string }, name: string, namespace: string) => {
@@ -56,7 +62,7 @@ beforeEach(async () => {
     async (_config: unknown, _namespace: string, draft: never) =>
       createdFromDraft(draft)
   );
-  ({ app } = await createRestTestApp("warn"));
+  ({ app, logLines } = await createRestTestApp("warn"));
 });
 
 afterEach(async () => {
@@ -193,5 +199,62 @@ describe("POST /rest/v1/pipelineruns: the new run", () => {
       error: { code: "NOT_FOUND", message: "Not Found" },
     });
     expect(k8s.createResource).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /rest/v1/pipelineruns: permission faults", () => {
+  it.each([false, true])(
+    "a Caller who cannot create PipelineRuns gets 403 permission_denied, reads nothing and logs the internal error (dryRun %s)",
+    async (dryRun) => {
+      k8s.checkSelfSubjectAccess.mockResolvedValue(false);
+
+      const res = await start({
+        namespace: "edp",
+        pipeline: "foo-build",
+        dryRun,
+      });
+
+      expect(res.statusCode).toBe(403);
+      expect(res.json<RestErrorBody>()).toEqual({
+        error: {
+          code: "FORBIDDEN",
+          reason: "permission_denied",
+          message: `The Caller has no permission to create PipelineRuns in the namespace edp. ${PERMISSION_ADVICE}`,
+        },
+      });
+      expect(k8s.getResource).not.toHaveBeenCalled();
+      expect(k8s.createResource).not.toHaveBeenCalled();
+      expect(
+        logLineOf(
+          logLines,
+          res,
+          "cannot create PipelineRuns in namespace 'edp'"
+        )
+      ).toBeDefined();
+    }
+  );
+
+  it("a Kubernetes 403 on the create after an allowed review stays a plain 403", async () => {
+    k8s.createResource.mockRejectedValue(k8sApiError(403));
+
+    const res = await start({ namespace: "edp", pipeline: "foo-build" });
+
+    expect(res.statusCode).toBe(403);
+    expect(res.json<RestErrorBody>()).toEqual({
+      error: { code: "FORBIDDEN", message: "Forbidden" },
+    });
+  });
+
+  it("a Kubernetes 401 on the access review gives 401 unauthenticated and reads nothing", async () => {
+    k8s.checkSelfSubjectAccess.mockRejectedValue(k8sApiError(401));
+
+    const res = await start({ namespace: "edp", pipeline: "foo-build" });
+
+    expect(res.statusCode).toBe(401);
+    expect(res.json<RestErrorBody>().error).toMatchObject({
+      code: "UNAUTHORIZED",
+      reason: "unauthenticated",
+    });
+    expect(k8s.getResource).not.toHaveBeenCalled();
   });
 });
