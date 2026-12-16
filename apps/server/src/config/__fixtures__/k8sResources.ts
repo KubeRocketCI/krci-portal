@@ -552,3 +552,30 @@ export function codebaseBranchObject(branch: CodebaseBranchFixture): Json {
         }),
   };
 }
+
+export interface GitServerFixture {
+  name: string;
+  namespace?: string;
+  gitProvider?: string;
+}
+
+export function gitServerObject(gitServer: GitServerFixture): Json {
+  return {
+    apiVersion: "v2.edp.epam.com/v1",
+    kind: "GitServer",
+    metadata: {
+      name: gitServer.name,
+      namespace: gitServer.namespace ?? "edp",
+      uid: `uid-${gitServer.name}`,
+      creationTimestamp: "2026-12-10T09:00:00Z",
+    },
+    spec: {
+      gitHost: "git.example.com",
+      gitProvider: gitServer.gitProvider ?? "gitlab",
+      gitUser: "git",
+      httpsPort: 443,
+      nameSshKeySecret: "gitlab-sshkey",
+      sshPort: 22,
+    },
+  };
+}

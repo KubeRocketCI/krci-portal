@@ -56,5 +56,26 @@ export const branchCreateInputSchema = z
   .object({
     project: projectRefShape.project,
     name: tektonInputSchemas.gitBranchName.describe("The Git branch name of the new Branch."),
+    fromCommit: tektonInputSchemas.gitBranchName
+      .describe(
+        "A Git branch name or a commit hash to start from. The call sends it to the codebase operator unchanged and checks no reference: " +
+          "an unknown reference shows in `status` and `message` of the Branch. Default: the Git branch name of the Default Branch."
+      )
+      .optional(),
+    buildPipeline: tektonInputSchemas.k8sSubdomainName
+      .describe(
+        "Default: the Build pipeline of the Default Branch, or the name derived from the Git server and the Project. " +
+          "The call does not check that the Pipeline exists."
+      )
+      .optional(),
+    reviewPipeline: tektonInputSchemas.k8sSubdomainName
+      .describe(
+        "Default: the Review pipeline of the Default Branch, or the name derived from the Git server and the Project. " +
+          "The call does not check that the Pipeline exists."
+      )
+      .optional(),
+    namespace: projectRefShape.namespace,
   })
   .strict();
+
+export type BranchCreateInput = z.infer<typeof branchCreateInputSchema>;

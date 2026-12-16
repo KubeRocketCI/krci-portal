@@ -1,5 +1,5 @@
 import {
-  createCodebaseBranchDraftObject,
+  checkIsDefaultBranch,
   getGitBranchNameViolation,
   k8sCodebaseBranchConfig,
   type CodebaseBranch,
@@ -13,6 +13,7 @@ import { assertAccess, toPublicApiError, withAccess } from "../../../pipelineRun
 import { defaultNamespace } from "../../../pipelineRun/defaultNamespace.js";
 import { listProjectBranches } from "../../../pipelineRun/lookup.js";
 import { readProject } from "../../../project/read.js";
+import { createNewBranchDraft } from "../../newBranch.js";
 import { toBranchObject } from "../../object.js";
 
 export const branchCreateProcedure = protectedProcedure
@@ -27,6 +28,12 @@ export const branchCreateProcedure = protectedProcedure
         "Answers 201 with the Branch object. The Branch is not available at once: read it until `available` is true. " +
         "The call does not wait. " +
         "A Git branch name that no Branch of the Project has is created, also when the Git repository already has the Git branch. " +
+        "The Branch takes the values of the create form of the Portal for each field that the request leaves out: " +
+        "the start source, the Build, Review and Security pipelines and the version come from the Default Branch of the Project. " +
+        "The Git server and the Project give a pipeline name that the Default Branch has not. " +
+        "A pipeline name that no source gives is a 400 that names the field. " +
+        "The Security pipeline has no input. " +
+        "The version is copied from the Default Branch only for the versioning types `edp` and `semver`. " +
         "The check for a Branch with the same Git branch name and the create are two steps: " +
         "two simultaneous creates of one name can both pass.",
       errorResponses: [400, 401, 403, 404, 409, 500],
@@ -38,7 +45,7 @@ export const branchCreateProcedure = protectedProcedure
   .mutation(async ({ input, ctx }): Promise<BranchObject> => {
     try {
       const { project, name } = input;
-      const namespace = defaultNamespace();
+      const namespace = input.namespace ?? defaultNamespace();
       const k8sClient = getInitializedK8sClient(ctx);
 
       // Runs before the reads: no create access gives permission_denied, not a 403 of a Project read.
@@ -61,13 +68,12 @@ export const branchCreateProcedure = protectedProcedure
         });
       }
 
-      // An empty `fromCommit`: the operator starts from the tip of the default branch of the Project, checks no
-      // reference, and skips the Git create when the Git branch exists.
-      const draft = createCodebaseBranchDraftObject({
-        codebase: project,
-        branchName: name,
-        fromCommit: "",
-        release: false,
+      // A set `fromCommit` makes the operator resolve the reference; it skips the Git create when the Git branch exists.
+      const draft = await createNewBranchDraft(k8sClient, {
+        namespace,
+        codebase,
+        defaultBranch: branches.find((branch) => checkIsDefaultBranch(codebase, branch)),
+        input,
       });
       const created = await withAccess(
         "Branches",
