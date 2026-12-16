@@ -82,7 +82,7 @@ describe("resolveCodebaseBranchDefaults", () => {
     expect(result.pipelines).toEqual({ build: "", review: "", security: "" });
   });
 
-  it.each(["edp", "semver"])("copies the version of the Default Branch for the versioning type %s", (type) => {
+  it.each(["edp", "semver"])("gives the Default Branch version with no Git branch name, versioning type %s", (type) => {
     const result = resolveCodebaseBranchDefaults({
       codebase: codebase(type),
       defaultBranch: branch({ version: "1.2.3-SNAPSHOT" }),
@@ -91,6 +91,20 @@ describe("resolveCodebaseBranchDefaults", () => {
 
     expect(result.version).toBe("1.2.3-SNAPSHOT");
   });
+
+  it.each(["edp", "semver"])(
+    "puts the Git branch name before the postfix of the Default Branch version for the versioning type %s",
+    (type) => {
+      const result = resolveCodebaseBranchDefaults({
+        codebase: codebase(type),
+        defaultBranch: branch({ version: "1.2.3-SNAPSHOT" }),
+        gitServer: undefined,
+        branchName: "feature/login",
+      });
+
+      expect(result.version).toBe("1.2.3-feature/login-SNAPSHOT");
+    }
+  );
 
   it("sets no version for the versioning type default", () => {
     const result = resolveCodebaseBranchDefaults({

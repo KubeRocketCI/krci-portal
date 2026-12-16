@@ -24,4 +24,16 @@ export const getVersionAndPostfixFromVersioningString = (
   return { version, postfix };
 };
 
+/** The version of a new non-release Branch: the Git branch name goes before the postfix of the Default Branch version. */
+export const createBranchVersion = (
+  versionStart: string,
+  defaultBranchVersion: string,
+  branchName: string
+): { version: string; postfix: string } => {
+  const { postfix: defaultPostfix } = getVersionAndPostfixFromVersioningString(defaultBranchVersion);
+  const postfix = branchName === "" ? defaultPostfix : `${branchName}-${defaultPostfix}`;
+
+  return { version: createVersioningString(versionStart, postfix), postfix };
+};
+
 export const createReleaseNameString = (major: number, minor: number): string => `release/${major}.${minor}`;

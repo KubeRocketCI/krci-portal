@@ -4,6 +4,7 @@ import {
   createVersioningString,
   getVersionAndPostfixFromVersioningString,
   createReleaseNameString,
+  createBranchVersion,
 } from "./versioning.js";
 
 describe("getMajorMinorPatchOfVersion", () => {
@@ -52,5 +53,25 @@ describe("createReleaseNameString", () => {
 
   it("should handle zero values", () => {
     expect(createReleaseNameString(0, 0)).toBe("release/0.0");
+  });
+});
+
+describe("createBranchVersion", () => {
+  it("puts the Git branch name before the postfix of the Default Branch version", () => {
+    expect(createBranchVersion("0.1.0", "0.1.0-SNAPSHOT", "feature/login")).toEqual({
+      version: "0.1.0-feature/login-SNAPSHOT",
+      postfix: "feature/login-SNAPSHOT",
+    });
+  });
+
+  it("takes the given version start, not the start of the Default Branch version", () => {
+    expect(createBranchVersion("0.2.0", "0.1.0-SNAPSHOT", "dev").version).toBe("0.2.0-dev-SNAPSHOT");
+  });
+
+  it("keeps the postfix of the Default Branch version for an empty Git branch name", () => {
+    expect(createBranchVersion("0.1.0", "0.1.0-SNAPSHOT", "")).toEqual({
+      version: "0.1.0-SNAPSHOT",
+      postfix: "SNAPSHOT",
+    });
   });
 });

@@ -43,7 +43,9 @@ export const branchCreateProcedure = protectedProcedure
         "A Build or Review pipeline name that no source gives is a 400 that names each such field. " +
         "The Security pipeline has no input and comes from the Default Branch only: " +
         "when the Default Branch has none, the Branch has no Security pipeline. " +
-        "The version is copied from the Default Branch only for the versioning types `edp` and `semver`. " +
+        "For the versioning types `edp` and `semver`, the version is the version of the Default Branch " +
+        "with the Git branch name before its postfix: `0.1.0-SNAPSHOT` gives `0.1.0-<name>-SNAPSHOT`. " +
+        "For other versioning types, the Branch has no version. " +
         "The check for a Branch with the same Git branch name and the create are two steps: " +
         "two simultaneous creates of one name can both create a Branch. " +
         "When the codebase operator refuses the second, the answer is 409 `branch_exists`.",
