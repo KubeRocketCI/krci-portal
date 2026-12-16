@@ -25,7 +25,7 @@ import { useShallow } from "zustand/react/shallow";
 export interface CreateCodebaseBranchFormProps {
   codebase: Codebase;
   codebaseBranches: CodebaseBranch[];
-  defaultBranch: CodebaseBranch;
+  defaultBranch: CodebaseBranch | undefined;
   pipelines: {
     review?: string;
     build?: string;
@@ -94,7 +94,7 @@ export const CreateCodebaseBranchForm: React.FC<CreateCodebaseBranchFormProps> =
         onClose();
       };
 
-      if (formValues.release) {
+      if (formValues.release && defaultBranch) {
         const newDefaultCodebaseBranch = editDefaultCodebaseBranchObject(defaultBranch, {
           version: newDefaultBranchVersion,
         });
