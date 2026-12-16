@@ -210,13 +210,18 @@ export function publicCause<S extends string, R extends RestErrorReason>(
   return { source, reason, params: params ?? {} };
 }
 
-/** A 400 `invalid_input` for one field; `message` goes to the server log only. */
-export function invalidInputError(field: string, rule: string, message: string): TRPCError {
+/** A 400 `invalid_input` for the given fields, at least one; `message` goes to the server log only. */
+export function invalidFieldsError(fields: { field: string; rule: string }[], message: string): TRPCError {
   return new TRPCError({
     code: "BAD_REQUEST",
     message,
-    cause: validationCause("invalid_input", { fields: [{ field, rule }], more: 0 }),
+    cause: validationCause("invalid_input", { fields, more: 0 }),
   });
+}
+
+/** A 400 `invalid_input` for one field; `message` goes to the server log only. */
+export function invalidInputError(field: string, rule: string, message: string): TRPCError {
+  return invalidFieldsError([{ field, rule }], message);
 }
 
 /** `TRPCError` cause for a request rejected by a procedure's own checks. */

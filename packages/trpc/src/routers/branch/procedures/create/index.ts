@@ -32,7 +32,7 @@ export const branchCreateProcedure = protectedProcedure
         "The Branch takes the values of the create form of the Portal for each field that the request leaves out: " +
         "the start source, the Build, Review and Security pipelines and the version come from the Default Branch of the Project. " +
         "The Git server and the Project give a Build or Review pipeline name that the Default Branch has not. " +
-        "A Build or Review pipeline name that no source gives is a 400 that names the field. " +
+        "A Build or Review pipeline name that no source gives is a 400 that names each such field. " +
         "The Security pipeline has no input and comes from the Default Branch only: " +
         "when the Default Branch has none, the Branch has no Security pipeline. " +
         "The version is copied from the Default Branch only for the versioning types `edp` and `semver`. " +
