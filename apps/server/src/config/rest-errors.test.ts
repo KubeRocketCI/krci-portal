@@ -32,6 +32,7 @@ const SAMPLE_PARAMS: { [R in RestErrorReason]: RestErrorParams<R> } = {
   archive_not_configured: {},
   archive_unreachable: {},
   branch_ambiguous: { project: "my-app", branch: "main" },
+  branch_exists: { project: "my-app", branch: "main" },
   branch_not_found: { project: "my-app", branch: "main" },
   branch_not_ready: { project: "my-app", branch: "main" },
   branch_stale: { project: "my-app", branch: "feature" },

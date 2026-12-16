@@ -399,6 +399,7 @@ describe("generated document", () => {
       expect(reasons).toEqual(
         expect.arrayContaining([
           "branch_ambiguous",
+          "branch_exists",
           "branch_not_found",
           "branch_not_ready",
           "branch_stale",
