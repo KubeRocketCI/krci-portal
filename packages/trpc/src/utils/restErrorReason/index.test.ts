@@ -43,6 +43,10 @@ describe("restErrorMessage", () => {
         "A platform administrator removes the duplicate.",
     ],
     [
+      "branch_exists",
+      "The Project my-app has a Branch with the Git branch main. A create needs a Git branch name that no Branch of the Project has.",
+    ],
+    [
       "branch_not_ready",
       "The Branch main of the Project my-app is not ready. A build can start when the status of the Branch is created.",
     ],

@@ -13,6 +13,7 @@ export const REST_ERROR_REASONS = [
   "archive_not_configured",
   "archive_unreachable",
   "branch_ambiguous",
+  "branch_exists",
   "branch_not_found",
   "branch_not_ready",
   "branch_stale",
@@ -82,6 +83,7 @@ const REST_ERROR_PARAMS = {
   archive_not_configured: none,
   archive_unreachable: none,
   branch_ambiguous: z.object({ project: publicName, branch: publicName }).strict(),
+  branch_exists: z.object({ project: publicName, branch: publicName }).strict(),
   branch_not_found: z.object({ project: publicName, branch: publicName }).strict(),
   branch_not_ready: z.object({ project: publicName, branch: publicName }).strict(),
   branch_stale: z.object({ project: publicName, branch: publicName }).strict(),
@@ -124,6 +126,9 @@ const REST_ERROR_MESSAGES: { [R in RestErrorReason]: (params: RestErrorParams<R>
   branch_ambiguous: ({ project, branch }) =>
     `More than one Branch resource of the Project ${project} has the Git branch ${branch}. ` +
     "A platform administrator removes the duplicate.",
+  branch_exists: ({ project, branch }) =>
+    `The Project ${project} has a Branch with the Git branch ${branch}. ` +
+    "A create needs a Git branch name that no Branch of the Project has.",
   branch_not_found: ({ project, branch }) => `The Project ${project} has no Branch ${branch}.`,
   branch_not_ready: ({ project, branch }) =>
     `The Branch ${branch} of the Project ${project} is not ready. ` +
@@ -232,6 +237,8 @@ export function toRestErrorReason(value: unknown): RestErrorReason | undefined {
       return "archive_unreachable";
     case "branch_ambiguous":
       return "branch_ambiguous";
+    case "branch_exists":
+      return "branch_exists";
     case "branch_not_found":
       return "branch_not_found";
     case "branch_not_ready":
