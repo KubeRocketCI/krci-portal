@@ -42,9 +42,7 @@ export async function createBranchDraft(
   let defaults = resolveCodebaseBranchDefaults({ codebase, defaultBranch, gitServer: undefined });
 
   const needsGitServer =
-    (!input.buildPipeline && !defaults.pipelines.build) ||
-    (!input.reviewPipeline && !defaults.pipelines.review) ||
-    !defaults.pipelines.security;
+    (!input.buildPipeline && !defaults.pipelines.build) || (!input.reviewPipeline && !defaults.pipelines.review);
 
   if (needsGitServer) {
     const gitServer = await withAccess("GitServers", "get", namespace, () =>

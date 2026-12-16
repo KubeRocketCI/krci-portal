@@ -103,7 +103,7 @@ describe("POST /rest/v1/projects/:project/branches", () => {
       version: null,
       buildPipeline: "gitlab-go-gin-app-build-default",
       reviewPipeline: "gitlab-go-gin-app-review",
-      securityPipeline: "gitlab-go-gin-app-security-default",
+      securityPipeline: null,
       lastSuccessfulBuild: null,
       status: null,
       message: null,
@@ -539,11 +539,6 @@ const DEFAULT_BRANCH_PIPELINES = {
   review: "gitlab-go-gin-app-review",
 };
 
-const DERIVED_PIPELINES = {
-  ...DEFAULT_BRANCH_PIPELINES,
-  security: "gitlab-go-gin-app-security-default",
-};
-
 describe("POST /rest/v1/projects/:project/branches: defaults", () => {
   it("takes the start source and the pipelines from the Default Branch, and no version, for the name only", async () => {
     const response = await create("go-app", { name: "feature/login" });
@@ -554,7 +549,7 @@ describe("POST /rest/v1/projects/:project/branches: defaults", () => {
       codebaseName: "go-app",
       fromCommit: "main",
       release: false,
-      pipelines: DERIVED_PIPELINES,
+      pipelines: DEFAULT_BRANCH_PIPELINES,
     });
   });
 
@@ -593,44 +588,48 @@ describe("POST /rest/v1/projects/:project/branches: defaults", () => {
 
     await create("go-app", { name: "feature/login" });
 
-    expect(createdSpec("feature/login")).toMatchObject({
-      pipelines: DEFAULT_BRANCH_PIPELINES,
-    });
+    expect(createdSpec("feature/login")?.pipelines).toEqual(
+      DEFAULT_BRANCH_PIPELINES
+    );
   });
 
-  it("reads no Git server when the Default Branch has the three pipelines", async () => {
-    replaceDefaultBranch({ ...DEFAULT_BRANCH_PIPELINES, security: "sec" });
+  it("reads no Git server and sets no Security pipeline when the Default Branch has the Build and Review pipelines only", async () => {
     cluster.forbiddenKinds.add("GitServer");
 
     const response = await create("go-app", { name: "feature/login" });
 
     expect(response.statusCode, response.body).toBe(201);
     expect(gitServerReads()).toHaveLength(0);
+    expect(createdSpec("feature/login")?.pipelines).toEqual(
+      DEFAULT_BRANCH_PIPELINES
+    );
+    expect(response.json()).toMatchObject({ securityPipeline: null });
   });
 
-  it("derives the pipelines from the Git server and the Project when the Default Branch has none", async () => {
+  it("derives the Build and Review pipelines from the Git server and the Project when the Default Branch has none, and sets no Security pipeline", async () => {
     replaceDefaultBranch(null);
 
     const response = await create("go-app", { name: "feature/login" });
 
     expect(response.statusCode, response.body).toBe(201);
-    expect(createdSpec("feature/login")).toMatchObject({
-      pipelines: DERIVED_PIPELINES,
-    });
+    expect(createdSpec("feature/login")?.pipelines).toEqual(
+      DEFAULT_BRANCH_PIPELINES
+    );
     expect(response.json()).toMatchObject({
-      buildPipeline: DERIVED_PIPELINES.build,
-      reviewPipeline: DERIVED_PIPELINES.review,
-      securityPipeline: DERIVED_PIPELINES.security,
+      buildPipeline: DEFAULT_BRANCH_PIPELINES.build,
+      reviewPipeline: DEFAULT_BRANCH_PIPELINES.review,
+      securityPipeline: null,
     });
   });
 
-  it("derives only the pipelines the Default Branch has not", async () => {
+  it("derives only the Build and Review pipelines the Default Branch has not", async () => {
     replaceDefaultBranch({ build: "custom-build" });
 
     await create("go-app", { name: "feature/login" });
 
-    expect(createdSpec("feature/login")).toMatchObject({
-      pipelines: { ...DERIVED_PIPELINES, build: "custom-build" },
+    expect(createdSpec("feature/login")?.pipelines).toEqual({
+      ...DEFAULT_BRANCH_PIPELINES,
+      build: "custom-build",
     });
   });
 
@@ -640,9 +639,9 @@ describe("POST /rest/v1/projects/:project/branches: defaults", () => {
     const response = await create("java-lib", { name: "feature/login" });
 
     expect(response.statusCode, response.body).toBe(201);
-    expect(createdSpec("feature/login", "java-lib")).toMatchObject({
-      pipelines: DERIVED_PIPELINES,
-    });
+    expect(createdSpec("feature/login", "java-lib")?.pipelines).toEqual(
+      DEFAULT_BRANCH_PIPELINES
+    );
   });
 
   it.each(["edp", "semver"])(
@@ -720,6 +719,11 @@ describe("POST /rest/v1/projects/:project/branches: inputs", () => {
   );
 
   it("takes the Build pipeline and the Review pipeline of the request, and the Security pipeline from the Default Branch", async () => {
+    replaceDefaultBranch({
+      ...DEFAULT_BRANCH_PIPELINES,
+      security: "custom-security",
+    });
+
     const response = await create("go-app", {
       name: "feature/login",
       buildPipeline: "my-build",
@@ -731,7 +735,7 @@ describe("POST /rest/v1/projects/:project/branches: inputs", () => {
       pipelines: {
         build: "my-build",
         review: "my-review",
-        security: DERIVED_PIPELINES.security,
+        security: "custom-security",
       },
     });
   });
@@ -770,11 +774,7 @@ describe("POST /rest/v1/projects/:project/branches: inputs", () => {
         spec: expect.objectContaining({
           branchName: "feature/login",
           fromCommit: "0123456789abcdef0123456789abcdef01234567",
-          pipelines: {
-            build: "my-build",
-            review: "my-review",
-            security: DERIVED_PIPELINES.security,
-          },
+          pipelines: { build: "my-build", review: "my-review" },
         }),
       })
     );
@@ -1000,6 +1000,35 @@ describe("POST /rest/v1/projects/:project/branches: spec of the browser", () => 
     });
   });
 
+  it("has the spec and the labels of the browser for a Default Branch with Build and Review pipelines and no Security pipeline", async () => {
+    cluster.add(
+      codebaseObject({ name: "ver-app", versioningType: "default" }),
+      codebaseBranchObject({
+        name: "ver-app-main",
+        project: "ver-app",
+        branch: "main",
+        pipelines: { build: "custom-build", review: "custom-review" },
+      })
+    );
+
+    const response = await create("ver-app", { name: "feature/login" });
+
+    expect(response.statusCode, response.body).toBe(201);
+    const resource = createdBranches().find(
+      ({ spec }) => spec.branchName === "feature/login"
+    );
+    expect(resource?.spec).toEqual({
+      branchName: "feature/login",
+      codebaseName: "ver-app",
+      fromCommit: "main",
+      release: false,
+      pipelines: { build: "custom-build", review: "custom-review" },
+    });
+    expect(resource?.metadata.labels).toEqual({
+      "app.edp.epam.com/codebase": "ver-app",
+    });
+  });
+
   it("has the spec and the labels of the browser for a Default Branch with no pipelines, derived from the Git server", async () => {
     replaceDefaultBranch(null);
 
@@ -1017,7 +1046,6 @@ describe("POST /rest/v1/projects/:project/branches: spec of the browser", () => 
       pipelines: {
         build: "gitlab-go-gin-app-build-default",
         review: "gitlab-go-gin-app-review",
-        security: "gitlab-go-gin-app-security-default",
       },
     });
     expect(resource?.metadata.labels).toEqual({
