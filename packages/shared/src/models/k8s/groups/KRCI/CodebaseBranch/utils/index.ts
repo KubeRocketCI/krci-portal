@@ -6,4 +6,5 @@ export * from "./editDefaultCodebaseBranch/index.js";
 export * from "./getBranchBuildBlock/index.js";
 export * from "./getBranchProject/index.js";
 export * from "./getStaleCondition/index.js";
+export * from "./resolveCodebaseBranchDefaults/index.js";
 export * from "./sortWithDefaultFirst/index.js";
