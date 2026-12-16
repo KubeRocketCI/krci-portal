@@ -5,8 +5,8 @@ export const createReviewPipelineRef = ({
   gitServer,
   codebase,
 }: {
-  defaultBranch: CodebaseBranch;
-  gitServer: GitServer;
+  defaultBranch: CodebaseBranch | undefined;
+  gitServer: GitServer | undefined;
   codebase: Codebase;
 }) => {
   if (defaultBranch) {

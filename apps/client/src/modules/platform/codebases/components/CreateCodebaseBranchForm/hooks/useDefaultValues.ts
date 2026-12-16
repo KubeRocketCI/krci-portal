@@ -6,7 +6,7 @@ import { getVersionAndPostfixFromVersioningString, resolveCodebaseBranchDefaults
 
 interface UseDefaultValuesProps {
   codebase: Codebase;
-  defaultBranch: CodebaseBranch;
+  defaultBranch: CodebaseBranch | undefined;
   pipelines: {
     review?: string;
     build?: string;
