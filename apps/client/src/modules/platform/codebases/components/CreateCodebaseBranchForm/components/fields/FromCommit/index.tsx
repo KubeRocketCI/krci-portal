@@ -18,7 +18,7 @@ const FROM_TYPE_OPTIONS = [
 
 interface FromCommitProps {
   codebase: Codebase;
-  defaultBranch: CodebaseBranch;
+  defaultBranch: CodebaseBranch | undefined;
 }
 
 export const FromCommit = ({ codebase, defaultBranch }: FromCommitProps) => {
@@ -29,7 +29,7 @@ export const FromCommit = ({ codebase, defaultBranch }: FromCommitProps) => {
 
   const { isEnabled: canUseBranchDiscovery, isLoading, helperText, query } = useBranchDiscovery(codebase);
 
-  const defaultBranchName = defaultBranch?.spec.branchName;
+  const defaultBranchName = defaultBranch?.spec.branchName ?? codebase.spec.defaultBranch;
 
   const defaultBranchOption = React.useMemo(() => {
     return {

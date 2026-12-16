@@ -4,7 +4,7 @@ import { Codebase, CodebaseBranch } from "@my-project/shared";
 export type CreateCodebaseBranchDialogProps = DialogProps<{
   codebaseBranches: CodebaseBranch[];
   codebase: Codebase;
-  defaultBranch: CodebaseBranch;
+  defaultBranch: CodebaseBranch | undefined;
   pipelines: {
     review?: string;
     build?: string;

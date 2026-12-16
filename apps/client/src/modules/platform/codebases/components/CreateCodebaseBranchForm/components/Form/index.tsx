@@ -16,7 +16,7 @@ import { useStore } from "@tanstack/react-form";
 
 interface FormProps {
   codebase: Codebase;
-  defaultBranch: CodebaseBranch;
+  defaultBranch: CodebaseBranch | undefined;
   pipelines: {
     review?: string;
     build?: string;

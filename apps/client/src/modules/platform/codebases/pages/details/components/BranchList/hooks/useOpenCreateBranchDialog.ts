@@ -26,7 +26,7 @@ export function useOpenCreateBranchDialog(): () => void {
     setDialog(CreateCodebaseBranchDialog, {
       codebaseBranches: branches,
       codebase,
-      defaultBranch: configuredDefaultBranch ?? branches[0],
+      defaultBranch: configuredDefaultBranch,
       pipelines,
     });
   }, [branches, codebase, gitServer, setDialog]);

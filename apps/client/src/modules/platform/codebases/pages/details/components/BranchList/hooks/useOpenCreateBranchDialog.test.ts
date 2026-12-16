@@ -78,13 +78,15 @@ describe("useOpenCreateBranchDialog", () => {
     });
   });
 
-  it("falls back to the first branch when the configured default is absent", () => {
-    dataMocks.branches = [branch("feature"), branch("develop")];
+  it("passes no default branch when no Branch has the configured Git branch name", () => {
+    dataMocks.branches = [branch("feature", { build: "other" }), branch("develop")];
     const { result } = renderHook(() => useOpenCreateBranchDialog());
 
     result.current();
 
-    expect(setDialog.mock.calls[0][1].defaultBranch).toBe(dataMocks.branches[0]);
+    const props = setDialog.mock.calls[0][1];
+    expect(props.defaultBranch).toBeUndefined();
+    expect(props.pipelines.build).toBe("gitlab-go-gin-app-build-default");
   });
 
   it("sends empty pipeline names while the Git server is unresolved and the default branch has none", () => {
