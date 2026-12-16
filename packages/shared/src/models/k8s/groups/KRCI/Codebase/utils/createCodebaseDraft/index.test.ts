@@ -12,7 +12,7 @@ const baseInput = {
   defaultBranch: "main",
   deploymentScript: "helm-chart",
   emptyProject: true,
-  framework: "java11",
+  framework: "java17",
   lang: "Java",
   private: false,
   repositoryUrl: "https://git.url/repo.git",

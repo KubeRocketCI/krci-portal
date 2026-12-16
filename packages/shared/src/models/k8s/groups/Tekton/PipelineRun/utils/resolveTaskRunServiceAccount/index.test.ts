@@ -8,7 +8,7 @@ const pipelineWithAnnotation = (value?: string) =>
     apiVersion: "tekton.dev/v1",
     kind: "Pipeline",
     metadata: {
-      name: "github-go-beego-app-build-default",
+      name: "github-go-gin-app-build-default",
       namespace: "krci",
       ...(value === undefined ? {} : { annotations: { "app.edp.epam.com/service-account": value } }),
     },

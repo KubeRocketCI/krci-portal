@@ -507,7 +507,7 @@ describe("createPipelineRunDraftFromPipeline ServiceAccount resolution", () => {
   const pipeline = (sa?: string) =>
     ({
       metadata: {
-        name: "github-go-beego-app-build-default",
+        name: "github-go-gin-app-build-default",
         namespace: "krci",
         labels: { "app.edp.epam.com/pipelinetype": "build" },
         ...(sa === undefined ? {} : { annotations: { "app.edp.epam.com/service-account": sa } }),

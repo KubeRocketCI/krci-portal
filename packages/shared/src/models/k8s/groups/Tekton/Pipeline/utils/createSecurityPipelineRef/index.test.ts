@@ -128,7 +128,7 @@ describe("createSecurityPipelineRef", () => {
     const autotestCodebase = {
       spec: {
         buildTool: "gradle",
-        framework: "java11",
+        framework: "java17",
         type: "autotest",
         versioning: {
           type: "edp",
@@ -142,6 +142,6 @@ describe("createSecurityPipelineRef", () => {
       codebase: autotestCodebase,
     });
 
-    expect(result).toBe("github-gradle-java11-aut-security-edp");
+    expect(result).toBe("github-gradle-java17-aut-security-edp");
   });
 });
