@@ -28,6 +28,7 @@ export const branchCreateProcedure = protectedProcedure
         "Answers 201 with the Branch object. The Branch is not available at once: read it until `available` is true. " +
         "The call does not wait. " +
         "A Git branch name that no Branch of the Project has is created, also when the Git repository already has the Git branch. " +
+        "For a Git branch that exists in the Git server, the operator keeps the Git branch as it is and still fails the Branch when `fromCommit` does not resolve. " +
         "The Branch takes the values of the create form of the Portal for each field that the request leaves out: " +
         "the start source, the Build, Review and Security pipelines and the version come from the Default Branch of the Project. " +
         "The Git server and the Project give a pipeline name that the Default Branch has not. " +
