@@ -9,17 +9,11 @@ export interface CodebaseBranchDefaults {
   fromCommit: string;
   /** Undefined: the new Branch has no version. */
   version: string | undefined;
-  /**
-   * An empty `build` or `review`: the Default Branch has none and no Git server was given to derive it.
-   * An empty `security`: the Default Branch has none; no Git server derives it.
-   */
+  /** An empty name: no source gives it. The Git server derives `build` and `review`; `security` comes from the Default Branch only. */
   pipelines: { build: string; review: string; security: string };
 }
 
-/**
- * The start source, the pipelines and the version that a new Branch takes when the Caller sets none.
- * One implementation for the create form of the browser and the create route.
- */
+/** The defaults of a new Branch, shared by the create form of the browser and the create route. */
 export function resolveCodebaseBranchDefaults({
   codebase,
   defaultBranch,

@@ -82,7 +82,6 @@ export async function withAccess<T>(
   }
 }
 
-/** `permission_denied` for `resource` when the access review of the Caller token says no. */
 export async function assertAccess(
   k8sClient: Pick<K8sClient, "checkSelfSubjectAccess">,
   config: Pick<K8sResourceConfig, "group" | "version" | "pluralName">,

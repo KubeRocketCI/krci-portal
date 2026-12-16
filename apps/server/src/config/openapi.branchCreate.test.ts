@@ -162,9 +162,6 @@ describe("POST /rest/v1/projects/:project/branches", () => {
   );
 
   it("onboards a Git branch that no Branch of the Project has, with the Git branch name of the Default Branch as fromCommit", async () => {
-    // The Git server holds the Git branch `dev`. The operator resolves the
-    // set `fromCommit` (the Git branch `main` exists) and skips the Git create
-    // for a Git branch that exists, so the onboard is a 201 and not a failure.
     const response = await create("go-app", { name: "dev" });
 
     expect(response.statusCode, response.body).toBe(201);

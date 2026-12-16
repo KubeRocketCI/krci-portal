@@ -194,7 +194,6 @@ export class FakeResources {
     );
   }
 
-  /** The validating webhook of the codebase operator: a CodebaseBranch with the Project and the Git branch name of the body. */
   private hasBranchOfGitBranch(
     body: { kind: string },
     namespace: string
