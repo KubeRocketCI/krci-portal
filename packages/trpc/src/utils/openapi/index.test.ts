@@ -490,6 +490,7 @@ describe("generated document", () => {
     );
     expect(operation?.description).toContain("two simultaneous creates of one name can both create a Branch");
     expect(operation?.description).toContain("When the codebase operator refuses the second, the answer is 409");
+    expect(operation?.description).toContain("`0.1.0-SNAPSHOT` gives `0.1.0-<name>-SNAPSHOT`");
   });
 
   function closedObjects(value: unknown, at: string): string[] {

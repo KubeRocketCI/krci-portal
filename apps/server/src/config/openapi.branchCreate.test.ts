@@ -696,7 +696,7 @@ describe("POST /rest/v1/projects/:project/branches: defaults", () => {
   });
 
   it.each(["edp", "semver"])(
-    "copies the version of the Default Branch for a Project with the versioning type %s",
+    "puts the Git branch name into the version of the Default Branch for a Project with the versioning type %s",
     async (versioningType) => {
       cluster.add(
         codebaseObject({ name: "ver-app", versioningType }),
@@ -712,9 +712,11 @@ describe("POST /rest/v1/projects/:project/branches: defaults", () => {
 
       expect(response.statusCode, response.body).toBe(201);
       expect(createdSpec("feature/login", "ver-app")).toMatchObject({
-        version: "1.2.0-SNAPSHOT",
+        version: "1.2.0-feature/login-SNAPSHOT",
       });
-      expect(response.json()).toMatchObject({ version: "1.2.0-SNAPSHOT" });
+      expect(response.json()).toMatchObject({
+        version: "1.2.0-feature/login-SNAPSHOT",
+      });
     }
   );
 
@@ -1055,7 +1057,7 @@ describe("POST /rest/v1/projects/:project/branches: spec of the browser", () => 
       codebaseName: "ver-app",
       fromCommit: "main",
       release: false,
-      version: "1.2.0-SNAPSHOT",
+      version: "1.2.0-feature/login-SNAPSHOT",
       pipelines: {
         build: "custom-build",
         review: "custom-review",

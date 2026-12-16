@@ -2,7 +2,7 @@ import { Button } from "@/core/components/ui/button";
 import React from "react";
 import { BranchNameProps } from "./types";
 import { CODEBASE_BRANCH_FORM_NAMES } from "../../../constants";
-import { createVersioningString, getVersionAndPostfixFromVersioningString } from "@my-project/shared";
+import { branchNameVersionFields } from "../../../utils/branchNameVersionFields";
 import { useCreateCodebaseBranchForm } from "../../../providers/form/hooks";
 import { useMutation } from "@tanstack/react-query";
 import { useClusterStore } from "@/k8s/store";
@@ -59,18 +59,17 @@ export const BranchName = ({ codebase, defaultBranchVersion }: BranchNameProps) 
   const releaseFieldValue = useStore(form.store, (state) => state.values.release);
 
   const handleBranchNameChange = React.useCallback((): void => {
-    const values = form.store.state.values;
-    const { release, releaseBranchVersionStart, branchName } = values;
+    const { releaseBranchVersionPostfix, version } = branchNameVersionFields(
+      form.store.state.values,
+      defaultBranchVersion
+    );
 
-    if (release || !defaultBranchVersion) {
+    if (version === undefined || releaseBranchVersionPostfix === undefined) {
       return;
     }
 
-    const { postfix } = getVersionAndPostfixFromVersioningString(defaultBranchVersion);
-    const newValue = branchName === "" ? postfix : `${branchName}-${postfix}`;
-
-    form.setFieldValue("releaseBranchVersionPostfix", newValue);
-    form.setFieldValue("version", createVersioningString(releaseBranchVersionStart, newValue));
+    form.setFieldValue("releaseBranchVersionPostfix", releaseBranchVersionPostfix);
+    form.setFieldValue("version", version);
   }, [defaultBranchVersion, form]);
 
   const handleRefreshBranches = React.useCallback(() => {

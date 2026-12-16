@@ -3,6 +3,7 @@ import { renderHook } from "@testing-library/react";
 import type { Codebase, CodebaseBranch, GitServer } from "@my-project/shared";
 import { useDefaultValues } from "@/modules/platform/codebases/components/CreateCodebaseBranchForm/hooks/useDefaultValues";
 import type { CreateCodebaseBranchFormValues } from "@/modules/platform/codebases/components/CreateCodebaseBranchForm/types";
+import { branchNameVersionFields } from "@/modules/platform/codebases/components/CreateCodebaseBranchForm/utils/branchNameVersionFields";
 import { createBranchDraftFromFormValues } from "@/modules/platform/codebases/components/CreateCodebaseBranchForm/utils/createBranchDraftFromFormValues";
 import { useOpenCreateBranchDialog } from "./useOpenCreateBranchDialog";
 
@@ -58,10 +59,11 @@ const browserSubmit = (): { spec: unknown; labels: unknown } => {
     useDefaultValues({ codebase: props.codebase, defaultBranch: props.defaultBranch, pipelines: props.pipelines })
   ).result.current;
 
+  const values = { ...defaults, branchName: "feature/login" } as CreateCodebaseBranchFormValues;
   const draft = createBranchDraftFromFormValues(props.codebase.metadata.name, {
-    ...defaults,
-    branchName: "feature/login",
-  } as CreateCodebaseBranchFormValues);
+    ...values,
+    ...branchNameVersionFields(values, props.defaultBranch?.spec.version),
+  });
   return { spec: draft.spec, labels: draft.metadata.labels };
 };
 
@@ -71,7 +73,7 @@ describe("Branch create: spec of the browser", () => {
     dataMocks.gitServer = { spec: { gitProvider: "gitlab" } } as GitServer;
   });
 
-  it("copies the pipelines and the version of the Default Branch of a Project with KRCI versioning", () => {
+  it("copies the pipelines of the Default Branch and puts the Git branch name into its version, KRCI versioning", () => {
     dataMocks.codebase = project("ver-app", "edp");
     dataMocks.branches = [
       defaultBranch("ver-app", {
@@ -86,7 +88,7 @@ describe("Branch create: spec of the browser", () => {
         codebaseName: "ver-app",
         fromCommit: "main",
         release: false,
-        version: "1.2.0-SNAPSHOT",
+        version: "1.2.0-feature/login-SNAPSHOT",
         pipelines: { build: "custom-build", review: "custom-review", security: "custom-security" },
       },
       labels: { "app.edp.epam.com/codebase": "ver-app" },

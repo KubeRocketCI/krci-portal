@@ -41,7 +41,12 @@ export async function createBranchDraft(
     input: Pick<BranchCreateInput, "name" | "fromCommit" | "buildPipeline" | "reviewPipeline">;
   }
 ): Promise<CodebaseBranchDraft> {
-  let defaults = resolveCodebaseBranchDefaults({ codebase, defaultBranch, gitServer: undefined });
+  let defaults = resolveCodebaseBranchDefaults({
+    codebase,
+    defaultBranch,
+    gitServer: undefined,
+    branchName: input.name,
+  });
 
   const needsGitServer =
     (!input.buildPipeline && !defaults.pipelines.build) || (!input.reviewPipeline && !defaults.pipelines.review);
@@ -50,7 +55,7 @@ export async function createBranchDraft(
     const gitServer = await withAccess("GitServers", "get", namespace, () =>
       findGitServer(k8sClient, namespace, codebase.spec.gitServer)
     );
-    defaults = resolveCodebaseBranchDefaults({ codebase, defaultBranch, gitServer });
+    defaults = resolveCodebaseBranchDefaults({ codebase, defaultBranch, gitServer, branchName: input.name });
   }
 
   const build = input.buildPipeline ?? defaults.pipelines.build;
