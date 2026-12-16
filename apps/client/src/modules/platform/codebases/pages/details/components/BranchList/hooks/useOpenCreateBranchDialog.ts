@@ -1,13 +1,14 @@
 import React from "react";
+import { checkIsDefaultBranch, resolveCodebaseBranchDefaults } from "@my-project/shared";
 import { useDialogContext } from "@/core/providers/Dialog/hooks";
 import { CreateCodebaseBranchDialog } from "@/modules/platform/codebases/components/CreateCodebaseBranchDialog";
-import { useCodebaseBranchListWatch, useCodebaseWatch, usePipelineNamesWatch } from "../../../hooks/data";
+import { useCodebaseBranchListWatch, useCodebaseWatch, useGitServerWatch } from "../../../hooks/data";
 
 /** Returns a no-op until the codebase is loaded. */
 export function useOpenCreateBranchDialog(): () => void {
   const codebase = useCodebaseWatch().query.data;
   const branches = useCodebaseBranchListWatch().data.array;
-  const pipelineNames = usePipelineNamesWatch().data;
+  const gitServer = useGitServerWatch().query.data;
   const { setDialog } = useDialogContext();
 
   return React.useCallback(() => {
@@ -15,18 +16,18 @@ export function useOpenCreateBranchDialog(): () => void {
       return;
     }
 
-    const defaultBranch =
-      branches.find((branch) => branch.spec.branchName === codebase.spec.defaultBranch) ?? branches[0];
+    const configuredDefaultBranch = branches.find((branch) => checkIsDefaultBranch(codebase, branch));
+    const { pipelines } = resolveCodebaseBranchDefaults({
+      codebase,
+      defaultBranch: configuredDefaultBranch,
+      gitServer,
+    });
 
     setDialog(CreateCodebaseBranchDialog, {
       codebaseBranches: branches,
       codebase,
-      defaultBranch,
-      pipelines: {
-        review: pipelineNames?.reviewPipelineName || "",
-        build: pipelineNames?.buildPipelineName || "",
-        security: pipelineNames?.securityPipelineName || "",
-      },
+      defaultBranch: configuredDefaultBranch ?? branches[0],
+      pipelines,
     });
-  }, [branches, codebase, pipelineNames, setDialog]);
+  }, [branches, codebase, gitServer, setDialog]);
 }

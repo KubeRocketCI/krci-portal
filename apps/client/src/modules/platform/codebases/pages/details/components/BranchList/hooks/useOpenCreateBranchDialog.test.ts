@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
-import type { Codebase, CodebaseBranch } from "@my-project/shared";
+import type { Codebase, CodebaseBranch, GitServer } from "@my-project/shared";
 import { CreateCodebaseBranchDialog } from "@/modules/platform/codebases/components/CreateCodebaseBranchDialog";
 import { useOpenCreateBranchDialog } from "./useOpenCreateBranchDialog";
 
@@ -8,8 +8,7 @@ const setDialog = vi.fn();
 const dataMocks = vi.hoisted(() => ({
   codebase: undefined as Codebase | undefined,
   branches: [] as CodebaseBranch[],
-  pipelineNames: undefined as
-    { reviewPipelineName: string; buildPipelineName: string; securityPipelineName: string } | undefined,
+  gitServer: undefined as GitServer | undefined,
 }));
 
 vi.mock("@/modules/platform/codebases/components/CreateCodebaseBranchDialog", () => ({
@@ -23,27 +22,37 @@ vi.mock("@/core/providers/Dialog/hooks", () => ({
 vi.mock("../../../hooks/data", () => ({
   useCodebaseWatch: () => ({ query: { data: dataMocks.codebase } }),
   useCodebaseBranchListWatch: () => ({ data: { array: dataMocks.branches } }),
-  usePipelineNamesWatch: () => ({ data: dataMocks.pipelineNames }),
+  useGitServerWatch: () => ({ query: { data: dataMocks.gitServer } }),
 }));
 
-const branch = (branchName: string): CodebaseBranch =>
-  ({ metadata: { name: `app-${branchName}` }, spec: { branchName, codebaseName: "app" } }) as CodebaseBranch;
+const branch = (branchName: string, pipelines?: Record<string, string>): CodebaseBranch =>
+  ({ metadata: { name: `app-${branchName}` }, spec: { branchName, codebaseName: "app", pipelines } }) as CodebaseBranch;
 
-const codebase = { metadata: { name: "app" }, spec: { defaultBranch: "main" } } as Codebase;
+const codebase = {
+  metadata: { name: "app" },
+  spec: {
+    defaultBranch: "main",
+    buildTool: "go",
+    framework: "gin",
+    type: "application",
+    versioning: { type: "default" },
+  },
+} as Codebase;
+
+const gitServer = { spec: { gitProvider: "gitlab" } } as GitServer;
 
 describe("useOpenCreateBranchDialog", () => {
   beforeEach(() => {
     setDialog.mockReset();
     dataMocks.codebase = codebase;
-    dataMocks.branches = [branch("feature"), branch("main")];
-    dataMocks.pipelineNames = {
-      reviewPipelineName: "review",
-      buildPipelineName: "build",
-      securityPipelineName: "security",
-    };
+    dataMocks.branches = [
+      branch("feature"),
+      branch("main", { review: "review", build: "build", security: "security" }),
+    ];
+    dataMocks.gitServer = gitServer;
   });
 
-  it("opens the dialog with the configured default branch and pipeline names", () => {
+  it("opens the dialog with the configured default branch and its pipeline names", () => {
     const { result } = renderHook(() => useOpenCreateBranchDialog());
 
     result.current();
@@ -56,6 +65,19 @@ describe("useOpenCreateBranchDialog", () => {
     });
   });
 
+  it("derives the pipeline names from the Git server and the Project when the default branch has none", () => {
+    dataMocks.branches = [branch("feature", { build: "other" }), branch("main")];
+    const { result } = renderHook(() => useOpenCreateBranchDialog());
+
+    result.current();
+
+    expect(setDialog.mock.calls[0][1].pipelines).toEqual({
+      review: "gitlab-go-gin-app-review",
+      build: "gitlab-go-gin-app-build-default",
+      security: "gitlab-go-gin-app-security-default",
+    });
+  });
+
   it("falls back to the first branch when the configured default is absent", () => {
     dataMocks.branches = [branch("feature"), branch("develop")];
     const { result } = renderHook(() => useOpenCreateBranchDialog());
@@ -65,8 +87,9 @@ describe("useOpenCreateBranchDialog", () => {
     expect(setDialog.mock.calls[0][1].defaultBranch).toBe(dataMocks.branches[0]);
   });
 
-  it("sends empty pipeline names while they are unresolved", () => {
-    dataMocks.pipelineNames = undefined;
+  it("sends empty pipeline names while the Git server is unresolved and the default branch has none", () => {
+    dataMocks.gitServer = undefined;
+    dataMocks.branches = [branch("main")];
     const { result } = renderHook(() => useOpenCreateBranchDialog());
 
     result.current();

@@ -61,7 +61,7 @@ vi.mock("../../hooks/data", () => ({
     error: watchMocks.error,
   }),
   useCodebasePipelineRunListWatch: () => ({ data: { array: [] } }),
-  usePipelineNamesWatch: () => ({ data: undefined }),
+  useGitServerWatch: () => ({ query: { data: undefined } }),
 }));
 
 const branch = (branchName: string): CodebaseBranch =>
