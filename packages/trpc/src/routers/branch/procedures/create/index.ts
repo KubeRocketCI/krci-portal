@@ -13,7 +13,7 @@ import { assertAccess, toPublicApiError, withAccess } from "../../../pipelineRun
 import { defaultNamespace } from "../../../pipelineRun/defaultNamespace.js";
 import { listProjectBranches } from "../../../pipelineRun/lookup.js";
 import { readProject } from "../../../project/read.js";
-import { createNewBranchDraft } from "../../newBranch.js";
+import { createBranchDraft } from "../../branchDraft.js";
 import { toBranchObject } from "../../object.js";
 
 export const branchCreateProcedure = protectedProcedure
@@ -69,7 +69,7 @@ export const branchCreateProcedure = protectedProcedure
       }
 
       // A set `fromCommit` makes the operator resolve the reference; it skips the Git create when the Git branch exists.
-      const draft = await createNewBranchDraft(k8sClient, {
+      const draft = await createBranchDraft(k8sClient, {
         namespace,
         codebase,
         defaultBranch: branches.find((branch) => checkIsDefaultBranch(codebase, branch)),
