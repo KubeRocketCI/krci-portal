@@ -50,7 +50,7 @@ describe("validateGitBranchName", () => {
 });
 
 describe("getGitBranchNameViolation", () => {
-  it.each(["main", "feature/EPMDEDP-1-short-description", "release/0.4.3"])("gives null for %s", (name) => {
+  it.each(["main", "feature/ABC-1-short-description", "release/0.4.3"])("gives null for %s", (name) => {
     expect(getGitBranchNameViolation(name)).toBeNull();
   });
 
