@@ -14,7 +14,7 @@ const pipelines = { review: "r", build: "b", security: "s" };
 describe("useDefaultValues", () => {
   it("starts from the Git branch name of the Default Branch of the Project", () => {
     const { result } = renderHook(() =>
-      useDefaultValues({ codebase: codebase("default", "trunk"), defaultBranch: undefined as never, pipelines })
+      useDefaultValues({ codebase: codebase("default", "trunk"), defaultBranch: undefined, pipelines })
     );
 
     expect(result.current).toMatchObject({ fromCommit: "trunk", fromType: "branch", release: false });

@@ -32,8 +32,8 @@ export function resolveCodebaseBranchDefaults({
 
   // The ref functions return the pipeline of a Default Branch they get, also an empty one: pass it only when it has the pipeline.
   const refInput = (pipeline: "build" | "review" | "security") => ({
-    defaultBranch: (defaultBranch?.spec.pipelines?.[pipeline] ? defaultBranch : undefined) as CodebaseBranch,
-    gitServer: gitServer as GitServer,
+    defaultBranch: defaultBranch?.spec.pipelines?.[pipeline] ? defaultBranch : undefined,
+    gitServer,
     codebase,
   });
 

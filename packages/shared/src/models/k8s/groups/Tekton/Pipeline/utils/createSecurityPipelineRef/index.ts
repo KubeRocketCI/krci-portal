@@ -5,8 +5,8 @@ export function createSecurityPipelineRef({
   gitServer,
   codebase,
 }: {
-  defaultBranch: CodebaseBranch;
-  gitServer: GitServer;
+  defaultBranch: CodebaseBranch | undefined;
+  gitServer: GitServer | undefined;
   codebase: Codebase;
 }): string {
   if (defaultBranch) {
