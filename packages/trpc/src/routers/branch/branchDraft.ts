@@ -7,17 +7,19 @@ import {
 } from "@my-project/shared";
 import { K8sClient } from "../../clients/k8s/index.js";
 import type { BranchCreateInput } from "../../schemas/branch.js";
-import { invalidInputError } from "../../utils/restErrorReason/index.js";
+import { invalidFieldsError } from "../../utils/restErrorReason/index.js";
 import { withAccess } from "../pipelineRun/apiErrors.js";
 import { findGitServer } from "../pipelineRun/lookup.js";
 
 type PipelineField = "buildPipeline" | "reviewPipeline";
 
-function pipelineRequired(field: PipelineField) {
-  return invalidInputError(
-    field,
-    "is required: the Default Branch has none and the Git server of the Project does not exist",
-    `${field} is required: no default name can be resolved`
+function pipelinesRequired(fields: PipelineField[]) {
+  return invalidFieldsError(
+    fields.map((field) => ({
+      field,
+      rule: "is required: the Default Branch has none and the Git server of the Project does not exist",
+    })),
+    `${fields.join(" and ")}: no default name can be resolved`
   );
 }
 
@@ -53,8 +55,10 @@ export async function createBranchDraft(
 
   const build = input.buildPipeline ?? defaults.pipelines.build;
   const review = input.reviewPipeline ?? defaults.pipelines.review;
-  if (!build) throw pipelineRequired("buildPipeline");
-  if (!review) throw pipelineRequired("reviewPipeline");
+  const missing: PipelineField[] = [];
+  if (!build) missing.push("buildPipeline");
+  if (!review) missing.push("reviewPipeline");
+  if (missing.length > 0) throw pipelinesRequired(missing);
 
   return createCodebaseBranchDraftObject({
     codebase: codebase.metadata.name,

@@ -853,14 +853,28 @@ describe("POST /rest/v1/projects/:project/branches: no resolvable pipeline", () 
     cluster.remove("GitServer", "gitlab");
   });
 
-  it("gives 400 invalid_input that names buildPipeline, and creates nothing", async () => {
+  it("gives one 400 invalid_input that names buildPipeline and reviewPipeline, and creates nothing", async () => {
     const response = await create("go-app", { name: "feature/login" });
+
+    expectInvalidInput(
+      response,
+      "The input is not valid. " +
+        "`buildPipeline` is required: the Default Branch has none and the Git server of the Project does not exist. " +
+        "`reviewPipeline` is required: the Default Branch has none and the Git server of the Project does not exist."
+    );
+    expect(k8s.createResource).not.toHaveBeenCalled();
+  });
+
+  it("gives 400 invalid_input that names buildPipeline when the request has the Review pipeline", async () => {
+    const response = await create("go-app", {
+      name: "feature/login",
+      reviewPipeline: "my-review",
+    });
 
     expectInvalidInput(
       response,
       "The input is not valid. `buildPipeline` is required: the Default Branch has none and the Git server of the Project does not exist."
     );
-    expect(k8s.createResource).not.toHaveBeenCalled();
   });
 
   it("gives 400 invalid_input that names reviewPipeline when the request has the Build pipeline", async () => {
@@ -896,7 +910,9 @@ describe("POST /rest/v1/projects/:project/branches: no resolvable pipeline", () 
 
     expectInvalidInput(
       response,
-      "The input is not valid. `buildPipeline` is required: the Default Branch has none and the Git server of the Project does not exist."
+      "The input is not valid. " +
+        "`buildPipeline` is required: the Default Branch has none and the Git server of the Project does not exist. " +
+        "`reviewPipeline` is required: the Default Branch has none and the Git server of the Project does not exist."
     );
     expect(gitServerReads()).toHaveLength(0);
   });
