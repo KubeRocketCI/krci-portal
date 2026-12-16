@@ -1,4 +1,4 @@
-import { k8sPipelineRunConfig } from "@my-project/shared";
+import { k8sPipelineRunConfig, type K8sResourceConfig } from "@my-project/shared";
 import { TRPCError } from "@trpc/server";
 import { getHTTPStatusCodeFromError } from "@trpc/server/http";
 import { K8sClient } from "../../clients/k8s/index.js";
@@ -82,8 +82,11 @@ export async function withAccess<T>(
   }
 }
 
-export async function assertPipelineRunAccess(
-  k8sClient: K8sClient,
+/** `permission_denied` for `resource` when the access review of the Caller token says no. */
+export async function assertAccess(
+  k8sClient: Pick<K8sClient, "checkSelfSubjectAccess">,
+  config: Pick<K8sResourceConfig, "group" | "version" | "pluralName">,
+  resource: AccessResource,
   verb: AccessVerb,
   namespace: string
 ): Promise<void> {
@@ -91,9 +94,9 @@ export async function assertPipelineRunAccess(
   try {
     allowed = await k8sClient.checkSelfSubjectAccess({
       verb,
-      group: k8sPipelineRunConfig.group,
-      version: k8sPipelineRunConfig.version,
-      resource: k8sPipelineRunConfig.pluralName,
+      group: config.group,
+      version: config.version,
+      resource: config.pluralName,
       namespace,
     });
   } catch (error) {
@@ -105,6 +108,10 @@ export async function assertPipelineRunAccess(
   }
 
   if (allowed === false) {
-    throw accessDenied("PipelineRuns", verb, namespace, `cannot ${verb} PipelineRuns in namespace '${namespace}'`);
+    throw accessDenied(resource, verb, namespace, `cannot ${verb} ${resource} in namespace '${namespace}'`);
   }
+}
+
+export function assertPipelineRunAccess(k8sClient: K8sClient, verb: AccessVerb, namespace: string): Promise<void> {
+  return assertAccess(k8sClient, k8sPipelineRunConfig, "PipelineRuns", verb, namespace);
 }
