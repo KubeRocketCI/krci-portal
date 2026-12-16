@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
-import { createCodebaseBranchDraftObject } from "@my-project/shared";
 import { k8sApiError } from "@my-project/trpc/__mocks__/k8sApiError.js";
 import {
   codebaseBranchObject,
@@ -961,29 +960,68 @@ describe("POST /rest/v1/projects/:project/branches: start source that the operat
 });
 
 describe("POST /rest/v1/projects/:project/branches: spec of the browser", () => {
-  // The submit of `CreateCodebaseBranchForm` for the Project `go-app`: the form holds
-  // the defaults of `useDefaultValues`.
-  function browserDraft(branchName: string) {
-    return createCodebaseBranchDraftObject({
-      branchName,
-      releaseBranchName: "",
+  // Same fixture values and expected spec as `branchCreateParity.test.ts` of the client.
+  it("has the spec and the labels of the browser for a Default Branch with pipelines and a version, KRCI versioning", async () => {
+    cluster.add(
+      codebaseObject({ name: "ver-app", versioningType: "edp" }),
+      codebaseBranchObject({
+        name: "ver-app-main",
+        project: "ver-app",
+        branch: "main",
+        pipelines: {
+          build: "custom-build",
+          review: "custom-review",
+          security: "custom-security",
+        },
+        version: "1.2.0-SNAPSHOT",
+      })
+    );
+
+    const response = await create("ver-app", { name: "feature/login" });
+
+    expect(response.statusCode, response.body).toBe(201);
+    const resource = createdBranches().find(
+      ({ spec }) => spec.branchName === "feature/login"
+    );
+    expect(resource?.spec).toEqual({
+      branchName: "feature/login",
+      codebaseName: "ver-app",
       fromCommit: "main",
       release: false,
-      codebase: "go-app",
-      pipelines: DERIVED_PIPELINES,
-      version: undefined,
+      version: "1.2.0-SNAPSHOT",
+      pipelines: {
+        build: "custom-build",
+        review: "custom-review",
+        security: "custom-security",
+      },
     });
-  }
+    expect(resource?.metadata.labels).toEqual({
+      "app.edp.epam.com/codebase": "ver-app",
+    });
+  });
 
-  it("has the spec and the labels of the Branch that the browser builds for the same input", async () => {
+  it("has the spec and the labels of the browser for a Default Branch with no pipelines, derived from the Git server", async () => {
+    replaceDefaultBranch(null);
+
     const response = await create("go-app", { name: "feature/login" });
 
     expect(response.statusCode, response.body).toBe(201);
     const resource = createdBranches().find(
       ({ spec }) => spec.branchName === "feature/login"
     );
-    const expected = browserDraft("feature/login");
-    expect(resource?.spec).toEqual(expected.spec);
-    expect(resource?.metadata.labels).toEqual(expected.metadata.labels);
+    expect(resource?.spec).toEqual({
+      branchName: "feature/login",
+      codebaseName: "go-app",
+      fromCommit: "main",
+      release: false,
+      pipelines: {
+        build: "gitlab-go-gin-app-build-default",
+        review: "gitlab-go-gin-app-review",
+        security: "gitlab-go-gin-app-security-default",
+      },
+    });
+    expect(resource?.metadata.labels).toEqual({
+      "app.edp.epam.com/codebase": "go-app",
+    });
   });
 });
