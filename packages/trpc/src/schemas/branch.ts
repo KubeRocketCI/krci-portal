@@ -51,3 +51,10 @@ export const branchRefShape = {
 };
 
 export const branchGetInputSchema = z.object(branchRefShape).strict();
+
+export const branchCreateInputSchema = z
+  .object({
+    project: projectRefShape.project,
+    name: tektonInputSchemas.gitBranchName.describe("The Git branch name of the new Branch."),
+  })
+  .strict();

@@ -22,7 +22,7 @@ interface KubeObject {
   };
 }
 
-type Verb = "get" | "list";
+type Verb = "get" | "list" | "create";
 
 const CALLER = "system:serviceaccount:krci:krci-noperm";
 
@@ -47,11 +47,14 @@ const byName = (a: KubeObject, b: KubeObject) =>
 
 /**
  * As the apiserver: RBAC answers 403 before the lookup, also for a name that does not exist;
- * a list is in name order (the etcd key order); a list with no `limit` is complete.
+ * a list is in name order (the etcd key order); a list with no `limit` is complete;
+ * a create of a name in use is 409 and a created object has no status.
  */
 export class FakeResources {
   callerHasRbac = true;
   forbiddenKinds = new Set<string>();
+  /** Plural names of the resources that the Caller cannot create: the access review and the create both refuse. */
+  createDenied = new Set<string>();
   /** A list of the kind: its first item and a `continue` token, as a list read with a `limit`. */
   truncatedKinds = new Set<string>();
   faultStatus: number | undefined;
@@ -67,7 +70,76 @@ export class FakeResources {
     );
   }
 
+  objectsOf(kind: string): Json[] {
+    return structuredClone(
+      this.objects.filter((object) => object.kind === kind)
+    ) as unknown as Json[];
+  }
+
   install(k8s: K8sMock): void {
+    k8s.checkSelfSubjectAccess?.mockImplementation(
+      async (attributes: { verb: string; resource: string }) => {
+        if (this.faultStatus === 401) {
+          throw k8sApiError(
+            401,
+            statusBody(401, "Unauthorized", "Unauthorized")
+          );
+        }
+        return (
+          this.callerHasRbac &&
+          !(
+            attributes.verb === "create" &&
+            this.createDenied.has(attributes.resource)
+          )
+        );
+      }
+    );
+    k8s.createResource?.mockImplementation(
+      async (
+        config: ResourceConfig,
+        namespace: string,
+        body: { kind: string; metadata: { name: string } }
+      ) => {
+        this.refuse("create", config, namespace);
+        if (this.createDenied.has(config.pluralName)) {
+          throw k8sApiError(
+            403,
+            statusBody(
+              403,
+              "Forbidden",
+              `${qualified(config)} is forbidden: User "${CALLER}" cannot create resource ` +
+                `"${config.pluralName}" in API group "${config.group}" in the namespace "${namespace}"`
+            )
+          );
+        }
+        if (
+          this.objects.some(
+            (object) =>
+              object.kind === config.kind &&
+              object.metadata.namespace === namespace &&
+              object.metadata.name === body.metadata.name
+          )
+        ) {
+          throw k8sApiError(
+            409,
+            statusBody(
+              409,
+              "AlreadyExists",
+              `${qualified(config, body.metadata.name)} already exists`
+            )
+          );
+        }
+        const created = structuredClone(body) as unknown as KubeObject;
+        created.metadata = {
+          ...created.metadata,
+          namespace,
+          uid: `uid-${body.metadata.name}`,
+          creationTimestamp: "2026-12-10T10:00:00Z",
+        } as KubeObject["metadata"];
+        this.objects.push(created);
+        return structuredClone(created);
+      }
+    );
     k8s.getResource.mockImplementation(
       async (config: ResourceConfig, name: string, namespace: string) => {
         this.refuse("get", config, namespace, name);
