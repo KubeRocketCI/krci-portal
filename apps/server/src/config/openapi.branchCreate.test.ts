@@ -962,7 +962,7 @@ describe("POST /rest/v1/projects/:project/branches: start source that the operat
 
 describe("POST /rest/v1/projects/:project/branches: spec of the browser", () => {
   // The submit of `CreateCodebaseBranchForm` for the Project `go-app`: the form holds
-  // the defaults of `useDefaultValues` and the pipeline names of `usePipelineNamesWatch`.
+  // the defaults of `useDefaultValues`.
   function browserDraft(branchName: string) {
     return createCodebaseBranchDraftObject({
       branchName,
