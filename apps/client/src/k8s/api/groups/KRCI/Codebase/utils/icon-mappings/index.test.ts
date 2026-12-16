@@ -31,11 +31,6 @@ describe("getIconByPattern", () => {
       expect(getIconByPattern("python-3.13")).toBe(RESOURCE_ICON_NAMES.PYTHON);
     });
 
-    test("should match groovy correctly", () => {
-      expect(getIconByPattern("groovy")).toBe(RESOURCE_ICON_NAMES.GROOVY_PIPELINE);
-      expect(getIconByPattern("Groovy")).toBe(RESOURCE_ICON_NAMES.GROOVY_PIPELINE);
-    });
-
     test("should match hcl and terraform correctly", () => {
       expect(getIconByPattern("hcl")).toBe(RESOURCE_ICON_NAMES.TERRAFORM);
       expect(getIconByPattern("HCL")).toBe(RESOURCE_ICON_NAMES.TERRAFORM);
@@ -133,11 +128,6 @@ describe("getIconByPattern", () => {
       expect(getIconByPattern("Antora")).toBe(RESOURCE_ICON_NAMES.ANTORA);
     });
 
-    test("should match codenarc correctly", () => {
-      expect(getIconByPattern("codenarc")).toBe(RESOURCE_ICON_NAMES.CODENARC);
-      expect(getIconByPattern("CodeNarc")).toBe(RESOURCE_ICON_NAMES.CODENARC);
-    });
-
     test("should match terraform correctly", () => {
       expect(getIconByPattern("terraform")).toBe(RESOURCE_ICON_NAMES.TERRAFORM);
       expect(getIconByPattern("Terraform")).toBe(RESOURCE_ICON_NAMES.TERRAFORM);
@@ -158,11 +148,6 @@ describe("getIconByPattern", () => {
       expect(getIconByPattern("Pipeline")).toBe(RESOURCE_ICON_NAMES.TEKTON);
       expect(getIconByPattern("tekton")).toBe(RESOURCE_ICON_NAMES.TEKTON);
       expect(getIconByPattern("Tekton")).toBe(RESOURCE_ICON_NAMES.TEKTON);
-    });
-
-    test("should match beego correctly", () => {
-      expect(getIconByPattern("beego")).toBe(RESOURCE_ICON_NAMES.BEEGO);
-      expect(getIconByPattern("Beego")).toBe(RESOURCE_ICON_NAMES.BEEGO);
     });
 
     test("should match flask correctly", () => {
@@ -224,8 +209,7 @@ describe("getIconByPattern", () => {
     test("should match dotnet correctly", () => {
       expect(getIconByPattern("dotnet")).toBe(RESOURCE_ICON_NAMES.DOTNET);
       expect(getIconByPattern("DotNet")).toBe(RESOURCE_ICON_NAMES.DOTNET);
-      expect(getIconByPattern("dotnet-3.1")).toBe(RESOURCE_ICON_NAMES.DOTNET);
-      expect(getIconByPattern("dotnet-6.0")).toBe(RESOURCE_ICON_NAMES.DOTNET);
+      expect(getIconByPattern("dotnet-10.0")).toBe(RESOURCE_ICON_NAMES.DOTNET);
       expect(getIconByPattern("dotnet-7.0")).toBe(RESOURCE_ICON_NAMES.DOTNET);
     });
 

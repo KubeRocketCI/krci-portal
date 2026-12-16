@@ -22,7 +22,7 @@ const mockCodebase = {
     deploymentScript: "helm-chart",
     description: null,
     emptyProject: true,
-    framework: "java11",
+    framework: "java17",
     gitServer: "gerrit",
     gitUrlPath: "/test-repo",
     jiraIssueMetadataPayload: null,

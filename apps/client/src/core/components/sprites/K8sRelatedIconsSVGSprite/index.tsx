@@ -2,11 +2,9 @@ import Angular from "@/assets/icons/k8s/angular.svg?react";
 import Ansible from "@/assets/icons/k8s/ansible.svg?react";
 import Antora from "@/assets/icons/k8s/antora.svg?react";
 import AWS from "@/assets/icons/k8s/aws.svg?react";
-import Beego from "@/assets/icons/k8s/beego.svg?react";
 import Bitbucket from "@/assets/icons/k8s/bitbucket.svg?react";
 import C from "@/assets/icons/k8s/c.svg?react";
 import CMake from "@/assets/icons/k8s/cmake.svg?react";
-import Codenarc from "@/assets/icons/k8s/codenarc.svg?react";
 import Container from "@/assets/icons/k8s/container.svg?react";
 import CPP from "@/assets/icons/k8s/cpp.svg?react";
 import CSharp from "@/assets/icons/k8s/csharp.svg?react";
@@ -23,7 +21,6 @@ import Gitlab from "@/assets/icons/k8s/gitlab.svg?react";
 import GitOps from "@/assets/icons/k8s/git-ops.svg?react";
 import Go from "@/assets/icons/k8s/go.svg?react";
 import Gradle from "@/assets/icons/k8s/gradle.svg?react";
-import Groovy from "@/assets/icons/k8s/groovy.svg?react";
 import Harbor from "@/assets/icons/k8s/harbor.svg?react";
 import Helm from "@/assets/icons/k8s/helm.svg?react";
 import Java from "@/assets/icons/k8s/java.svg?react";
@@ -73,14 +70,11 @@ export const K8sRelatedIconsSVGSprite = () => {
       height="0"
     >
       <Ansible id={RESOURCE_ICON_NAMES.ANSIBLE} />
-      <Beego id={RESOURCE_ICON_NAMES.BEEGO} />
-      <Codenarc id={RESOURCE_ICON_NAMES.CODENARC} />
       <Container id={RESOURCE_ICON_NAMES.CONTAINER} />
       <Docker id={RESOURCE_ICON_NAMES.DOCKER} />
       <CSharp id={RESOURCE_ICON_NAMES.C_SHARP} />
       <DotNet id={RESOURCE_ICON_NAMES.DOTNET} />
       <Go id={RESOURCE_ICON_NAMES.GO} />
-      <Groovy id={RESOURCE_ICON_NAMES.GROOVY_PIPELINE} />
       <Helm id={RESOURCE_ICON_NAMES.HELM} />
       <Gradle id={RESOURCE_ICON_NAMES.GRADLE} />
       <Maven id={RESOURCE_ICON_NAMES.MAVEN} />

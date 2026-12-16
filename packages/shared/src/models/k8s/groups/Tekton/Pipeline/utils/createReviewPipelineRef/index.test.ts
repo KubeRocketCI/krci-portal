@@ -21,7 +21,7 @@ describe("createReviewPipelineRef", () => {
     const result = createReviewPipelineRef({
       defaultBranch: makeDefaultBranch({ build: "my-build", review: "my-review-pipeline" }),
       gitServer: makeGitServer("github"),
-      codebase: makeCodebase("gradle", "java11", "application"),
+      codebase: makeCodebase("gradle", "java17", "application"),
     });
 
     expect(result).toBe("my-review-pipeline");
@@ -31,7 +31,7 @@ describe("createReviewPipelineRef", () => {
     const result = createReviewPipelineRef({
       defaultBranch: makeDefaultBranch(undefined),
       gitServer: makeGitServer("github"),
-      codebase: makeCodebase("gradle", "java11", "application"),
+      codebase: makeCodebase("gradle", "java17", "application"),
     });
 
     expect(result).toBe("");
@@ -42,7 +42,7 @@ describe("createReviewPipelineRef", () => {
       createReviewPipelineRef({
         defaultBranch: null as any,
         gitServer: null as any,
-        codebase: makeCodebase("gradle", "java11", "application"),
+        codebase: makeCodebase("gradle", "java17", "application"),
       })
     ).toBe("");
   });
@@ -51,10 +51,10 @@ describe("createReviewPipelineRef", () => {
     const result = createReviewPipelineRef({
       defaultBranch: null as any,
       gitServer: makeGitServer("github"),
-      codebase: makeCodebase("gradle", "java11", "application"),
+      codebase: makeCodebase("gradle", "java17", "application"),
     });
 
-    expect(result).toBe("github-gradle-java11-app-review");
+    expect(result).toBe("github-gradle-java17-app-review");
   });
 
   it("should truncate codebase type to 3 characters", () => {
