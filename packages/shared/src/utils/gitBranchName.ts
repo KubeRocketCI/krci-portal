@@ -50,7 +50,6 @@ const GIT_BRANCH_NAME_RULES: readonly GitBranchNameRule[] = [
   },
 ];
 
-/** The first violated rule, or null for a valid Git branch name. */
 export const getGitBranchNameViolation = (name: string): GitBranchNameViolation | null => {
   const violated = GIT_BRANCH_NAME_RULES.find((rule) => !rule.isValid(name));
   return violated ? { message: violated.message, rule: violated.rule } : null;

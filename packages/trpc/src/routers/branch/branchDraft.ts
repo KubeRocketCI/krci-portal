@@ -24,8 +24,8 @@ function pipelinesRequired(fields: PipelineField[]) {
 }
 
 /**
- * The draft of a new Branch of `codebase`: the input, then the defaults of the browser form
- * (`resolveCodebaseBranchDefaults`). The Git server is read only for a pipeline name that has no other source.
+ * The input first, then the defaults of the browser form (`resolveCodebaseBranchDefaults`).
+ * The Git server is read only for a Build or Review pipeline name that no other source gives.
  */
 export async function createBranchDraft(
   k8sClient: Pick<K8sClient, "getResource">,

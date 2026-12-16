@@ -58,7 +58,7 @@ export const branchCreateProcedure = protectedProcedure
       const namespace = input.namespace ?? defaultNamespace();
       const k8sClient = getInitializedK8sClient(ctx);
 
-      // Runs before the reads: no create access gives permission_denied, not a 403 of a Project read.
+      // Before the reads: a Caller without create access gets permission_denied for Branches, not for the Project read.
       await assertAccess(k8sClient, k8sCodebaseBranchConfig, "Branches", "create", namespace);
 
       const codebase = await readProject(k8sClient, namespace, project);
@@ -72,7 +72,7 @@ export const branchCreateProcedure = protectedProcedure
       );
       if (branches.some((branch) => branch.spec.branchName === name)) throw branchExistsError(project, name);
 
-      // A set `fromCommit` makes the operator resolve the reference; it skips the Git create when the Git branch exists.
+      // The operator resolves a set `fromCommit` and skips the Git create when the Git branch exists.
       const draft = await createBranchDraft(k8sClient, {
         namespace,
         codebase,
@@ -88,7 +88,7 @@ export const branchCreateProcedure = protectedProcedure
           () => k8sClient.createResource(k8sCodebaseBranchConfig, namespace, draft) as Promise<CodebaseBranch>
         );
       } catch (error) {
-        // The validating webhook of the codebase operator refuses a second Branch for one Git branch with a 403.
+        // The validating webhook of edp-codebase-operator refuses a second Branch of one Project and Git branch with a 403.
         if (error instanceof TRPCError && error.code === "FORBIDDEN") {
           const current = await listProjectBranches(k8sClient, namespace, project).catch(() => []);
           if (current.some((branch) => branch.spec.branchName === name)) throw branchExistsError(project, name);
