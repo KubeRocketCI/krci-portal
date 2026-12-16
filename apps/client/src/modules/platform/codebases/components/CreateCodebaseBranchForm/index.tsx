@@ -9,11 +9,8 @@ import { FormGuidePanel } from "@/core/components/FormGuide";
 import type { CreateCodebaseBranchFormValues } from "./types";
 import type { Codebase, CodebaseBranch } from "@my-project/shared";
 import { useCodebaseBranchCRUD } from "@/k8s/api/groups/KRCI/CodebaseBranch";
-import {
-  createCodebaseBranchDraftObject,
-  createVersioningString,
-  editDefaultCodebaseBranchObject,
-} from "@my-project/shared";
+import { createVersioningString, editDefaultCodebaseBranchObject } from "@my-project/shared";
+import { createBranchDraftFromFormValues } from "./utils/createBranchDraftFromFormValues";
 import { Alert } from "@/core/components/ui/alert";
 import type { RequestError } from "@/core/types/global";
 import { getK8sErrorMessage } from "@/k8s/api/utils/getK8sErrorMessage";
@@ -75,19 +72,7 @@ export const CreateCodebaseBranchForm: React.FC<CreateCodebaseBranchFormProps> =
         formValues.defaultBranchVersionPostfix
       );
 
-      const newCodebaseBranch = createCodebaseBranchDraftObject({
-        branchName: formValues.branchName,
-        releaseBranchName: formValues.releaseBranchName,
-        fromCommit: formValues.fromCommit,
-        release: formValues.release,
-        codebase: codebase.metadata.name,
-        pipelines: {
-          build: formValues.buildPipeline,
-          review: formValues.reviewPipeline,
-          ...(formValues.securityPipeline && { security: formValues.securityPipeline }),
-        },
-        version: formValues.version,
-      });
+      const newCodebaseBranch = createBranchDraftFromFormValues(codebase.metadata.name, formValues);
 
       const handleSuccess = () => {
         invalidateBranchListCacheMutation.mutate();
