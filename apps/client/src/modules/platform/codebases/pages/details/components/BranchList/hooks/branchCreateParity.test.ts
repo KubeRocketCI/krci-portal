@@ -93,7 +93,7 @@ describe("Branch create: spec of the browser", () => {
     });
   });
 
-  it("derives the pipelines from the Git server when the Default Branch has none", () => {
+  it("derives the Build and Review pipelines from the Git server when the Default Branch has none", () => {
     dataMocks.codebase = project("go-app", "default");
     dataMocks.branches = [defaultBranch("go-app", {})];
 
@@ -106,10 +106,25 @@ describe("Branch create: spec of the browser", () => {
         pipelines: {
           build: "gitlab-go-gin-app-build-default",
           review: "gitlab-go-gin-app-review",
-          security: "gitlab-go-gin-app-security-default",
         },
       },
       labels: { "app.edp.epam.com/codebase": "go-app" },
+    });
+  });
+
+  it("has no Security pipeline when the Default Branch has Build and Review pipelines only", () => {
+    dataMocks.codebase = project("ver-app", "default");
+    dataMocks.branches = [defaultBranch("ver-app", { pipelines: { build: "custom-build", review: "custom-review" } })];
+
+    expect(browserSubmit()).toEqual({
+      spec: {
+        branchName: "feature/login",
+        codebaseName: "ver-app",
+        fromCommit: "main",
+        release: false,
+        pipelines: { build: "custom-build", review: "custom-review" },
+      },
+      labels: { "app.edp.epam.com/codebase": "ver-app" },
     });
   });
 });

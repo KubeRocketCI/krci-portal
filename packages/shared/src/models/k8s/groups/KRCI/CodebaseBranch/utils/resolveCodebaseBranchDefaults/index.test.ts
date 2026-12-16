@@ -35,32 +35,41 @@ describe("resolveCodebaseBranchDefaults", () => {
     expect(result.pipelines).toEqual({ build: "b", review: "r", security: "s" });
   });
 
-  it("derives each pipeline the Default Branch has not from the Git server and the Project", () => {
+  it("derives the Build and Review pipelines the Default Branch has not from the Git server and the Project", () => {
     const result = resolveCodebaseBranchDefaults({
       codebase: codebase("edp"),
       defaultBranch: branch({ pipelines: { build: "b" } }),
       gitServer,
     });
 
-    expect(result.pipelines).toEqual({
-      build: "b",
-      review: "gitlab-go-gin-app-review",
-      security: "gitlab-go-gin-app-security-edp",
-    });
+    expect(result.pipelines).toEqual({ build: "b", review: "gitlab-go-gin-app-review", security: "" });
   });
 
-  it.each([undefined, null, {}])("derives the pipelines for a Default Branch with the pipelines %j", (pipelines) => {
+  it.each([undefined, null, {}])(
+    "derives the Build and Review pipelines, and no Security pipeline, for a Default Branch with the pipelines %j",
+    (pipelines) => {
+      const result = resolveCodebaseBranchDefaults({
+        codebase: codebase("default"),
+        defaultBranch: branch({ pipelines }),
+        gitServer,
+      });
+
+      expect(result.pipelines).toEqual({
+        build: "gitlab-go-gin-app-build-default",
+        review: "gitlab-go-gin-app-review",
+        security: "",
+      });
+    }
+  );
+
+  it("gives no Security pipeline for a Project that has no Default Branch", () => {
     const result = resolveCodebaseBranchDefaults({
-      codebase: codebase("default"),
-      defaultBranch: branch({ pipelines }),
+      codebase: codebase("edp"),
+      defaultBranch: undefined,
       gitServer,
     });
 
-    expect(result.pipelines).toEqual({
-      build: "gitlab-go-gin-app-build-default",
-      review: "gitlab-go-gin-app-review",
-      security: "gitlab-go-gin-app-security-default",
-    });
+    expect(result.pipelines.security).toBe("");
   });
 
   it("gives empty names for the pipelines it cannot derive", () => {

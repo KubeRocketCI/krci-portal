@@ -65,7 +65,7 @@ describe("useOpenCreateBranchDialog", () => {
     });
   });
 
-  it("derives the pipeline names from the Git server and the Project when the default branch has none", () => {
+  it("derives the Build and Review pipeline names from the Git server and the Project when the default branch has none, and leaves the Security name empty", () => {
     dataMocks.branches = [branch("feature", { build: "other" }), branch("main")];
     const { result } = renderHook(() => useOpenCreateBranchDialog());
 
@@ -74,7 +74,7 @@ describe("useOpenCreateBranchDialog", () => {
     expect(setDialog.mock.calls[0][1].pipelines).toEqual({
       review: "gitlab-go-gin-app-review",
       build: "gitlab-go-gin-app-build-default",
-      security: "gitlab-go-gin-app-security-default",
+      security: "",
     });
   });
 
