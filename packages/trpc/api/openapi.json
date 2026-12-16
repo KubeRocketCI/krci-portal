@@ -2785,6 +2785,203 @@
       }
     },
     "/v1/projects/{project}/branches": {
+      "post": {
+        "operationId": "branch-create",
+        "summary": "Create a Branch of a Project",
+        "description": "Answers 201 with the Branch object. The Branch is not available at once: read it until `available` is true. The call does not wait. A Git branch name that no Branch of the Project has is created, also when the Git repository already has the Git branch. The check for a Branch with the same Git branch name and the create are two steps: two simultaneous creates of one name can both pass.",
+        "tags": [
+          "branch"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$",
+              "minLength": 1,
+              "maxLength": 253
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 253,
+                    "description": "The Git branch name of the new Branch."
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "The Git branch name. It identifies the Branch in its Project."
+                    },
+                    "project": {
+                      "type": "string"
+                    },
+                    "default": {
+                      "type": "boolean",
+                      "description": "True when the name is equal to the `defaultBranch` of the Project."
+                    },
+                    "release": {
+                      "type": "boolean"
+                    },
+                    "version": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "Null when the versioning type of the Project gives a Branch no version."
+                    },
+                    "buildPipeline": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "reviewPipeline": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "securityPipeline": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "lastSuccessfulBuild": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "Build number. Null before the first successful build."
+                    },
+                    "status": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "The status that the platform reports, for example `created`, `in_progress`, `failed`."
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "The detailed message of the status. For a stale Branch with the status `created`: the message of the `Stale` condition, null with no `Stale` condition."
+                    },
+                    "available": {
+                      "type": "boolean",
+                      "description": "True when the status is `created` and the Branch is not stale. The build call starts a build only then."
+                    },
+                    "stale": {
+                      "type": "boolean",
+                      "description": "True when the codebase operator did not find the Git branch in the Git repository at its last check. False for the default Branch of the Project: the operator does not check it."
+                    },
+                    "portalUrl": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "Link to the Branches tab of the Project page. Null when the Portal has no cluster name."
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "project",
+                    "default",
+                    "release",
+                    "version",
+                    "buildPipeline",
+                    "reviewPipeline",
+                    "securityPipeline",
+                    "lastSuccessfulBuild",
+                    "status",
+                    "message",
+                    "available",
+                    "stale",
+                    "portalUrl"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_REQUEST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization not provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.FORBIDDEN"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.NOT_FOUND"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.CONFLICT"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          }
+        }
+      },
       "get": {
         "operationId": "branch-list",
         "summary": "List the Branches of a Project, sorted by the Git branch name",

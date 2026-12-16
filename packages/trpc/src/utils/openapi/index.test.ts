@@ -482,6 +482,15 @@ describe("generated document", () => {
     expect(schema.required).toContain("contractVersion");
   });
 
+  it("documents the Branch create with a 201 answer, the 409 answer and the limit of its duplicate check", () => {
+    const operation = buildOpenApiDocument().paths?.["/v1/projects/{project}/branches"]?.post;
+
+    expect(Object.keys(operation?.responses ?? {})).toEqual(
+      expect.arrayContaining(["201", "400", "401", "403", "404", "409", "500"])
+    );
+    expect(operation?.description).toContain("two simultaneous creates of one name can both pass");
+  });
+
   function closedObjects(value: unknown, at: string): string[] {
     if (typeof value !== "object" || value === null) return [];
     const own = (value as Schema).additionalProperties === false ? [at] : [];

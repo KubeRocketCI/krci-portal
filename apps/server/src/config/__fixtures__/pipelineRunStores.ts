@@ -196,6 +196,8 @@ export function createdFromDraft(draft: {
 export interface K8sMock {
   getResource: Mock;
   listResource: Mock;
+  createResource?: Mock;
+  checkSelfSubjectAccess?: Mock;
 }
 
 export class FakeCluster {
