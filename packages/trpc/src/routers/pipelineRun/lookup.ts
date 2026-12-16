@@ -4,12 +4,15 @@ import {
   K8sApiError,
   k8sCodebaseBranchConfig,
   k8sCodebaseConfig,
+  k8sGitServerConfig,
   type Codebase,
   type CodebaseBranch,
+  type GitServer,
   type K8sResourceConfig,
 } from "@my-project/shared";
 import { TRPCError } from "@trpc/server";
 import { K8sClient, type ResourceLister } from "../../clients/k8s/index.js";
+import { tektonInputSchemas } from "../../schemas/tektonInput.js";
 import { type PublicReason, validationCause } from "../../utils/restErrorReason/index.js";
 import { handleK8sError } from "../k8s/utils/handleK8sError/index.js";
 
@@ -75,6 +78,18 @@ export function getCodebase(
     () => k8sClient.getResource(k8sCodebaseConfig, project, namespace) as Promise<Codebase>,
     `codebase '${project}' not found`,
     { reason: "project_not_found", params: { project, namespace } }
+  );
+}
+
+/** Undefined for a name that is not a Kubernetes name (no read) and for a Git server that does not exist. */
+export function findGitServer(
+  k8sClient: Pick<K8sClient, "getResource">,
+  namespace: string,
+  gitServerName: string
+): Promise<GitServer | undefined> {
+  if (!tektonInputSchemas.k8sSubdomainName.safeParse(gitServerName).success) return Promise.resolve(undefined);
+  return getResourceOrUndefined<GitServer>(
+    () => k8sClient.getResource(k8sGitServerConfig, gitServerName, namespace) as Promise<GitServer>
   );
 }
 

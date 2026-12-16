@@ -65,6 +65,7 @@ const ACCESS_RESOURCES = [
   "Branches",
   "Deployments",
   "Environments",
+  "GitServers",
   "PipelineRuns",
   "Projects",
   "TaskRuns",

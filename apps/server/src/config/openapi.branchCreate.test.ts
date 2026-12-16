@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
+import { createCodebaseBranchDraftObject } from "@my-project/shared";
 import { k8sApiError } from "@my-project/trpc/__mocks__/k8sApiError.js";
 import {
   codebaseBranchObject,
   codebaseObject,
   FakeResources,
+  gitServerObject,
 } from "./__fixtures__/k8sResources.js";
 import {
   createRestTestApp,
@@ -44,6 +46,7 @@ beforeEach(async () => {
   cluster = new FakeResources();
   cluster.install(k8s);
   cluster.add(
+    gitServerObject({ name: "gitlab" }),
     codebaseObject({ name: "go-app" }),
     codebaseBranchObject({
       name: "go-app-main",
@@ -99,9 +102,9 @@ describe("POST /rest/v1/projects/:project/branches", () => {
       default: false,
       release: false,
       version: null,
-      buildPipeline: null,
-      reviewPipeline: null,
-      securityPipeline: null,
+      buildPipeline: "gitlab-go-gin-app-build-default",
+      reviewPipeline: "gitlab-go-gin-app-review",
+      securityPipeline: "gitlab-go-gin-app-security-default",
       lastSuccessfulBuild: null,
       status: null,
       message: null,
@@ -159,16 +162,16 @@ describe("POST /rest/v1/projects/:project/branches", () => {
     }
   );
 
-  it("onboards a Git branch that no Branch of the Project has, with an empty fromCommit", async () => {
-    // The Git server holds the Git branch `dev`. The operator reads an empty
-    // `fromCommit` as no reference to check, and skips the Git create for a Git
-    // branch that exists.
+  it("onboards a Git branch that no Branch of the Project has, with the Git branch name of the Default Branch as fromCommit", async () => {
+    // The Git server holds the Git branch `dev`. The operator resolves the
+    // set `fromCommit` (the Git branch `main` exists) and skips the Git create
+    // for a Git branch that exists, so the onboard is a 201 and not a failure.
     const response = await create("go-app", { name: "dev" });
 
     expect(response.statusCode, response.body).toBe(201);
     expect(
       createdBranches().find(({ spec }) => spec.branchName === "dev")?.spec
-    ).toMatchObject({ fromCommit: "" });
+    ).toMatchObject({ fromCommit: "main" });
   });
 
   it("creates the Branch in the default namespace", async () => {
@@ -503,5 +506,484 @@ describe("POST /rest/v1/projects/:project/branches: name", () => {
       await create(project, { name: "feature/login" }),
       `The input is not valid. ${rule}`
     );
+  });
+});
+
+type CreatedBranch = ReturnType<typeof createdBranches>[number];
+
+function createdSpec(branch: string, project = "go-app") {
+  return createdBranches().find(
+    ({ spec }) => spec.branchName === branch && spec.codebaseName === project
+  )?.spec;
+}
+
+function gitServerReads() {
+  return k8s.getResource.mock.calls.filter(
+    (call) => (call[0] as { kind: string }).kind === "GitServer"
+  );
+}
+
+function replaceDefaultBranch(pipelines: Record<string, string> | null) {
+  cluster.remove("CodebaseBranch", "go-app-main");
+  cluster.add(
+    codebaseBranchObject({
+      name: "go-app-main",
+      project: "go-app",
+      branch: "main",
+      pipelines,
+    })
+  );
+}
+
+const DEFAULT_BRANCH_PIPELINES = {
+  build: "gitlab-go-gin-app-build-default",
+  review: "gitlab-go-gin-app-review",
+};
+
+const DERIVED_PIPELINES = {
+  ...DEFAULT_BRANCH_PIPELINES,
+  security: "gitlab-go-gin-app-security-default",
+};
+
+describe("POST /rest/v1/projects/:project/branches: defaults", () => {
+  it("takes the start source and the pipelines from the Default Branch, and no version, for the name only", async () => {
+    const response = await create("go-app", { name: "feature/login" });
+
+    expect(response.statusCode, response.body).toBe(201);
+    expect(createdSpec("feature/login")).toEqual({
+      branchName: "feature/login",
+      codebaseName: "go-app",
+      fromCommit: "main",
+      release: false,
+      pipelines: DERIVED_PIPELINES,
+    });
+  });
+
+  it("takes the Git branch name of the Default Branch from the Project, also when no Branch has it", async () => {
+    cluster.add(codebaseObject({ name: "java-lib", defaultBranch: "master" }));
+
+    await create("java-lib", { name: "feature/login" });
+
+    expect(createdSpec("feature/login", "java-lib")).toMatchObject({
+      fromCommit: "master",
+    });
+  });
+
+  it("takes the Security pipeline of the Default Branch", async () => {
+    replaceDefaultBranch({
+      ...DEFAULT_BRANCH_PIPELINES,
+      security: "custom-security",
+    });
+
+    const response = await create("go-app", { name: "feature/login" });
+
+    expect(response.json()).toMatchObject({
+      securityPipeline: "custom-security",
+    });
+  });
+
+  it("takes the pipelines of the Default Branch, not those of another Branch", async () => {
+    cluster.add(
+      codebaseBranchObject({
+        name: "go-app-other",
+        project: "go-app",
+        branch: "other",
+        pipelines: { build: "other-build", review: "other-review" },
+      })
+    );
+
+    await create("go-app", { name: "feature/login" });
+
+    expect(createdSpec("feature/login")).toMatchObject({
+      pipelines: DEFAULT_BRANCH_PIPELINES,
+    });
+  });
+
+  it("reads no Git server when the Default Branch has the three pipelines", async () => {
+    replaceDefaultBranch({ ...DEFAULT_BRANCH_PIPELINES, security: "sec" });
+    cluster.forbiddenKinds.add("GitServer");
+
+    const response = await create("go-app", { name: "feature/login" });
+
+    expect(response.statusCode, response.body).toBe(201);
+    expect(gitServerReads()).toHaveLength(0);
+  });
+
+  it("derives the pipelines from the Git server and the Project when the Default Branch has none", async () => {
+    replaceDefaultBranch(null);
+
+    const response = await create("go-app", { name: "feature/login" });
+
+    expect(response.statusCode, response.body).toBe(201);
+    expect(createdSpec("feature/login")).toMatchObject({
+      pipelines: DERIVED_PIPELINES,
+    });
+    expect(response.json()).toMatchObject({
+      buildPipeline: DERIVED_PIPELINES.build,
+      reviewPipeline: DERIVED_PIPELINES.review,
+      securityPipeline: DERIVED_PIPELINES.security,
+    });
+  });
+
+  it("derives only the pipelines the Default Branch has not", async () => {
+    replaceDefaultBranch({ build: "custom-build" });
+
+    await create("go-app", { name: "feature/login" });
+
+    expect(createdSpec("feature/login")).toMatchObject({
+      pipelines: { ...DERIVED_PIPELINES, build: "custom-build" },
+    });
+  });
+
+  it("derives the pipelines for a Project that has no Branch", async () => {
+    cluster.add(codebaseObject({ name: "java-lib", defaultBranch: "master" }));
+
+    const response = await create("java-lib", { name: "feature/login" });
+
+    expect(response.statusCode, response.body).toBe(201);
+    expect(createdSpec("feature/login", "java-lib")).toMatchObject({
+      pipelines: DERIVED_PIPELINES,
+    });
+  });
+
+  it.each(["edp", "semver"])(
+    "copies the version of the Default Branch for a Project with the versioning type %s",
+    async (versioningType) => {
+      cluster.add(
+        codebaseObject({ name: "ver-app", versioningType }),
+        codebaseBranchObject({
+          name: "ver-app-main",
+          project: "ver-app",
+          branch: "main",
+          version: "1.2.0-SNAPSHOT",
+        })
+      );
+
+      const response = await create("ver-app", { name: "feature/login" });
+
+      expect(response.statusCode, response.body).toBe(201);
+      expect(createdSpec("feature/login", "ver-app")).toMatchObject({
+        version: "1.2.0-SNAPSHOT",
+      });
+      expect(response.json()).toMatchObject({ version: "1.2.0-SNAPSHOT" });
+    }
+  );
+
+  it("sets no version for a Project with the versioning type default", async () => {
+    cluster.add(
+      codebaseObject({ name: "ver-app", versioningType: "default" }),
+      codebaseBranchObject({
+        name: "ver-app-main",
+        project: "ver-app",
+        branch: "main",
+        version: "1.2.0-SNAPSHOT",
+      })
+    );
+
+    const response = await create("ver-app", { name: "feature/login" });
+
+    expect(createdSpec("feature/login", "ver-app")?.version).toBeUndefined();
+    expect(response.json()).toMatchObject({ version: null });
+  });
+
+  it("sets no version for a KRCI versioning Project whose Default Branch has no version", async () => {
+    cluster.add(
+      codebaseObject({ name: "ver-app", versioningType: "edp" }),
+      codebaseBranchObject({
+        name: "ver-app-main",
+        project: "ver-app",
+        branch: "main",
+      })
+    );
+
+    await create("ver-app", { name: "feature/login" });
+
+    expect(createdSpec("feature/login", "ver-app")?.version).toBeUndefined();
+  });
+});
+
+describe("POST /rest/v1/projects/:project/branches: inputs", () => {
+  it.each([
+    ["a commit hash", "0123456789abcdef0123456789abcdef01234567"],
+    ["a Git branch name", "release/0.4.3"],
+    ["a reference that the Git server does not have", "no/such/reference"],
+  ])(
+    "sends %s in fromCommit to the operator unchanged",
+    async (_, fromCommit) => {
+      const response = await create("go-app", {
+        name: "feature/login",
+        fromCommit,
+      });
+
+      expect(response.statusCode, response.body).toBe(201);
+      expect(createdSpec("feature/login")).toMatchObject({ fromCommit });
+    }
+  );
+
+  it("takes the Build pipeline and the Review pipeline of the request, and the Security pipeline from the Default Branch", async () => {
+    const response = await create("go-app", {
+      name: "feature/login",
+      buildPipeline: "my-build",
+      reviewPipeline: "my-review",
+    });
+
+    expect(response.statusCode, response.body).toBe(201);
+    expect(createdSpec("feature/login")).toMatchObject({
+      pipelines: {
+        build: "my-build",
+        review: "my-review",
+        security: DERIVED_PIPELINES.security,
+      },
+    });
+  });
+
+  it("does not check that a named Pipeline exists", async () => {
+    const response = await create("go-app", {
+      name: "feature/login",
+      buildPipeline: "no-such-pipeline",
+    });
+
+    expect(response.statusCode, response.body).toBe(201);
+    expect(response.json()).toMatchObject({
+      buildPipeline: "no-such-pipeline",
+    });
+  });
+
+  it("creates the Branch in the namespace of the request", async () => {
+    cluster.add(
+      gitServerObject({ name: "gitlab", namespace: "team-b" }),
+      codebaseObject({ name: "go-app", namespace: "team-b" })
+    );
+
+    const response = await create("go-app", {
+      name: "feature/login",
+      namespace: "team-b",
+      fromCommit: "0123456789abcdef0123456789abcdef01234567",
+      buildPipeline: "my-build",
+      reviewPipeline: "my-review",
+    });
+
+    expect(response.statusCode, response.body).toBe(201);
+    expect(k8s.createResource).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "CodebaseBranch" }),
+      "team-b",
+      expect.objectContaining({
+        spec: expect.objectContaining({
+          branchName: "feature/login",
+          fromCommit: "0123456789abcdef0123456789abcdef01234567",
+          pipelines: {
+            build: "my-build",
+            review: "my-review",
+            security: DERIVED_PIPELINES.security,
+          },
+        }),
+      })
+    );
+    expect(response.json()).toMatchObject({
+      portalUrl:
+        "http://localhost:8000/c/main/projects/team-b/go-app?tab=branches",
+    });
+  });
+
+  it("gives 404 project_not_found for a namespace that has not the Project", async () => {
+    const response = await create("go-app", {
+      name: "feature/login",
+      namespace: "team-b",
+    });
+
+    expect(response.statusCode).toBe(404);
+    expect((response.json() as RestErrorBody).error).toMatchObject({
+      reason: "project_not_found",
+      message: "The namespace team-b has no Project go-app.",
+    });
+  });
+
+  it("checks the right to create Branches in the namespace of the request, before any read", async () => {
+    cluster.createDenied.add("codebasebranches");
+
+    const response = await create("go-app", {
+      name: "feature/login",
+      namespace: "team-b",
+    });
+
+    expect(response.statusCode).toBe(403);
+    expect((response.json() as RestErrorBody).error.message).toContain(
+      "in the namespace team-b."
+    );
+    unreadCluster();
+  });
+
+  it.each([
+    [
+      "an empty fromCommit",
+      { fromCommit: "" },
+      "`fromCommit` must have 1 or more characters.",
+    ],
+    [
+      "a Build pipeline that is not a name",
+      { buildPipeline: "Build Pipe" },
+      "`buildPipeline` has a format that is not valid.",
+    ],
+    [
+      "an empty Review pipeline",
+      { reviewPipeline: "" },
+      "`reviewPipeline` must have 1 or more characters.",
+    ],
+    [
+      "a namespace that is not a name",
+      { namespace: "Team_B" },
+      "`namespace` has a format that is not valid.",
+    ],
+    [
+      "a Security pipeline",
+      { securityPipeline: "sec" },
+      "`securityPipeline` is not a known field.",
+    ],
+  ])("refuses %s with invalid_input", async (_, extra, rule) => {
+    expectInvalidInput(
+      await create("go-app", { name: "feature/login", ...extra }),
+      `The input is not valid. ${rule}`
+    );
+    expect(createdBranches()).toHaveLength(1);
+  });
+});
+
+describe("POST /rest/v1/projects/:project/branches: no resolvable pipeline", () => {
+  beforeEach(() => {
+    replaceDefaultBranch(null);
+    cluster.remove("GitServer", "gitlab");
+  });
+
+  it("gives 400 invalid_input that names buildPipeline, and creates nothing", async () => {
+    const response = await create("go-app", { name: "feature/login" });
+
+    expectInvalidInput(
+      response,
+      "The input is not valid. `buildPipeline` is required: the Default Branch has none and the Git server of the Project does not exist."
+    );
+    expect(k8s.createResource).not.toHaveBeenCalled();
+  });
+
+  it("gives 400 invalid_input that names reviewPipeline when the request has the Build pipeline", async () => {
+    const response = await create("go-app", {
+      name: "feature/login",
+      buildPipeline: "my-build",
+    });
+
+    expectInvalidInput(
+      response,
+      "The input is not valid. `reviewPipeline` is required: the Default Branch has none and the Git server of the Project does not exist."
+    );
+  });
+
+  it("creates the Branch with no Security pipeline when the request has both pipelines", async () => {
+    const response = await create("go-app", {
+      name: "feature/login",
+      buildPipeline: "my-build",
+      reviewPipeline: "my-review",
+    });
+
+    expect(response.statusCode, response.body).toBe(201);
+    expect(createdSpec("feature/login")).toMatchObject({
+      pipelines: { build: "my-build", review: "my-review" },
+    });
+    expect(response.json()).toMatchObject({ securityPipeline: null });
+  });
+
+  it("gives 400 invalid_input for a Project whose Git server is not a Kubernetes name, with no read of it", async () => {
+    cluster.add(codebaseObject({ name: "odd-app", gitServer: "Git_Server" }));
+
+    const response = await create("odd-app", { name: "feature/login" });
+
+    expectInvalidInput(
+      response,
+      "The input is not valid. `buildPipeline` is required: the Default Branch has none and the Git server of the Project does not exist."
+    );
+    expect(gitServerReads()).toHaveLength(0);
+  });
+
+  it("gives 403 permission_denied for GitServers to a Caller who cannot read them", async () => {
+    cluster.add(gitServerObject({ name: "gitlab" }));
+    cluster.forbiddenKinds.add("GitServer");
+
+    const response = await create("go-app", { name: "feature/login" });
+
+    expect(response.statusCode).toBe(403);
+    expect((response.json() as RestErrorBody).error).toMatchObject({
+      reason: "permission_denied",
+      message: `The Caller has no permission to get GitServers in the namespace edp. ${PERMISSION_ADVICE}`,
+    });
+    expect(k8s.createResource).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /rest/v1/projects/:project/branches: start source that the operator refuses", () => {
+  it("answers 201, and shows the failure of the operator in status and message after a read", async () => {
+    const response = await create("go-app", {
+      name: "feature/login",
+      fromCommit: "no-such-reference",
+    });
+    expect(response.statusCode, response.body).toBe(201);
+    expect(response.json()).toMatchObject({
+      status: null,
+      message: null,
+      available: false,
+    });
+
+    const [resource] = (
+      cluster.objectsOf("CodebaseBranch") as unknown as CreatedBranch[]
+    ).filter(({ spec }) => spec.branchName === "feature/login");
+    cluster.remove("CodebaseBranch", resource.metadata.name);
+    cluster.add({
+      ...(resource as unknown as Record<string, unknown>),
+      status: {
+        action: "check_commit_hash_exists",
+        detailedMessage:
+          "reference no-such-reference doesn't exist: reference not found",
+        failureCount: 1,
+        lastTimeUpdated: "2026-12-10T09:15:39Z",
+        result: "error",
+        status: "failed",
+        username: "system",
+        value: "failed",
+      },
+    } as never);
+
+    const afterOperator = await read("go-app", "feature/login");
+
+    expect(afterOperator.statusCode, afterOperator.body).toBe(200);
+    expect(afterOperator.json()).toMatchObject({
+      status: "failed",
+      message: "reference no-such-reference doesn't exist: reference not found",
+      available: false,
+    });
+  });
+});
+
+describe("POST /rest/v1/projects/:project/branches: spec of the browser", () => {
+  // The submit of `CreateCodebaseBranchForm` for the Project `go-app`: the form holds
+  // the defaults of `useDefaultValues` and the pipeline names of `usePipelineNamesWatch`.
+  function browserDraft(branchName: string) {
+    return createCodebaseBranchDraftObject({
+      branchName,
+      releaseBranchName: "",
+      fromCommit: "main",
+      release: false,
+      codebase: "go-app",
+      pipelines: DERIVED_PIPELINES,
+      version: undefined,
+    });
+  }
+
+  it("has the spec and the labels of the Branch that the browser builds for the same input", async () => {
+    const response = await create("go-app", { name: "feature/login" });
+
+    expect(response.statusCode, response.body).toBe(201);
+    const resource = createdBranches().find(
+      ({ spec }) => spec.branchName === "feature/login"
+    );
+    const expected = browserDraft("feature/login");
+    expect(resource?.spec).toEqual(expected.spec);
+    expect(resource?.metadata.labels).toEqual(expected.metadata.labels);
   });
 });
