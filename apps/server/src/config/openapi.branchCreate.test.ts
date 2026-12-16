@@ -269,6 +269,60 @@ describe("POST /rest/v1/projects/:project/branches: duplicate", () => {
       )
     ).toHaveLength(1);
   });
+
+  describe("a Branch with the Git branch name appears after the list of the create", () => {
+    function competeWith(branch: string) {
+      const create = k8s.createResource.getMockImplementation()!;
+      k8s.createResource.mockImplementationOnce(async (...args: unknown[]) => {
+        cluster.add(
+          codebaseBranchObject({
+            name: `go-app-${branch.replaceAll("/", "-")}-other`,
+            project: "go-app",
+            branch,
+          })
+        );
+        return create(...args);
+      });
+    }
+
+    it("gives 409 branch_exists when the webhook of the operator refuses the create", async () => {
+      competeWith("feature/login");
+
+      const response = await create("go-app", { name: "feature/login" });
+
+      expect(response.statusCode, response.body).toBe(409);
+      expect((response.json() as RestErrorBody).error).toEqual({
+        code: "CONFLICT",
+        reason: "branch_exists",
+        message:
+          "The Project go-app has a Branch with the Git branch feature/login. " +
+          "A create needs a Git branch name that no Branch of the Project has.",
+      });
+      expectNoInternalText(response.body);
+      expect(createdBranches()).toHaveLength(2);
+    });
+
+    it("keeps 403 permission_denied when the Branch that appeared has another Git branch name", async () => {
+      k8s.createResource.mockImplementationOnce(async () => {
+        cluster.add(
+          codebaseBranchObject({
+            name: "go-app-other",
+            project: "go-app",
+            branch: "other",
+          })
+        );
+        throw k8sApiError(403, "forbidden");
+      });
+
+      const response = await create("go-app", { name: "feature/login" });
+
+      expect(response.statusCode).toBe(403);
+      expect((response.json() as RestErrorBody).error).toMatchObject({
+        reason: "permission_denied",
+        message: `The Caller has no permission to create Branches in the namespace edp. ${PERMISSION_ADVICE}`,
+      });
+    });
+  });
 });
 
 describe("POST /rest/v1/projects/:project/branches: errors", () => {

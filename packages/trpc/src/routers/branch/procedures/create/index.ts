@@ -16,6 +16,14 @@ import { readProject } from "../../../project/read.js";
 import { createBranchDraft } from "../../branchDraft.js";
 import { toBranchObject } from "../../object.js";
 
+function branchExistsError(project: string, name: string): TRPCError {
+  return new TRPCError({
+    code: "CONFLICT",
+    message: `branch '${name}' of codebase '${project}' already exists`,
+    cause: validationCause("branch_exists", { project, branch: name }),
+  });
+}
+
 export const branchCreateProcedure = protectedProcedure
   .meta({
     openapi: {
@@ -37,7 +45,7 @@ export const branchCreateProcedure = protectedProcedure
         "when the Default Branch has none, the Branch has no Security pipeline. " +
         "The version is copied from the Default Branch only for the versioning types `edp` and `semver`. " +
         "The check for a Branch with the same Git branch name and the create are two steps: " +
-        "two simultaneous creates of one name can both pass.",
+        "two simultaneous creates of one name can both pass the check, and the operator refuses the second: the answer is 409 `branch_exists`.",
       errorResponses: [400, 401, 403, 404, 409, 500],
     },
     successStatus: 201,
@@ -62,13 +70,7 @@ export const branchCreateProcedure = protectedProcedure
       const branches = await withAccess("Branches", "list", namespace, () =>
         listProjectBranches(k8sClient, namespace, project)
       );
-      if (branches.some((branch) => branch.spec.branchName === name)) {
-        throw new TRPCError({
-          code: "CONFLICT",
-          message: `branch '${name}' of codebase '${project}' already exists`,
-          cause: validationCause("branch_exists", { project, branch: name }),
-        });
-      }
+      if (branches.some((branch) => branch.spec.branchName === name)) throw branchExistsError(project, name);
 
       // A set `fromCommit` makes the operator resolve the reference; it skips the Git create when the Git branch exists.
       const draft = await createBranchDraft(k8sClient, {
@@ -77,12 +79,22 @@ export const branchCreateProcedure = protectedProcedure
         defaultBranch: branches.find((branch) => checkIsDefaultBranch(codebase, branch)),
         input,
       });
-      const created = await withAccess(
-        "Branches",
-        "create",
-        namespace,
-        () => k8sClient.createResource(k8sCodebaseBranchConfig, namespace, draft) as Promise<CodebaseBranch>
-      );
+      let created: CodebaseBranch;
+      try {
+        created = await withAccess(
+          "Branches",
+          "create",
+          namespace,
+          () => k8sClient.createResource(k8sCodebaseBranchConfig, namespace, draft) as Promise<CodebaseBranch>
+        );
+      } catch (error) {
+        // The validating webhook of the codebase operator refuses a second Branch for one Git branch with a 403.
+        if (error instanceof TRPCError && error.code === "FORBIDDEN") {
+          const current = await listProjectBranches(k8sClient, namespace, project).catch(() => []);
+          if (current.some((branch) => branch.spec.branchName === name)) throw branchExistsError(project, name);
+        }
+        throw error;
+      }
 
       return toBranchObject(created, codebase, ctx.portalUrl);
     } catch (error) {
