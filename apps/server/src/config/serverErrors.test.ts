@@ -34,7 +34,7 @@ beforeEach(async () => {
   app.get("/fault", async () => {
     throw new Error(INTERNAL);
   });
-  app.post("/echo", async (req) => req.body);
+  app.post("/json", async () => ({}));
   await app.ready();
 });
 
@@ -69,7 +69,7 @@ describe("registerServerErrors", () => {
   it("sends the status phrase for a body that is not valid JSON", async () => {
     const res = await app.inject({
       method: "POST",
-      url: "/echo",
+      url: "/json",
       headers: { "content-type": "application/json" },
       payload: '{"a":',
     });
