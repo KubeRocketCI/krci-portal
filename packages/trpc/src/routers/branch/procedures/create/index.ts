@@ -45,7 +45,8 @@ export const branchCreateProcedure = protectedProcedure
         "when the Default Branch has none, the Branch has no Security pipeline. " +
         "The version is copied from the Default Branch only for the versioning types `edp` and `semver`. " +
         "The check for a Branch with the same Git branch name and the create are two steps: " +
-        "two simultaneous creates of one name can both pass the check, and the operator refuses the second: the answer is 409 `branch_exists`.",
+        "two simultaneous creates of one name can both create a Branch. " +
+        "When the codebase operator refuses the second, the answer is 409 `branch_exists`.",
       errorResponses: [400, 401, 403, 404, 409, 500],
     },
     successStatus: 201,
