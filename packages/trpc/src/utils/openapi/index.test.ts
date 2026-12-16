@@ -488,7 +488,8 @@ describe("generated document", () => {
     expect(Object.keys(operation?.responses ?? {})).toEqual(
       expect.arrayContaining(["201", "400", "401", "403", "404", "409", "500"])
     );
-    expect(operation?.description).toContain("two simultaneous creates of one name can both pass");
+    expect(operation?.description).toContain("two simultaneous creates of one name can both create a Branch");
+    expect(operation?.description).toContain("When the codebase operator refuses the second, the answer is 409");
   });
 
   function closedObjects(value: unknown, at: string): string[] {
