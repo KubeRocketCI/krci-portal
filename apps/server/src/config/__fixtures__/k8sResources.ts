@@ -48,7 +48,8 @@ const byName = (a: KubeObject, b: KubeObject) =>
 /**
  * As the apiserver: RBAC answers 403 before the lookup, also for a name that does not exist;
  * a list is in name order (the etcd key order); a list with no `limit` is complete;
- * a create of a name in use is 409 and a created object has no status.
+ * a create of a name in use is 409, a create of a CodebaseBranch with the Project and Git branch name of another
+ * is 403 (the webhook of the codebase operator), and a created object has no status.
  */
 export class FakeResources {
   callerHasRbac = true;
@@ -109,6 +110,17 @@ export class FakeResources {
               "Forbidden",
               `${qualified(config)} is forbidden: User "${CALLER}" cannot create resource ` +
                 `"${config.pluralName}" in API group "${config.group}" in the namespace "${namespace}"`
+            )
+          );
+        }
+        if (this.hasBranchOfGitBranch(body, namespace)) {
+          throw k8sApiError(
+            403,
+            statusBody(
+              403,
+              "Forbidden",
+              'admission webhook "vcodebasebranch.kb.io" denied the request: ' +
+                "CodebaseBranch CR with the same codebase name and branch name already exists"
             )
           );
         }
@@ -180,6 +192,32 @@ export class FakeResources {
         };
       }
     );
+  }
+
+  /** The validating webhook of the codebase operator: a CodebaseBranch with the Project and the Git branch name of the body. */
+  private hasBranchOfGitBranch(
+    body: { kind: string },
+    namespace: string
+  ): boolean {
+    if (body.kind !== "CodebaseBranch") return false;
+    const spec = (
+      body as unknown as {
+        spec: { codebaseName: string; branchName: string };
+      }
+    ).spec;
+    return this.objects.some((object) => {
+      const existing = (
+        object as unknown as {
+          spec?: { codebaseName?: string; branchName?: string };
+        }
+      ).spec;
+      return (
+        object.kind === "CodebaseBranch" &&
+        object.metadata.namespace === namespace &&
+        existing?.codebaseName === spec.codebaseName &&
+        existing?.branchName === spec.branchName
+      );
+    });
   }
 
   private refuse(
