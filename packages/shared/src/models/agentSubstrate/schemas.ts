@@ -195,8 +195,8 @@ export const workerPoolRowSchema = z.object({
   resource: workerPoolResourceSchema.nullable(),
 });
 
-function countsBy<T extends [string, ...string[]]>(values: z.ZodEnum<T>) {
-  return z.object(Object.fromEntries(values.options.map((value) => [value, count])) as Record<T[number], z.ZodNumber>);
+function countsBy<T extends string>(values: { options: readonly T[] }) {
+  return z.object(Object.fromEntries(values.options.map((value) => [value, count])) as Record<T, z.ZodNumber>);
 }
 
 /** `agentProfile` null: agents whose actor template sets no `AGENT_PROFILE`. */

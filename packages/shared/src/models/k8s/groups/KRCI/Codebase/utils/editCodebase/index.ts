@@ -10,7 +10,7 @@ export const editCodebaseObject = (originalCodebase: Codebase, input: EditCodeba
   const parsedInput = editCodebaseInputSchema.safeParse(input);
 
   if (!parsedInput.success) {
-    throw new ZodError(parsedInput.error.errors);
+    throw new ZodError(parsedInput.error.issues);
   }
 
   // Preserve the original object (including server-managed fields like status)

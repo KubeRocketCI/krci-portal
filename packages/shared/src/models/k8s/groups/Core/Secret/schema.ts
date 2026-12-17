@@ -1,9 +1,9 @@
 import { z } from "../../../../../zod.js";
 import { kubeObjectBaseDraftSchema, kubeObjectBaseSchema, kubeObjectMetadataSchema } from "../../../common/index.js";
 
-const stringDictSchema = z.record(z.string());
+const stringDictSchema = z.record(z.string(), z.string());
 
-const base64StringDictSchema = z.record(z.string());
+const base64StringDictSchema = z.record(z.string(), z.string());
 
 export const secretSchema = kubeObjectBaseSchema.extend({
   kind: z.literal("Secret"),

@@ -9,7 +9,7 @@ export const createJiraServerDraft = (input: z.infer<typeof createJiraServerDraf
   const parsedInput = createJiraServerDraftSchema.safeParse(input);
 
   if (!parsedInput.success) {
-    throw new ZodError(parsedInput.error.errors);
+    throw new ZodError(parsedInput.error.issues);
   }
 
   const draft: JiraServerDraft = {
@@ -28,7 +28,7 @@ export const createJiraServerDraft = (input: z.infer<typeof createJiraServerDraf
   const parsedDraft = jiraServerDraftSchema.safeParse(draft);
 
   if (!parsedDraft.success) {
-    throw new ZodError(parsedDraft.error.errors);
+    throw new ZodError(parsedDraft.error.issues);
   }
 
   return parsedDraft.data;

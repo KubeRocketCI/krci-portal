@@ -76,7 +76,7 @@ export const createPullAccountRegistrySecretDraft = (
   const parsedInput = createPullAccountRegistrySecretDraftSchema.safeParse(input);
 
   if (!parsedInput.success) {
-    throw new ZodError(parsedInput.error.errors);
+    throw new ZodError(parsedInput.error.issues);
   }
 
   let registryEndpoint: string;
@@ -119,7 +119,7 @@ export const createPullAccountRegistrySecretDraft = (
   const parsedDraft = secretDraftSchema.safeParse(draft);
 
   if (!parsedDraft.success) {
-    throw new ZodError(parsedDraft.error.errors);
+    throw new ZodError(parsedDraft.error.issues);
   }
 
   return parsedDraft.data;
@@ -138,7 +138,7 @@ export const createPushAccountRegistrySecretDraft = (
   const parsedInput = createPushAccountRegistrySecretDraftSchema.safeParse(input);
 
   if (!parsedInput.success) {
-    throw new ZodError(parsedInput.error.errors);
+    throw new ZodError(parsedInput.error.issues);
   }
 
   let registryEndpoint: string;
@@ -216,7 +216,7 @@ export const createPushAccountRegistrySecretDraft = (
   const parsedDraft = secretDraftSchema.safeParse(draft);
 
   if (!parsedDraft.success) {
-    throw new ZodError(parsedDraft.error.errors);
+    throw new ZodError(parsedDraft.error.issues);
   }
 
   return parsedDraft.data;

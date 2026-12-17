@@ -20,7 +20,7 @@ function useCreateEditCodebaseForm(
       const validationResult = editCodebaseSchema.safeParse(value);
 
       if (!validationResult.success) {
-        validationResult.error.errors.forEach((error) => {
+        validationResult.error.issues.forEach((error) => {
           const fieldPath = error.path.join(".");
           formApi.setFieldMeta(fieldPath as never, (prev) => ({ ...prev, isTouched: true }));
         });

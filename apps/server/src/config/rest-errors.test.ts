@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { TRPCError } from "@trpc/server";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
 import { STATUS_CODES } from "node:http";
 import {
   HttpCancelledError,
@@ -65,6 +66,11 @@ const SAMPLE_PARAMS: { [R in RestErrorReason]: RestErrorParams<R> } = {
   },
   unauthenticated: { token: "expired" },
 };
+
+/** Issues of a real parse: the missing-value rule reads the default message of Zod. */
+const MISSING_STRING = z.string().safeParse(undefined).error!.issues[0];
+const MISSING_UNKNOWN = z.object({ a: z.unknown() }).safeParse({}).error!
+  .issues[0];
 
 /** A tRPC input failure: BAD_REQUEST with the `ZodError` as cause. */
 function inputError(issues: unknown[]): TRPCError {
@@ -546,7 +552,7 @@ describe("restErrorResponse — input schema failures", () => {
           path: ["lines"],
           maximum: 1000,
           inclusive: true,
-          type: "number",
+          origin: "number",
           message: SENTINEL,
         },
       ])
@@ -562,19 +568,19 @@ describe("restErrorResponse — input schema failures", () => {
 
   it.each([
     [
-      { code: "too_small", minimum: 1, inclusive: true, type: "number" },
+      { code: "too_small", minimum: 1, inclusive: true, origin: "number" },
       "must be 1 or more",
     ],
     [
-      { code: "too_small", minimum: 0, inclusive: false, type: "number" },
+      { code: "too_small", minimum: 0, inclusive: false, origin: "number" },
       "must be more than 0",
     ],
     [
-      { code: "too_big", maximum: 200, inclusive: true, type: "string" },
+      { code: "too_big", maximum: 200, inclusive: true, origin: "string" },
       "must have 200 or fewer characters",
     ],
     [
-      { code: "too_big", maximum: 50, inclusive: true, type: "array" },
+      { code: "too_big", maximum: 50, inclusive: true, origin: "array" },
       "must have 50 or fewer items",
     ],
     [
@@ -583,32 +589,26 @@ describe("restErrorResponse — input schema failures", () => {
         minimum: 5,
         inclusive: true,
         exact: true,
-        type: "string",
+        origin: "string",
       },
       "must have exactly 5 characters",
     ],
     [
-      { code: "too_big", maximum: 1e21, inclusive: true, type: "number" },
+      { code: "too_big", maximum: 1e21, inclusive: true, origin: "number" },
       "must be 1e+21 or less",
     ],
-    [
-      { code: "invalid_type", expected: "string", received: "undefined" },
-      "is required",
-    ],
-    [
-      { code: "invalid_type", expected: "integer", received: "float" },
-      "must be an integer",
-    ],
+    [{ ...MISSING_STRING, path: ["f"] }, "is required"],
+    [{ ...MISSING_UNKNOWN, path: ["f"] }, "is required"],
+    [{ code: "invalid_type", expected: "int" }, "must be an integer"],
     [
       {
-        code: "invalid_enum_value",
-        options: ["Build", "Review"],
-        received: "x",
+        code: "invalid_value",
+        values: ["Build", "Review"],
       },
       "must be one of: Build, Review",
     ],
     [
-      { code: "invalid_string", validation: "regex" },
+      { code: "invalid_format", format: "regex" },
       "has a format that is not valid",
     ],
     [{ code: "custom", message: SENTINEL }, "has a value that is not valid"],
@@ -623,44 +623,23 @@ describe("restErrorResponse — input schema failures", () => {
   it("names 5 fields maximum, one rule for each field, and counts the others", () => {
     const { body } = restErrorResponse(
       inputError([
-        {
-          code: "invalid_type",
-          path: ["a"],
-          expected: "string",
-          received: "undefined",
-        },
+        { ...MISSING_STRING, path: ["a"] },
         {
           code: "too_small",
           path: ["a"],
           minimum: 1,
           inclusive: true,
-          type: "string",
+          origin: "string",
         },
-        {
-          code: "invalid_type",
-          path: ["b"],
-          expected: "string",
-          received: "undefined",
-        },
+        { ...MISSING_STRING, path: ["b"] },
         { code: "unrecognized_keys", path: [], keys: ["c", "d"] },
         {
           code: "invalid_type",
           path: ["e", 0],
           expected: "string",
-          received: "number",
         },
-        {
-          code: "invalid_type",
-          path: ["f"],
-          expected: "string",
-          received: "undefined",
-        },
-        {
-          code: "invalid_type",
-          path: ["g"],
-          expected: "string",
-          received: "undefined",
-        },
+        { ...MISSING_STRING, path: ["f"] },
+        { ...MISSING_STRING, path: ["g"] },
       ])
     );
 
@@ -689,7 +668,6 @@ describe("restErrorResponse — input schema failures", () => {
           code: "invalid_type",
           path: [],
           expected: "object",
-          received: "string",
         },
       ])
     );

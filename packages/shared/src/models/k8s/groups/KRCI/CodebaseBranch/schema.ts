@@ -16,7 +16,7 @@ const codebaseBranchSpecSchema = z.object({
   branchName: z.string(),
   codebaseName: z.string(),
   fromCommit: z.string(),
-  pipelines: z.record(z.string()).nullable().optional(),
+  pipelines: z.record(z.string(), z.string()).nullable().optional(),
   release: z.boolean(),
   version: z.string().nullable().optional(),
 });

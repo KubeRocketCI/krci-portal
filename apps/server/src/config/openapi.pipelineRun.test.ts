@@ -507,7 +507,7 @@ describe("GET /rest/v1/openapi.json", () => {
     const operation = doc.paths["/v1/pipelineruns/{name}"].patch;
     const body = operation.requestBody.content["application/json"].schema;
 
-    expect(body.properties.state.enum).toEqual(["stopped"]);
+    expect(body.properties.state.const).toBe("stopped");
     expect(body.required).toEqual(["state"]);
     expect(Object.keys(body.properties).sort()).toEqual(["namespace", "state"]);
     expect(
@@ -534,8 +534,8 @@ describe("GET /rest/v1/openapi.json", () => {
     const created = responses["201"].content[
       "application/json"
     ].schema.oneOf.find(
-      (member: { properties: { kind: { enum: string[] } } }) =>
-        member.properties.kind.enum[0] === "created"
+      (member: { properties: { kind: { const: string } } }) =>
+        member.properties.kind.const === "created"
     );
 
     expect(responses["200"]).toBeUndefined();

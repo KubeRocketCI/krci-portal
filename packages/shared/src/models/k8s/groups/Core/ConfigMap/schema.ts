@@ -1,7 +1,7 @@
 import { z } from "../../../../../zod.js";
 import { kubeObjectBaseDraftSchema, kubeObjectBaseSchema, kubeObjectMetadataSchema } from "../../../common/index.js";
 
-const stringDictSchema = z.record(z.string());
+const stringDictSchema = z.record(z.string(), z.string());
 
 export const configMapSchema = kubeObjectBaseSchema.extend({
   kind: z.literal("ConfigMap"),

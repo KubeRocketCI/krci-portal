@@ -31,7 +31,7 @@ export const k8sApplyYamlProcedure = protectedProcedure
   .input(
     z.object({
       clusterName: z.string(),
-      resources: z.array(z.record(z.unknown())),
+      resources: z.array(z.record(z.string(), z.unknown())),
     })
   )
   .output(z.array(applyResultSchema))

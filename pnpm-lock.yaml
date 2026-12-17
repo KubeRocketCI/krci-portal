@@ -65,7 +65,7 @@ importers:
         version: file:apps/client(@types/react-dom@19.2.3(@types/react@19.2.7))(@types/react@19.2.7)(react-is@19.2.3)(typescript@5.9.3)(use-sync-external-store@1.7.0(react@19.2.3))(vite@6.4.6(@types/node@24.10.4)(jiti@2.6.1)(lightningcss@1.30.2)(tsx@4.21.0)(yaml@2.9.0))
       '@my-project/server':
         specifier: workspace:^
-        version: file:apps/server(typescript@5.9.3)(zod-openapi@4.2.4(zod@3.25.76))
+        version: file:apps/server(typescript@5.9.3)(zod-openapi@5.4.6(zod@4.6.7))
       '@my-project/shared':
         specifier: workspace:^
         version: file:packages/shared
@@ -220,9 +220,6 @@ importers:
       '@tanstack/react-router':
         specifier: ^1.112.18
         version: 1.145.11(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
-      '@tanstack/zod-form-adapter':
-        specifier: ^0.42.1
-        version: 0.42.1(zod@3.25.76)
       '@trpc/client':
         specifier: ^11.1.2
         version: 11.8.1(@trpc/server@11.8.1(typescript@5.9.3))(typescript@5.9.3)
@@ -329,8 +326,8 @@ importers:
         specifier: '>=11.1.1'
         version: 14.0.0
       zod:
-        specifier: ^3.24.2
-        version: 3.25.76
+        specifier: ^4.6.7
+        version: 4.6.7
       zustand:
         specifier: ^5.0.4
         version: 5.0.9(@types/react@19.2.7)(immer@10.2.0)(react@19.2.3)(use-sync-external-store@1.7.0(react@19.2.3))
@@ -450,14 +447,14 @@ importers:
         specifier: ^10.1.3
         version: 10.2.0
       trpc-to-openapi:
-        specifier: 2.4.0
-        version: 2.4.0(@trpc/server@11.8.1(typescript@5.9.3))(zod-openapi@4.2.4(zod@3.25.76))(zod@3.25.76)
+        specifier: 3.7.0
+        version: 3.7.0(@trpc/server@11.8.1(typescript@5.9.3))(zod-openapi@5.4.6(zod@4.6.7))(zod@4.6.7)
       uuid:
         specifier: '>=11.1.1'
         version: 14.0.0
       zod:
-        specifier: ^3.24.2
-        version: 3.25.76
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@types/better-sqlite3':
         specifier: ^7.6.12
@@ -511,11 +508,8 @@ importers:
         specifier: '>=11.1.1'
         version: 14.0.0
       zod:
-        specifier: ^3.24.2
-        version: 3.25.76
-      zod-openapi:
-        specifier: ^4.2.4
-        version: 4.2.4(zod@3.25.76)
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@types/node':
         specifier: ^22.13.5
@@ -566,14 +560,14 @@ importers:
         specifier: ^6.5.0
         version: 6.8.1
       trpc-to-openapi:
-        specifier: 2.4.0
-        version: 2.4.0(@trpc/server@11.8.1(typescript@5.9.3))(zod-openapi@4.2.4(zod@3.25.76))(zod@3.25.76)
+        specifier: 3.7.0
+        version: 3.7.0(@trpc/server@11.8.1(typescript@5.9.3))(zod-openapi@5.4.6(zod@4.6.7))(zod@4.6.7)
       zod:
-        specifier: ^3.24.2
-        version: 3.25.76
+        specifier: ^4.6.7
+        version: 4.6.7
       zod-openapi:
-        specifier: ^4.2.4
-        version: 4.2.4(zod@3.25.76)
+        specifier: ^5.4.6
+        version: 5.4.6(zod@4.6.7)
     devDependencies:
       '@bufbuild/buf':
         specifier: ^1.75.0
@@ -2956,9 +2950,6 @@ packages:
     resolution: {integrity: sha512-RPfGuk2bDZgcu9bAJodvO2lnZeHuz4/71HjZ0bGb/SPg8+lyTA+RLSKQvo7fSmPSi8/vcH3aKQ8EM9ywf1olaw==}
     engines: {node: '>=18'}
 
-  '@tanstack/form-core@0.42.1':
-    resolution: {integrity: sha512-jTU0jyHqFceujdtPNv3jPVej1dTqBwa8TYdIyWB5BCwRVUBZEp1PiYEBkC9r92xu5fMpBiKc+JKud3eeVjuMiA==}
-
   '@tanstack/form-core@1.27.7':
     resolution: {integrity: sha512-nvogpyE98fhb0NDw1Bf2YaCH+L7ZIUgEpqO9TkHucDn6zg3ni521boUpv0i8HKIrmmFwDYjWZoCnrgY4HYWTkw==}
 
@@ -3044,11 +3035,6 @@ packages:
 
   '@tanstack/store@0.8.0':
     resolution: {integrity: sha512-Om+BO0YfMZe//X2z0uLF2j+75nQga6TpTJgLJQBiq85aOyZNIhkCgleNcud2KQg4k4v9Y9l+Uhru3qWMPGTOzQ==}
-
-  '@tanstack/zod-form-adapter@0.42.1':
-    resolution: {integrity: sha512-hPRM0lawVKP64yurW4c6KHZH6altMo2MQN14hfi+GMBTKjO9S7bW1x5LPZ5cayoJE3mBvdlahpSGT5rYZtSbXQ==}
-    peerDependencies:
-      zod: ^3.x
 
   '@testing-library/dom@10.4.2':
     resolution: {integrity: sha512-yzr2S9HyAIdhz2/6qHgbs665Q7PKVcDF05vsOlHPxG1mo36gKVesdYVeDLnXgfjJ03CrKRk08knc6+E/9m8v2Q==}
@@ -5051,8 +5037,8 @@ packages:
     resolution: {integrity: sha512-YgBpdJHPyQ2UE5x+hlSXcnejzAvD0b22U2OuAP+8OnlJT+PjWPxtgmGqKKc+RgTM63U9gN0YzrYc71R2WT/hTA==}
     engines: {node: '>=18'}
 
-  openapi3-ts@4.4.0:
-    resolution: {integrity: sha512-9asTNB9IkKEzWMcHmVZE7Ts3kC9G7AFHfs8i7caD8HbI76gEjdkId4z/AkP83xdZsH7PLAnnbl47qZkXuxpArw==}
+  openapi3-ts@4.6.2:
+    resolution: {integrity: sha512-gyyil3DweqhXiEhTqtAs9wwRLfWHmetwhI4kmM5Rn0d6gtmK863Ki7qqbQnp9+Wwlqoe3B1LFWj7kMp5ctE4rQ==}
 
   openid-client@6.8.1:
     resolution: {integrity: sha512-VoYT6enBo6Vj2j3Q5Ec0AezS+9YGzQo1f5Xc42lreMGlfP4ljiXPKVDvCADh+XHCV/bqPu/wWSiCVXbJKvrODw==}
@@ -5873,12 +5859,12 @@ packages:
     resolution: {integrity: sha512-L0Orpi8qGpRG//Nd+H90vFB+3iHnue1zSSGmNOOCh1GLJ7rUKVwV2HvijphGQS2UmhUZewS9VgvxYIdgr+fG1A==}
     hasBin: true
 
-  trpc-to-openapi@2.4.0:
-    resolution: {integrity: sha512-B6xrwOC3Ab0q1BWD/QbJzK4OUpCLoT02hAzshSUXEuIZGcJZkMG/OJ4/3gd20dyr8aI+CrFirpWKRIo7JmHbMQ==}
+  trpc-to-openapi@3.7.0:
+    resolution: {integrity: sha512-fb5N7fot9Tl1E/mLZg0V1lZ2qa8JTI1FJGYOLsDhGgoUOORfKaDnh90akerdwtcCWh4eju/1YqtKOj9CwTgYNg==}
     peerDependencies:
       '@trpc/server': ^11.1.0
-      zod: ^3.23.8
-      zod-openapi: 4.2.4
+      zod: ^3.25.0 || ^4.0.0
+      zod-openapi: ^5.4.4
 
   ts-api-utils@2.5.0:
     resolution: {integrity: sha512-OJ/ibxhPlqrMM0UiNHJ/0CKQkoKF243/AEmplt3qpRgkW8VG7IfOS41h7V8TjITqdByHzrjcS/2si+y4lIh8NA==}
@@ -6285,14 +6271,14 @@ packages:
     resolution: {integrity: sha512-rVksvsnNCdJ/ohGc6xgPwyN8eheCxsiLM8mxuE/t/mOVqJewPuO1miLpTHQiRgTKCLexL4MeAFVagts7HmNZ2Q==}
     engines: {node: '>=10'}
 
-  zod-openapi@4.2.4:
-    resolution: {integrity: sha512-tsrQpbpqFCXqVXUzi3TPwFhuMtLN3oNZobOtYnK6/5VkXsNdnIgyNr4r8no4wmYluaxzN3F7iS+8xCW8BmMQ8g==}
-    engines: {node: '>=18'}
+  zod-openapi@5.4.6:
+    resolution: {integrity: sha512-P2jsOOBAq/6hCwUsMCjUATZ8szkMsV5VAwZENfyxp2Hc/XPJQpVwAgevWZc65xZauCwWB9LAn7zYeiCJFAEL+A==}
+    engines: {node: '>=20'}
     peerDependencies:
-      zod: ^3.21.4
+      zod: ^3.25.74 || ^4.0.0
 
-  zod@3.25.76:
-    resolution: {integrity: sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ==}
+  zod@4.6.7:
+    resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
   zustand@4.5.7:
     resolution: {integrity: sha512-CHOUy7mu3lbD6o6LJLfllpjkzhHXSBlX8B9+qPddUsIfeF5S/UZ5q0kmCsnRqT1UHFQZchNFDDzMbQsuesHWlw==}
@@ -7074,7 +7060,6 @@ snapshots:
       '@tanstack/react-form': 1.27.7(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       '@tanstack/react-query': 5.67.2(react@19.2.3)
       '@tanstack/react-router': 1.145.11(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
-      '@tanstack/zod-form-adapter': 0.42.1(zod@3.25.76)
       '@trpc/client': 11.8.1(@trpc/server@11.8.1(typescript@5.9.3))(typescript@5.9.3)
       '@trpc/react-query': 11.8.1(@tanstack/react-query@5.67.2(react@19.2.3))(@trpc/client@11.8.1(@trpc/server@11.8.1(typescript@5.9.3))(typescript@5.9.3))(@trpc/server@11.8.1(typescript@5.9.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)(typescript@5.9.3)
       '@trpc/server': 11.8.1(typescript@5.9.3)
@@ -7110,7 +7095,7 @@ snapshots:
       tailwindcss: 4.1.18
       tailwindcss-animate: 1.0.7(tailwindcss@4.1.18)
       uuid: 14.0.0
-      zod: 3.25.76
+      zod: 4.6.7
       zustand: 5.0.9(@types/react@19.2.7)(immer@10.2.0)(react@19.2.3)(use-sync-external-store@1.7.0(react@19.2.3))
     transitivePeerDependencies:
       - '@tanstack/react-start'
@@ -7125,7 +7110,7 @@ snapshots:
       - vite
       - vue
 
-  '@my-project/server@file:apps/server(typescript@5.9.3)(zod-openapi@4.2.4(zod@3.25.76))':
+  '@my-project/server@file:apps/server(typescript@5.9.3)(zod-openapi@5.4.6(zod@4.6.7))':
     dependencies:
       '@fastify/cookie': 11.0.2
       '@fastify/cors': 11.2.0
@@ -7140,9 +7125,9 @@ snapshots:
       dotenv: 16.6.1
       fastify: 5.12.8
       immer: 10.2.0
-      trpc-to-openapi: 2.4.0(@trpc/server@11.17.0(typescript@5.9.3))(zod-openapi@4.2.4(zod@3.25.76))(zod@3.25.76)
+      trpc-to-openapi: 3.7.0(@trpc/server@11.17.0(typescript@5.9.3))(zod-openapi@5.4.6(zod@4.6.7))(zod@4.6.7)
       uuid: 14.0.0
-      zod: 3.25.76
+      zod: 4.6.7
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
@@ -7157,8 +7142,7 @@ snapshots:
   '@my-project/shared@file:packages/shared':
     dependencies:
       uuid: 14.0.3
-      zod: 3.25.76
-      zod-openapi: 4.2.4(zod@3.25.76)
+      zod: 4.6.7
 
   '@my-project/trpc@file:packages/trpc(typescript@5.9.3)':
     dependencies:
@@ -7173,9 +7157,9 @@ snapshots:
       jose: 6.2.3
       node-fetch: 3.3.2
       openid-client: 6.8.4
-      trpc-to-openapi: 2.4.0(@trpc/server@11.8.1(typescript@5.9.3))(zod-openapi@4.2.4(zod@3.25.76))(zod@3.25.76)
-      zod: 3.25.76
-      zod-openapi: 4.2.4(zod@3.25.76)
+      trpc-to-openapi: 3.7.0(@trpc/server@11.8.1(typescript@5.9.3))(zod-openapi@5.4.6(zod@4.6.7))(zod@4.6.7)
+      zod: 4.6.7
+      zod-openapi: 5.4.6(zod@4.6.7)
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
@@ -8598,10 +8582,6 @@ snapshots:
 
   '@tanstack/devtools-event-client@0.4.0': {}
 
-  '@tanstack/form-core@0.42.1':
-    dependencies:
-      '@tanstack/store': 0.7.7
-
   '@tanstack/form-core@1.27.7':
     dependencies:
       '@tanstack/devtools-event-client': 0.4.0
@@ -8694,11 +8674,6 @@ snapshots:
   '@tanstack/store@0.7.7': {}
 
   '@tanstack/store@0.8.0': {}
-
-  '@tanstack/zod-form-adapter@0.42.1(zod@3.25.76)':
-    dependencies:
-      '@tanstack/form-core': 0.42.1
-      zod: 3.25.76
 
   '@testing-library/dom@10.4.2':
     dependencies:
@@ -10852,7 +10827,7 @@ snapshots:
       is-inside-container: 1.0.0
       wsl-utils: 0.1.0
 
-  openapi3-ts@4.4.0:
+  openapi3-ts@4.6.2:
     dependencies:
       yaml: 2.9.0
 
@@ -11720,25 +11695,25 @@ snapshots:
 
   tree-kill@1.2.2: {}
 
-  trpc-to-openapi@2.4.0(@trpc/server@11.17.0(typescript@5.9.3))(zod-openapi@4.2.4(zod@3.25.76))(zod@3.25.76):
+  trpc-to-openapi@3.7.0(@trpc/server@11.17.0(typescript@5.9.3))(zod-openapi@5.4.6(zod@4.6.7))(zod@4.6.7):
     dependencies:
       '@trpc/server': 11.17.0(typescript@5.9.3)
       co-body: 6.2.0
       h3: 1.15.11
-      openapi3-ts: 4.4.0
-      zod: 3.25.76
-      zod-openapi: 4.2.4(zod@3.25.76)
+      openapi3-ts: 4.6.2
+      zod: 4.6.7
+      zod-openapi: 5.4.6(zod@4.6.7)
     optionalDependencies:
       '@rollup/rollup-linux-x64-gnu': 4.6.1
 
-  trpc-to-openapi@2.4.0(@trpc/server@11.8.1(typescript@5.9.3))(zod-openapi@4.2.4(zod@3.25.76))(zod@3.25.76):
+  trpc-to-openapi@3.7.0(@trpc/server@11.8.1(typescript@5.9.3))(zod-openapi@5.4.6(zod@4.6.7))(zod@4.6.7):
     dependencies:
       '@trpc/server': 11.8.1(typescript@5.9.3)
       co-body: 6.2.0
       h3: 1.15.11
-      openapi3-ts: 4.4.0
-      zod: 3.25.76
-      zod-openapi: 4.2.4(zod@3.25.76)
+      openapi3-ts: 4.6.2
+      zod: 4.6.7
+      zod-openapi: 5.4.6(zod@4.6.7)
     optionalDependencies:
       '@rollup/rollup-linux-x64-gnu': 4.6.1
 
@@ -12111,11 +12086,11 @@ snapshots:
 
   yocto-queue@0.1.0: {}
 
-  zod-openapi@4.2.4(zod@3.25.76):
+  zod-openapi@5.4.6(zod@4.6.7):
     dependencies:
-      zod: 3.25.76
+      zod: 4.6.7
 
-  zod@3.25.76: {}
+  zod@4.6.7: {}
 
   zustand@4.5.7(@types/react@19.2.7)(immer@10.2.0)(react@19.2.3):
     dependencies:

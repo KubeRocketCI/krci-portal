@@ -9,7 +9,7 @@ import { createDependencyTrackClient } from "../../../../clients/dependencyTrack
 export const getProjectMetrics = protectedProcedure
   .input(
     z.object({
-      uuid: z.string().uuid(),
+      uuid: z.guid(),
       days: z.number().int().min(1).max(365).default(90),
     })
   )

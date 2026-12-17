@@ -74,63 +74,61 @@ export function registerProcedureRoute<TRouter extends AnyRouter>(
 type InputShape =
   { fields: Record<string, ZodLike>; optional: boolean } | undefined;
 
-/** Matched by `_def.typeName`: a procedure schema can come from another zod copy, so `instanceof` fails. */
+/** Matched by `_zod.def.type`: a procedure schema can come from another zod copy, so `instanceof` fails. */
 interface ZodLike {
-  _def: {
-    typeName?: string;
-    innerType?: ZodLike;
-    schema?: ZodLike;
-    type?: ZodLike;
-    in?: ZodLike;
-    getter?: () => ZodLike;
-    effect?: { type: string };
+  _zod: {
+    def: {
+      type: string;
+      innerType?: ZodLike;
+      in?: ZodLike;
+      getter?: () => ZodLike;
+      element?: ZodLike;
+    };
   };
-  shape?: Record<string, ZodLike> | (() => Record<string, ZodLike>);
+  shape?: Record<string, ZodLike>;
 }
 
-const VOID_TYPES = new Set(["ZodVoid", "ZodUndefined", "ZodNever"]);
+const VOID_TYPES = new Set(["void", "undefined", "never"]);
+
+function defOf(schema: ZodLike): ZodLike["_zod"]["def"] {
+  return schema._zod.def;
+}
 
 function inputShape(procedure: AnyProcedure): InputShape {
   const inputs = procedure._def.inputs as unknown as ZodLike[];
   const objects = inputs.map(unwrap);
   if (
     objects.length === 0 ||
-    objects.every((s) => VOID_TYPES.has(s._def.typeName ?? ""))
+    objects.every((s) => VOID_TYPES.has(defOf(s).type))
   ) {
     return undefined;
   }
   const fields: Record<string, ZodLike> = Object.assign(
     Object.create(null),
-    ...objects
-      .filter((s) => s._def.typeName === "ZodObject")
-      .map((s) => (typeof s.shape === "function" ? s.shape() : s.shape))
+    ...objects.filter((s) => defOf(s).type === "object").map((s) => s.shape)
   );
   return {
     fields,
-    optional: inputs.every((s) => s._def.typeName === "ZodOptional"),
+    optional: inputs.every((s) => defOf(s).type === "optional"),
   };
 }
 
+/** A `preprocess` is a pipe from a transform: it stops here and gets no conversion. */
 function unwrap(schema: ZodLike): ZodLike {
-  const def = schema._def;
-  switch (def.typeName) {
-    case "ZodOptional":
-    case "ZodNullable":
-    case "ZodDefault":
-    case "ZodCatch":
-    case "ZodReadonly":
+  const def = defOf(schema);
+  switch (def.type) {
+    case "optional":
+    case "nullable":
+    case "default":
+    case "prefault":
+    case "nonoptional":
+    case "catch":
+    case "readonly":
       return def.innerType ? unwrap(def.innerType) : schema;
-    case "ZodBranded":
-      return def.type ? unwrap(def.type) : schema;
-    case "ZodPipeline":
+    case "pipe":
       return def.in ? unwrap(def.in) : schema;
-    case "ZodLazy":
+    case "lazy":
       return def.getter ? unwrap(def.getter()) : schema;
-    case "ZodEffects":
-      // A preprocess reads the raw string; no conversion under it.
-      return def.effect?.type !== "preprocess" && def.schema
-        ? unwrap(def.schema)
-        : schema;
     default:
       return schema;
   }
@@ -184,9 +182,10 @@ function convertValue(raw: QueryValue, schema: ZodLike | undefined): unknown {
   if (values.length === 0) return undefined;
 
   const field = schema ? unwrap(schema) : undefined;
-  if (field?._def.typeName === "ZodArray" && field._def.type) {
-    const element = unwrap(field._def.type);
-    return values.map((value) => convertScalar(value, element));
+  const { type, element } = field ? defOf(field) : {};
+  if (type === "array" && element) {
+    const itemField = unwrap(element);
+    return values.map((value) => convertScalar(value, itemField));
   }
   // Zod rejects an array for a single field: 400.
   if (values.length > 1) return values;
@@ -194,10 +193,10 @@ function convertValue(raw: QueryValue, schema: ZodLike | undefined): unknown {
 }
 
 function convertScalar(value: string, field: ZodLike | undefined): unknown {
-  switch (field?._def.typeName) {
-    case "ZodNumber":
+  switch (field ? defOf(field).type : undefined) {
+    case "number":
       return NUMBER_PATTERN.test(value) ? Number(value) : value;
-    case "ZodBoolean":
+    case "boolean":
       if (value === "true") return true;
       if (value === "false") return false;
       return value;

@@ -10,7 +10,7 @@ export const editCodebaseBranchObject = (
   const parsedInput = editCodebaseBranchInputSchema.safeParse(input);
 
   if (!parsedInput.success) {
-    throw new ZodError(parsedInput.error.errors);
+    throw new ZodError(parsedInput.error.issues);
   }
 
   // Clone and mutate only the editable field. The full object is intentionally

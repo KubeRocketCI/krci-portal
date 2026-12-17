@@ -250,8 +250,8 @@ const resourcesSchema = z.object({
         })
     )
     .optional(),
-  limits: z.record(intOrStringSchema).optional(),
-  requests: z.record(intOrStringSchema).optional(),
+  limits: z.record(z.string(), intOrStringSchema).optional(),
+  requests: z.record(z.string(), intOrStringSchema).optional(),
 });
 
 // Schema for securityContext

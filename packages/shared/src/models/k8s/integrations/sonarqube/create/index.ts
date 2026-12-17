@@ -14,7 +14,7 @@ export const createSonarQubeIntegrationSecretDraft = (
   const parsedInput = createSonarQubeIntegrationSecretDraftSchema.safeParse(input);
 
   if (!parsedInput.success) {
-    throw new ZodError(parsedInput.error.errors);
+    throw new ZodError(parsedInput.error.issues);
   }
 
   const draft: SecretDraft = {
@@ -37,7 +37,7 @@ export const createSonarQubeIntegrationSecretDraft = (
   const parsedDraft = secretDraftSchema.safeParse(draft);
 
   if (!parsedDraft.success) {
-    throw new ZodError(parsedDraft.error.errors);
+    throw new ZodError(parsedDraft.error.issues);
   }
 
   return parsedDraft.data;

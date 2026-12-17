@@ -9,7 +9,7 @@ export const storageClassSchema = kubeObjectBaseSchema
     provisioner: z.string(),
     reclaimPolicy: z.string().optional(),
     volumeBindingMode: z.string().optional(),
-    parameters: z.record(z.string()).optional(),
+    parameters: z.record(z.string(), z.string()).optional(),
   })
   .passthrough();
 

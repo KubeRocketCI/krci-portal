@@ -16,7 +16,7 @@ export const k8sWatchListProcedure = protectedProcedure
       namespace: z.string().optional(),
       resourceConfig: k8sResourceConfigSchema,
       resourceVersion: z.string(),
-      labels: z.record(z.string()).optional().default({}),
+      labels: z.record(z.string(), z.string()).optional().default({}),
       names: z.array(k8sResourceNameSchema).min(1).max(100).optional(),
     })
   )

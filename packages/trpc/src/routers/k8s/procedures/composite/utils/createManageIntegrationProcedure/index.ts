@@ -94,6 +94,15 @@ type IntegrationResult<TSteps extends readonly { key: string }[]> = {
   data: Record<TSteps[number]["key"], KubeObjectBase | undefined> & { message: string };
 };
 
+type ManageIntegrationProcedure<
+  TSchema extends z.ZodType,
+  TSteps extends readonly { key: string }[],
+> = TRPCMutationProcedure<{
+  input: z.input<TSchema>;
+  output: IntegrationResult<TSteps>;
+  meta: OpenApiMeta;
+}>;
+
 /**
  * Builds a manage*Integration mutation from a list of resource steps.
  *
@@ -109,14 +118,12 @@ export function createManageIntegrationProcedure<
   /** Mid-sentence casing. Appended to the success message; capitalized to open the error log. */
   label: string;
   steps: TSteps;
-}): TRPCMutationProcedure<{
-  input: z.input<TSchema>;
-  output: IntegrationResult<TSteps>;
-  meta: OpenApiMeta;
-}> {
-  return protectedProcedure
+}): ManageIntegrationProcedure<TSchema, TSteps> {
+  const procedure = protectedProcedure
     .input(config.inputSchema)
-    .mutation(async ({ input, ctx }): Promise<IntegrationResult<TSteps>> => {
+    .mutation(async ({ input: parsedInput, ctx }): Promise<IntegrationResult<TSteps>> => {
+      // tRPC cannot resolve the parser output of a generic Zod 4 schema.
+      const input = parsedInput as z.output<TSchema>;
       const k8sClient = getInitializedK8sClient(ctx);
       const { namespace, mode, dirtyFields } = input;
 
@@ -180,4 +187,6 @@ export function createManageIntegrationProcedure<
         },
       };
     });
+
+  return procedure as unknown as ManageIntegrationProcedure<TSchema, TSteps>;
 }

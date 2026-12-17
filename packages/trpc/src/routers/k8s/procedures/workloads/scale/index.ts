@@ -8,7 +8,7 @@ import {
 import { protectedProcedure } from "../../../../../procedures/protected/index.js";
 import { getInitializedK8sClient } from "../../../utils/getInitializedK8sClient/index.js";
 import { rethrowOrHandleK8sError } from "../../../utils/handleK8sError/index.js";
-import { kindEnumErrorMap } from "../../../utils/kindEnumErrorMap/index.js";
+import { kindEnumError } from "../../../utils/kindEnumError/index.js";
 import { assertCanonicalResourceConfig } from "../../../utils/assertCanonicalResourceConfig/index.js";
 
 const MAX_REPLICAS = 10_000;
@@ -48,7 +48,7 @@ export const k8sScaleWorkloadProcedure = protectedProcedure
       namespace: z.string(),
       name: z.string(),
       resourceConfig: k8sResourceConfigSchema.extend({
-        kind: z.enum(SCALABLE_KIND_ENUM, { errorMap: kindEnumErrorMap(SCALABLE_KIND_ENUM) }),
+        kind: z.enum(SCALABLE_KIND_ENUM, { error: kindEnumError(SCALABLE_KIND_ENUM) }),
       }),
       replicas: z.number().int().min(0).max(MAX_REPLICAS),
     })

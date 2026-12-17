@@ -107,7 +107,6 @@ describe("sonarqube.getQualityGateDetails", () => {
 
   it("should reject unknown fields via .strict()", async () => {
     const caller = createCaller(mockContext);
-    // @ts-expect-error — deliberately passing an unknown field
     await expect(caller.sonarqube.getQualityGateDetails({ projectKey: "ok", foo: "bar" })).rejects.toThrow();
   });
 

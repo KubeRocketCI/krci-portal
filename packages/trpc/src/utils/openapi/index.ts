@@ -27,6 +27,19 @@ export const OPENAPI_DOCUMENT_OPTIONS = {
       description: "OIDC idToken",
     },
   },
+  options: {
+    override: ({ jsonSchema, io }) => {
+      // Emitted on every response object.
+      if (io === "output" && jsonSchema.additionalProperties === false) delete jsonSchema.additionalProperties;
+      // Emitted for a record key schema; the contract states none.
+      delete jsonSchema.propertyNames;
+      // Emitted as the safe-integer range on every integer; the contract keeps explicit bounds only.
+      if (jsonSchema.type === "integer") {
+        if (jsonSchema.minimum === Number.MIN_SAFE_INTEGER) delete jsonSchema.minimum;
+        if (jsonSchema.maximum === Number.MAX_SAFE_INTEGER) delete jsonSchema.maximum;
+      }
+    },
+  },
 } satisfies Parameters<typeof generateOpenApiDocument>[1];
 
 const ERROR_SCHEMA_PREFIX = "error.";
@@ -133,10 +146,26 @@ export function applySuccessStatuses(doc: OpenAPIObject, router: AnyRouter): voi
   }
 }
 
+/** The generator puts the description of a query or path parameter on its schema only. Copies it to the parameter, where Go generators read it. */
+export function copyParameterDescriptions(doc: OpenAPIObject): void {
+  for (const pathItem of Object.values(doc.paths ?? {})) {
+    for (const operation of Object.values(pathItem ?? {})) {
+      const parameters = (operation as { parameters?: unknown } | undefined)?.parameters;
+      if (!Array.isArray(parameters)) continue;
+      for (const parameter of parameters as Array<{ description?: string; schema?: { description?: string } }>) {
+        if (parameter.description === undefined && parameter.schema?.description !== undefined) {
+          parameter.description = parameter.schema.description;
+        }
+      }
+    }
+  }
+}
+
 export function buildOpenApiDocument(): OpenAPIObject {
   const doc = generateOpenApiDocument(appRouter, OPENAPI_DOCUMENT_OPTIONS);
   rewriteErrorEnvelopeSchemas(doc);
   applySuccessStatuses(doc, appRouter);
+  copyParameterDescriptions(doc);
 
   const schemas: Record<string, SchemaOrReference> = { ...doc.components?.schemas };
   // sendRestError keeps any tRPC code (apps/server/src/config/rest-errors.ts).

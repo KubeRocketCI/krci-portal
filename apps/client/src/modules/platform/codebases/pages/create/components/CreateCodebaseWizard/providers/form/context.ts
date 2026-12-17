@@ -24,7 +24,7 @@ function useCreateCodebaseFormInternal(
 
       if (!validationResult.success) {
         // Mark all fields with errors as touched so errors are displayed
-        validationResult.error.errors.forEach((error) => {
+        validationResult.error.issues.forEach((error) => {
           const fieldPath = error.path.join(".");
           // Type assertion needed: fieldPath is constructed dynamically from Zod error paths
           // TanStack Form's setFieldMeta expects a statically-known field name, but we're

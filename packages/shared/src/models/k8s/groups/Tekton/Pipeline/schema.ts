@@ -85,7 +85,7 @@ const paramSpecSchema = z
     default: z.any().optional(),
     enum: z.array(z.string()).optional(),
     name: z.string(),
-    properties: z.record(z.object({ type: z.string() })).optional(),
+    properties: z.record(z.string(), z.object({ type: z.string() })).optional(),
     type: z.enum(["string", "array", "object"]).default("string"),
   })
   .required({

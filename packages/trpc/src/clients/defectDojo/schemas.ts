@@ -45,7 +45,7 @@ export function listPageSchema<Row extends z.ZodTypeAny, Related extends z.ZodTy
   return z.object({
     count,
     results: z.array(row),
-    prefetch: z.object({ [prefetchField]: z.record(related).optional() }).optional(),
+    prefetch: z.object({ [prefetchField]: z.record(z.string(), related).optional() }).optional(),
   });
 }
 
@@ -104,7 +104,7 @@ export const findingRowSchema = z.object({
 export const findingsPageSchema = z.object({
   count,
   results: z.array(findingRowSchema),
-  prefetch: z.object({ test: z.record(testRowSchema).optional() }).optional(),
+  prefetch: z.object({ test: z.record(z.string(), testRowSchema).optional() }).optional(),
 });
 
 export type FindingRow = z.infer<typeof findingRowSchema>;

@@ -9,7 +9,7 @@ export const createCDPipelineDraftObject = (input: CreateCDPipelineDraftInput): 
   const parsedInput = createCDPipelineDraftInputSchema.safeParse(input);
 
   if (!parsedInput.success) {
-    throw new ZodError(parsedInput.error.errors);
+    throw new ZodError(parsedInput.error.issues);
   }
 
   const draft: CDPipelineDraft = {
@@ -31,7 +31,7 @@ export const createCDPipelineDraftObject = (input: CreateCDPipelineDraftInput): 
   const parsedDraft = cdPipelineDraftSchema.safeParse(draft);
 
   if (!parsedDraft.success) {
-    throw new ZodError(parsedDraft.error.errors);
+    throw new ZodError(parsedDraft.error.issues);
   }
 
   return parsedDraft.data;

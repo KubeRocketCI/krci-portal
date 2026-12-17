@@ -155,7 +155,6 @@ describe("sonarqube.getProjectIssues", () => {
         projectKey: "my-service",
         p: 1,
         ps: 25,
-        // @ts-expect-error — deliberately passing an unknown field
         foo: "bar",
       })
     ).rejects.toThrow();

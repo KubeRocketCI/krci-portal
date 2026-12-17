@@ -37,9 +37,9 @@
     "jose": "^6.1.0",
     "node-fetch": "^3.3.2",
     "openid-client": "^6.5.0",
-    "trpc-to-openapi": "2.4.0",
-    "zod": "^3.24.2",
-    "zod-openapi": "^4.2.4"
+    "trpc-to-openapi": "3.7.0",
+    "zod": "^4.6.7",
+    "zod-openapi": "^5.4.6"
   },
   "devDependencies": {
     "@bufbuild/buf": "^1.75.0",

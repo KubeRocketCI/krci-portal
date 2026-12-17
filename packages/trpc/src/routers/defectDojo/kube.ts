@@ -12,7 +12,7 @@ export interface FindingsKubeReader extends ResourceLister {
 }
 
 export const applicationSchema = z.object({
-  metadata: z.object({ name: z.string(), labels: z.record(z.string()).optional() }),
+  metadata: z.object({ name: z.string(), labels: z.record(z.string(), z.string()).optional() }),
 });
 
 export const stageSchema = z.object({
@@ -32,7 +32,7 @@ export const codebaseSchema = z.object({
 });
 
 export const codebaseBranchSchema = z.object({
-  metadata: z.object({ labels: z.record(z.string()).optional() }),
+  metadata: z.object({ labels: z.record(z.string(), z.string()).optional() }),
   spec: z.object({ codebaseName: z.string(), branchName: z.string() }),
 });
 
@@ -41,7 +41,7 @@ export const codebaseImageStreamSchema = z.object({ spec: z.object({ codebase: z
 export type Application = z.output<typeof applicationSchema>;
 export type Stage = z.output<typeof stageSchema>;
 
-export function parseAll<Output>(schema: z.ZodType<Output, z.ZodTypeDef, unknown>, items: unknown[]): Output[] {
+export function parseAll<Output>(schema: z.ZodType<Output>, items: unknown[]): Output[] {
   return items.flatMap((item) => {
     const parsed = schema.safeParse(item);
     return parsed.success ? [parsed.data] : [];
