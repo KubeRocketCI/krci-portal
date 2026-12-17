@@ -178,6 +178,7 @@ describe("pipelineRun.start", () => {
         startTime: null,
         completionTime: null,
         commitSha: null,
+        rerunOf: null,
         origin: "live",
         portalUrl: "http://localhost:8000/c/main/cicd/pipelineruns/edp/foo-build-run-x9k2p",
       },

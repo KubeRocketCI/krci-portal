@@ -560,6 +560,7 @@ describe("POST /rest/v1/projects/{project}/branches/{branch}/builds: the new Bui
         startTime: null,
         completionTime: null,
         commitSha: null,
+        rerunOf: null,
         origin: "live",
         portalUrl: `http://localhost:8000/c/main/cicd/pipelineruns/edp/build-my-app-main-a1b2c-${GENERATED_SUFFIX}`,
       },
