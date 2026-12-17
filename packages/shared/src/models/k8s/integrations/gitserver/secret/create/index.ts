@@ -50,7 +50,7 @@ export const createGitServerSecretDraft = (input: z.infer<typeof createGitServer
   const parsedInput = createGitServerSecretDraftSchema.safeParse(input);
 
   if (!parsedInput.success) {
-    throw new ZodError(parsedInput.error.errors);
+    throw new ZodError(parsedInput.error.issues);
   }
 
   const data: Record<string, string> = {};
@@ -91,7 +91,7 @@ export const createGitServerSecretDraft = (input: z.infer<typeof createGitServer
   const parsedDraft = secretDraftSchema.safeParse(draft);
 
   if (!parsedDraft.success) {
-    throw new ZodError(parsedDraft.error.errors);
+    throw new ZodError(parsedDraft.error.issues);
   }
 
   return parsedDraft.data;

@@ -33,8 +33,8 @@ const resourceRequirementsSchema = z.object({
       })
     )
     .optional(),
-  limits: z.record(intOrStringSchema).optional(),
-  requests: z.record(intOrStringSchema).optional(),
+  limits: z.record(z.string(), intOrStringSchema).optional(),
+  requests: z.record(z.string(), intOrStringSchema).optional(),
 });
 
 // Environment Variable
@@ -268,11 +268,11 @@ const containerStatusSchema = z.object({
   imageID: z.string(),
   containerID: z.string().optional(),
   started: z.boolean().optional(),
-  allocatedResources: z.record(intOrStringSchema).optional(),
+  allocatedResources: z.record(z.string(), intOrStringSchema).optional(),
   resources: z
     .object({
-      limits: z.record(intOrStringSchema).optional(),
-      requests: z.record(intOrStringSchema).optional(),
+      limits: z.record(z.string(), intOrStringSchema).optional(),
+      requests: z.record(z.string(), intOrStringSchema).optional(),
     })
     .optional(),
 });
@@ -357,7 +357,7 @@ const podAffinityTermSchema = z.object({
           })
         )
         .optional(),
-      matchLabels: z.record(z.string()).optional(),
+      matchLabels: z.record(z.string(), z.string()).optional(),
     })
     .optional(),
   matchLabelKeys: z.array(z.string()).optional(),
@@ -373,7 +373,7 @@ const podAffinityTermSchema = z.object({
           })
         )
         .optional(),
-      matchLabels: z.record(z.string()).optional(),
+      matchLabels: z.record(z.string(), z.string()).optional(),
     })
     .optional(),
   namespaces: z.array(z.string()).optional(),
@@ -428,7 +428,7 @@ const topologySpreadConstraintSchema = z.object({
           })
         )
         .optional(),
-      matchLabels: z.record(z.string()).optional(),
+      matchLabels: z.record(z.string(), z.string()).optional(),
     })
     .optional(),
   matchLabelKeys: z.array(z.string()).optional(),
@@ -484,7 +484,7 @@ const podSpecSchema = z.object({
   terminationGracePeriodSeconds: z.number().int().optional(),
   activeDeadlineSeconds: z.number().int().optional(),
   dnsPolicy: z.string().optional(),
-  nodeSelector: z.record(z.string()).optional(),
+  nodeSelector: z.record(z.string(), z.string()).optional(),
   serviceAccountName: z.string().optional(),
   serviceAccount: z.string().optional(), // Deprecated but still present
   automountServiceAccountToken: z.boolean().optional(),
@@ -514,7 +514,7 @@ const podSpecSchema = z.object({
   runtimeClassName: z.string().optional(),
   enableServiceLinks: z.boolean().optional(),
   preemptionPolicy: z.string().optional(),
-  overhead: z.record(intOrStringSchema).optional(),
+  overhead: z.record(z.string(), intOrStringSchema).optional(),
   topologySpreadConstraints: z.array(topologySpreadConstraintSchema).optional(),
   setHostnameAsFQDN: z.boolean().optional(),
   os: podOSSchema.optional(),

@@ -24,7 +24,7 @@ export const CreateStageFormProvider: React.FC<CreateStageFormProviderProps> = (
       const validationResult = createStageFormSchema.safeParse(value);
 
       if (!validationResult.success) {
-        validationResult.error.errors.forEach((error) => {
+        validationResult.error.issues.forEach((error) => {
           const fieldPath = error.path.join(".");
           formApi.setFieldMeta(fieldPath as never, (prev) => ({
             ...prev,

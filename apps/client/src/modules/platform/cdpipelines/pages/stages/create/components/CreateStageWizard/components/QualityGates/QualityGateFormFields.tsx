@@ -81,7 +81,7 @@ export const QualityGateInlineForm: React.FC<QualityGateInlineFormProps> = ({
       }
       const result = stepNameSchema.safeParse(value);
       if (!result.success) {
-        return result.error.errors[0]?.message;
+        return result.error.issues[0]?.message;
       }
       return validateStepNameUnique(value);
     },

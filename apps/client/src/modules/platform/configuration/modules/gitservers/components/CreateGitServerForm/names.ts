@@ -6,10 +6,7 @@ export { NAMES } from "./constants";
 
 const baseSchema = z.object({
   [NAMES.GIT_HOST]: z.string().min(1, "Enter the Git server host."),
-  [NAMES.GIT_PROVIDER]: z.enum(gitProviderEnum.options, {
-    required_error: "Select Git provider.",
-    invalid_type_error: "Select Git provider.",
-  }),
+  [NAMES.GIT_PROVIDER]: z.enum(gitProviderEnum.options, { error: "Select Git provider." }),
   [NAMES.GIT_USER]: z.string().min(1, "Enter the Git user."),
   [NAMES.SSH_PORT]: z.coerce.number().int().min(1).max(65535),
   [NAMES.HTTPS_PORT]: z.coerce.number().int().min(1).max(65535),

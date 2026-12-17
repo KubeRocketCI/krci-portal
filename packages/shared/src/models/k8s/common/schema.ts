@@ -23,8 +23,8 @@ export const rbacOperationEnum = z.enum([
   "connect",
 ]);
 
-export const stringDictSchema = z.record(z.string());
-export const optionalStringDictSchema = z.record(z.string().optional());
+export const stringDictSchema = z.record(z.string(), z.string());
+export const optionalStringDictSchema = z.record(z.string(), z.string().optional());
 
 export const k8sResourceConfigSchema = z.object({
   apiVersion: z.string(),
@@ -56,7 +56,7 @@ const kubeOwnerReferenceSchema = z.object({
 export const kubeManagedFieldsEntrySchema = z.object({
   apiVersion: z.string(),
   fieldsType: z.string(),
-  fieldsV1: z.record(z.unknown()),
+  fieldsV1: z.record(z.string(), z.unknown()),
   manager: z.string(),
   operation: z.string(),
   subresource: z.string().optional(),

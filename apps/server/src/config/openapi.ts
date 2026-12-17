@@ -60,7 +60,7 @@ const PROCEDURE_ROUTES = [
  * `POST /resources/list` and `/resources/get` are the exception to `registerProcedureRoute` (ADR 0007).
  * `POST /v1/internal/events` is outside the contract: `internalEvents.ts` registers it.
  *
- * Not `fastifyTRPCOpenApiPlugin`: trpc-to-openapi@2.4.0 passes Fastify request objects
+ * Not `fastifyTRPCOpenApiPlugin`: it passes Fastify request objects
  * where @trpc/server@11 expects `IncomingMessage` ("req.once is not a function").
  */
 export function registerOpenApi(

@@ -11,7 +11,7 @@ export const editQuickLink = (quickLink: QuickLink, input: z.infer<typeof editQu
   const parsedInput = editQuickLinkInputSchema.safeParse(input);
 
   if (!parsedInput.success) {
-    throw new ZodError(parsedInput.error.errors);
+    throw new ZodError(parsedInput.error.issues);
   }
 
   // Preserve the original object (including server-managed fields) and only
@@ -40,7 +40,7 @@ export const editQuickLinkURL = (
   const parsedInput = editQuickLinkURLInputSchema.safeParse(input);
 
   if (!parsedInput.success) {
-    throw new ZodError(parsedInput.error.errors);
+    throw new ZodError(parsedInput.error.issues);
   }
 
   // Preserve the original object and only overwrite the editable url. The full

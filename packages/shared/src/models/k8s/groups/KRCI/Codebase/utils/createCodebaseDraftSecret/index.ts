@@ -7,7 +7,7 @@ export const createCodebaseDraftSecretObject = (input: CreateCodebaseDraftSecret
   const parsedInput = createCodebaseDraftSecretInputSchema.safeParse(input);
 
   if (!parsedInput.success) {
-    throw new ZodError(parsedInput.error.errors);
+    throw new ZodError(parsedInput.error.issues);
   }
 
   const draft = {
@@ -25,7 +25,7 @@ export const createCodebaseDraftSecretObject = (input: CreateCodebaseDraftSecret
   const parsedDraft = codebaseDraftSecretSchema.safeParse(draft);
 
   if (!parsedDraft.success) {
-    throw new ZodError(parsedDraft.error.errors);
+    throw new ZodError(parsedDraft.error.issues);
   }
 
   return parsedDraft.data;

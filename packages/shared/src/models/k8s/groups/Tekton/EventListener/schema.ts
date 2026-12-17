@@ -12,7 +12,7 @@ const eventListenerLabelsSchema = z.object({
 // degrade per entry instead — see the tekton labelSelector util.
 const eventListenerLabelSelectorSchema = z
   .object({
-    matchLabels: z.record(z.unknown()).optional(),
+    matchLabels: z.record(z.string(), z.unknown()).optional(),
     matchExpressions: z.array(z.unknown()).optional(),
   })
   .catchall(z.any());

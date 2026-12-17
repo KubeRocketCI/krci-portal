@@ -14,7 +14,7 @@ export const createCodebaseBranchDraftObject = (input: CreateCodebaseBranchDraft
   const parsedInput = createCodebaseBranchDraftInputSchema.safeParse(input);
 
   if (!parsedInput.success) {
-    throw new ZodError(parsedInput.error.errors);
+    throw new ZodError(parsedInput.error.issues);
   }
 
   const _branchName = input.release ? input.releaseBranchName : input.branchName;
@@ -63,7 +63,7 @@ export const createCodebaseBranchDraftObject = (input: CreateCodebaseBranchDraft
   const parsedDraft = codebaseBranchDraftSchema.safeParse(draft);
 
   if (!parsedDraft.success) {
-    throw new ZodError(parsedDraft.error.errors);
+    throw new ZodError(parsedDraft.error.issues);
   }
 
   return parsedDraft.data;

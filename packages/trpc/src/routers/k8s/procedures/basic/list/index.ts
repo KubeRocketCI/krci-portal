@@ -20,23 +20,23 @@ const k8sItemMetadataSchema = z
     namespace: z.string().optional(),
     resourceVersion: z.string().optional(),
     creationTimestamp: z.string().optional(),
-    labels: z.record(z.string().optional()).optional(),
-    annotations: z.record(z.string()).optional(),
+    labels: z.record(z.string(), z.string().optional()).optional(),
+    annotations: z.record(z.string(), z.string()).optional(),
   })
   .passthrough();
 
 const k8sListOutputSchema = z.object({
   apiVersion: z.string(),
   kind: z.string(),
-  metadata: z.record(z.unknown()),
+  metadata: z.record(z.string(), z.unknown()),
   items: z.array(
     z
       .object({
         apiVersion: z.string().optional(),
         kind: z.string().optional(),
         metadata: k8sItemMetadataSchema,
-        spec: z.record(z.unknown()).optional(),
-        status: z.record(z.unknown()).optional(),
+        spec: z.record(z.string(), z.unknown()).optional(),
+        status: z.record(z.string(), z.unknown()).optional(),
       })
       .passthrough()
   ),
@@ -49,7 +49,7 @@ export const k8sListProcedure = protectedProcedure
       clusterName: z.string(),
       namespace: z.string().optional(),
       resourceConfig: k8sResourceConfigSchema,
-      labels: z.record(z.string()).optional().default({}),
+      labels: z.record(z.string(), z.string()).optional().default({}),
       limit: z.number().int().positive().max(1000).optional(),
       fieldSelector: z.string().max(512).regex(K8S_FIELD_SELECTOR_REGEX, "Invalid fieldSelector").optional(),
       names: z.array(k8sResourceNameSchema).min(1).max(100).optional(),

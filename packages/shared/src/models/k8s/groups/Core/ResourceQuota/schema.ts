@@ -3,7 +3,7 @@ import { kubeObjectBaseDraftSchema, kubeObjectBaseSchema, kubeObjectMetadataSche
 
 // ResourceQuota Spec
 const resourceQuotaSpecSchema = z.object({
-  hard: z.record(z.union([z.string(), z.number()]).optional()).optional(),
+  hard: z.record(z.string(), z.union([z.string(), z.number()]).optional()).optional(),
   scopeSelector: z
     .object({
       matchExpressions: z
@@ -22,8 +22,8 @@ const resourceQuotaSpecSchema = z.object({
 
 // ResourceQuota Status
 const resourceQuotaStatusSchema = z.object({
-  hard: z.record(z.union([z.string(), z.number()])).optional(),
-  used: z.record(z.union([z.string(), z.number()])).optional(),
+  hard: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
+  used: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
 });
 
 // Main ResourceQuota schema

@@ -11,7 +11,7 @@ export const k8sDeleteItemProcedure = protectedProcedure
       clusterName: z.string(),
       namespace: z.string(),
       name: z.string(),
-      resource: z.any(),
+      resource: z.any().optional(),
       resourceConfig: k8sResourceConfigSchema,
     })
   )

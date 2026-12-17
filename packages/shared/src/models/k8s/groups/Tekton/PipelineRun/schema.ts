@@ -169,7 +169,7 @@ const labelSelectorSchema = z.object({
         .required({ key: true, operator: true })
     )
     .optional(),
-  matchLabels: z.record(z.string()).optional(),
+  matchLabels: z.record(z.string(), z.string()).optional(),
 });
 
 const topologySpreadConstraintSchema = z
@@ -195,7 +195,7 @@ const podTemplateSchema = z.object({
   hostAliases: z.array(hostAliasSchema).optional(),
   hostNetwork: z.boolean().optional(),
   imagePullSecrets: z.array(imagePullSecretSchema).optional(),
-  nodeSelector: z.record(z.string()).optional(),
+  nodeSelector: z.record(z.string(), z.string()).optional(),
   priorityClassName: z.string().optional(),
   runtimeClassName: z.string().optional(),
   schedulerName: z.string().optional(),
@@ -255,16 +255,16 @@ const computeResourcesSchema = z.object({
         .required({ name: true })
     )
     .optional(),
-  limits: z.record(intOrStringSchema).optional(),
-  requests: z.record(intOrStringSchema).optional(),
+  limits: z.record(z.string(), intOrStringSchema).optional(),
+  requests: z.record(z.string(), intOrStringSchema).optional(),
 });
 
 const taskRunSpecSchema = z.object({
   computeResources: computeResourcesSchema.optional(),
   metadata: z
     .object({
-      annotations: z.record(z.string()).optional(),
-      labels: z.record(z.string()).optional(),
+      annotations: z.record(z.string(), z.string()).optional(),
+      labels: z.record(z.string(), z.string()).optional(),
     })
     .optional(),
   pipelineTaskName: z.string().optional(),
@@ -323,7 +323,7 @@ export const workspaceSchema = z
           })
           .optional(),
         readOnly: z.boolean().optional(),
-        volumeAttributes: z.record(z.string()).optional(),
+        volumeAttributes: z.record(z.string(), z.string()).optional(),
       })
       .required({ driver: true })
       .optional(),
@@ -483,7 +483,7 @@ const specSchema = z.object({
 });
 
 const statusSchema = z.object({
-  annotations: z.record(z.string()).optional(),
+  annotations: z.record(z.string(), z.string()).optional(),
   childReferences: z
     .array(
       z.object({
@@ -530,7 +530,7 @@ const statusSchema = z.object({
     .object({
       configSource: z
         .object({
-          digest: z.record(z.string()).optional(),
+          digest: z.record(z.string(), z.string()).optional(),
           entryPoint: z.string().optional(),
           uri: z.string().optional(),
         })
@@ -563,7 +563,7 @@ const statusSchema = z.object({
         .optional(),
       refSource: z
         .object({
-          digest: z.record(z.string()).optional(),
+          digest: z.record(z.string(), z.string()).optional(),
           entryPoint: z.string().optional(),
           uri: z.string().optional(),
         })
@@ -572,11 +572,12 @@ const statusSchema = z.object({
     .optional(),
   runs: z
     .record(
+      z.string(),
       z.object({
         pipelineTaskName: z.string().optional(),
         status: z
           .object({
-            annotations: z.record(z.string()).optional(),
+            annotations: z.record(z.string(), z.string()).optional(),
             completionTime: z.string().datetime().optional(),
             conditions: z
               .array(
@@ -619,15 +620,16 @@ const statusSchema = z.object({
         .required({ name: true, reason: true })
     )
     .optional(),
-  spanContext: z.record(z.string()).optional(),
+  spanContext: z.record(z.string(), z.string()).optional(),
   startTime: z.string().datetime().optional(),
   taskRuns: z
     .record(
+      z.string(),
       z.object({
         pipelineTaskName: z.string().optional(),
         status: z
           .object({
-            annotations: z.record(z.string()).optional(),
+            annotations: z.record(z.string(), z.string()).optional(),
             cloudEvents: z
               .array(
                 z.object({
@@ -662,7 +664,7 @@ const statusSchema = z.object({
               .object({
                 configSource: z
                   .object({
-                    digest: z.record(z.string()).optional(),
+                    digest: z.record(z.string(), z.string()).optional(),
                     entryPoint: z.string().optional(),
                     uri: z.string().optional(),
                   })
@@ -695,7 +697,7 @@ const statusSchema = z.object({
                   .optional(),
                 refSource: z
                   .object({
-                    digest: z.record(z.string()).optional(),
+                    digest: z.record(z.string(), z.string()).optional(),
                     entryPoint: z.string().optional(),
                     uri: z.string().optional(),
                   })
@@ -744,7 +746,7 @@ const statusSchema = z.object({
                 })
               )
               .optional(),
-            spanContext: z.record(z.string()).optional(),
+            spanContext: z.record(z.string(), z.string()).optional(),
             startTime: z.string().datetime().optional(),
             steps: z.array(stepStateSchema).optional(),
             taskResults: z

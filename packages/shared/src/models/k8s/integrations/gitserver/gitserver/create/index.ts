@@ -23,7 +23,7 @@ export const createGitServerDraft = (input: z.infer<typeof createGitServerDraftS
   const parsedInput = createGitServerDraftSchema.safeParse(input);
 
   if (!parsedInput.success) {
-    throw new ZodError(parsedInput.error.errors);
+    throw new ZodError(parsedInput.error.issues);
   }
 
   const draft: GitServerDraft = {
@@ -51,7 +51,7 @@ export const createGitServerDraft = (input: z.infer<typeof createGitServerDraftS
   const parsedDraft = gitServerDraftSchema.safeParse(draft);
 
   if (!parsedDraft.success) {
-    throw new ZodError(parsedDraft.error.errors);
+    throw new ZodError(parsedDraft.error.issues);
   }
 
   return parsedDraft.data;

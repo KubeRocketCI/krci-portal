@@ -6,8 +6,7 @@ import { z } from "../../zod.js";
 const nullableString = z
   .string()
   .nullish()
-  .transform((v) => v ?? undefined)
-  .openapi({ effectType: "input" });
+  .transform((v) => v ?? undefined);
 
 export const tektonResultSummarySchema = z.object({
   record: z.string(),
@@ -16,10 +15,10 @@ export const tektonResultSummarySchema = z.object({
   // `resultStatusOf` gives FAILURE to an ended UNKNOWN.
   status: z
     .enum(["UNKNOWN", "SUCCESS", "FAILURE", "TIMEOUT", "CANCELLED", "UNRECOGNIZED"])
-    .catch(({ input }) => (input == null ? "UNKNOWN" : "UNRECOGNIZED")),
+    .catch(({ value }) => (value == null ? "UNKNOWN" : "UNRECOGNIZED")),
   start_time: nullableString,
   end_time: nullableString,
-  annotations: z.record(z.unknown()).optional(),
+  annotations: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const tektonResultSchema = z.object({
@@ -27,15 +26,12 @@ export const tektonResultSchema = z.object({
   name: z.string(),
   create_time: z.string(),
   update_time: z.string(),
-  summary: tektonResultSummarySchema
-    .nullish()
-    .transform((v) => v ?? undefined)
-    .openapi({ effectType: "input" }),
-  annotations: z.record(z.unknown()).optional(),
+  summary: tektonResultSummarySchema.nullish().transform((v) => v ?? undefined),
+  annotations: z.record(z.string(), z.unknown()).optional(),
   etag: z.string().optional(),
 });
 
-// No `.openapi({ ref })` wrappers — keeps these types out of the OpenAPI
+// No `.meta({ id })` wrappers — keeps these types out of the OpenAPI
 // components section so external CLI tools don't generate conflicting models.
 export const tektonResultsListOutputSchema = z.object({
   results: z.array(tektonResultSchema),
@@ -52,7 +48,7 @@ const stepTerminatedSchema = z
     signal: z.number().int().optional(),
     startedAt: z.string().optional(),
   })
-  .openapi({ ref: "StepTerminated" });
+  .meta({ id: "StepTerminated" });
 
 const decodedTaskRunStepStateSchema = z
   .object({
@@ -62,9 +58,11 @@ const decodedTaskRunStepStateSchema = z
     running: z.object({ startedAt: z.string().optional() }).optional(),
     terminated: stepTerminatedSchema.optional(),
     waiting: z.object({ message: z.string().optional(), reason: z.string().optional() }).optional(),
-    results: z.array(z.object({ name: z.string(), type: z.string().optional(), value: z.unknown() })).optional(),
+    results: z
+      .array(z.object({ name: z.string(), type: z.string().optional(), value: z.unknown().optional() }))
+      .optional(),
   })
-  .openapi({ ref: "TaskRunStep" });
+  .meta({ id: "TaskRunStep" });
 
 const decodedTaskRunConditionSchema = z
   .object({
@@ -74,7 +72,7 @@ const decodedTaskRunConditionSchema = z
     message: z.string().optional(),
     lastTransitionTime: z.string().optional(),
   })
-  .openapi({ ref: "TaskRunCondition" });
+  .meta({ id: "TaskRunCondition" });
 
 const decodedTaskRunStatusSchema = z
   .object({
@@ -83,27 +81,31 @@ const decodedTaskRunStatusSchema = z
     steps: z.array(decodedTaskRunStepStateSchema).optional(),
     startTime: z.string().optional(),
     completionTime: z.string().optional(),
-    taskResults: z.array(z.object({ name: z.string(), type: z.string().optional(), value: z.unknown() })).optional(),
-    results: z.array(z.object({ name: z.string(), type: z.string().optional(), value: z.unknown() })).optional(),
+    taskResults: z
+      .array(z.object({ name: z.string(), type: z.string().optional(), value: z.unknown().optional() }))
+      .optional(),
+    results: z
+      .array(z.object({ name: z.string(), type: z.string().optional(), value: z.unknown().optional() }))
+      .optional(),
     taskSpec: z.unknown().optional(),
-    annotations: z.record(z.string()).optional(),
-    spanContext: z.record(z.string()).optional(),
+    annotations: z.record(z.string(), z.string()).optional(),
+    spanContext: z.record(z.string(), z.string()).optional(),
     sidecars: z.array(z.unknown()).optional(),
   })
-  .openapi({ ref: "TaskRunStatus" });
+  .meta({ id: "TaskRunStatus" });
 
 const decodedTaskRunMetadataSchema = z
   .object({
     name: z.string(),
     namespace: z.string(),
     uid: z.string(),
-    labels: z.record(z.string()).optional(),
-    annotations: z.record(z.string()).optional(),
+    labels: z.record(z.string(), z.string()).optional(),
+    annotations: z.record(z.string(), z.string()).optional(),
     creationTimestamp: z.string().optional(),
     resourceVersion: z.string().optional(),
     generation: z.number().int().optional(),
   })
-  .openapi({ ref: "TaskRunMetadata" });
+  .meta({ id: "TaskRunMetadata" });
 
 const decodedTaskRunSchema = z
   .object({
@@ -111,7 +113,7 @@ const decodedTaskRunSchema = z
     kind: z.string(),
     metadata: decodedTaskRunMetadataSchema,
     spec: z.object({
-      params: z.array(z.object({ name: z.string(), value: z.unknown() })).optional(),
+      params: z.array(z.object({ name: z.string(), value: z.unknown().optional() })).optional(),
       taskRef: z
         .object({
           name: z.string().optional(),
@@ -122,17 +124,17 @@ const decodedTaskRunSchema = z
         .optional(),
       serviceAccountName: z.string().optional(),
       timeout: z.string().optional(),
-      workspaces: z.array(z.record(z.unknown())).optional(),
+      workspaces: z.array(z.record(z.string(), z.unknown())).optional(),
     }),
     status: decodedTaskRunStatusSchema,
   })
-  .openapi({ ref: "TaskRun" });
+  .meta({ id: "TaskRun" });
 
 export const taskRunRecordsOutputSchema = z
   .object({
     taskRuns: z.array(decodedTaskRunSchema),
   })
-  .openapi({ ref: "TaskRunRecordsResponse" });
+  .meta({ id: "TaskRunRecordsResponse" });
 
 const decodedCustomRunSchema = z
   .object({
@@ -143,7 +145,7 @@ const decodedCustomRunSchema = z
       customRef: z
         .object({ apiVersion: z.string().optional(), kind: z.string().optional(), name: z.string().optional() })
         .optional(),
-      params: z.array(z.object({ name: z.string(), value: z.unknown() })).optional(),
+      params: z.array(z.object({ name: z.string(), value: z.unknown().optional() })).optional(),
     }),
     status: z
       .object({
@@ -153,10 +155,10 @@ const decodedCustomRunSchema = z
       })
       .optional(),
   })
-  .openapi({ ref: "CustomRun" });
+  .meta({ id: "CustomRun" });
 
 export const customRunRecordsOutputSchema = z
   .object({
     customRuns: z.array(decodedCustomRunSchema),
   })
-  .openapi({ ref: "CustomRunRecordsResponse" });
+  .meta({ id: "CustomRunRecordsResponse" });

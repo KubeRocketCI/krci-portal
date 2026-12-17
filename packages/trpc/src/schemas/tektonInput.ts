@@ -26,7 +26,7 @@ export const tektonInputSchemas = {
   /** K8s namespace: same as DNS label */
   namespace: z.string().min(1).max(253).regex(DNS_LABEL, "Invalid namespace"),
   /** UUID v4 format */
-  uuid: z.string().uuid("Invalid UUID"),
+  uuid: z.guid("Invalid UUID"),
   /** Step name: lowercase alphanumeric + hyphens, max 63 chars (K8s container name limit) */
   stepName: z
     .string()

@@ -440,7 +440,7 @@ describe("generated document", () => {
     };
     const { schema } = response.content["application/json"];
     return (schema.oneOf ?? schema.anyOf ?? []).find(
-      (member) => (member.properties as Record<string, { enum?: string[] }>).kind.enum?.[0] === "created"
+      (member) => (member.properties as Record<string, { const?: string }>).kind.const === "created"
     ) as { properties: Record<string, Schema>; required: string[] };
   };
 
@@ -508,5 +508,35 @@ describe("generated document", () => {
 
     expect(response).toBeDefined();
     expect(closedObjects(response, operation)).toEqual([]);
+  });
+
+  it("has no closed object in any success response", () => {
+    const closed = Object.entries(buildOpenApiDocument().paths ?? {}).flatMap(([path, item]) =>
+      Object.entries(item ?? {}).flatMap(([method, operation]) =>
+        Object.entries((operation as { responses?: Record<string, unknown> }).responses ?? {})
+          .filter(([status]) => status.startsWith("2"))
+          .flatMap(([status, response]) => closedObjects(response, `${method} ${path} ${status}`))
+      )
+    );
+
+    expect(closed).toEqual([]);
+  });
+
+  it("gives each parameter the description of its schema", () => {
+    const missing = Object.entries(buildOpenApiDocument().paths ?? {}).flatMap(([path, item]) =>
+      Object.entries(item ?? {}).flatMap(([method, operation]) =>
+        (
+          (
+            operation as {
+              parameters?: Array<{ name: string; description?: string; schema?: { description?: string } }>;
+            }
+          ).parameters ?? []
+        )
+          .filter((parameter) => parameter.schema?.description !== undefined && parameter.description === undefined)
+          .map((parameter) => `${method} ${path} ${parameter.name}`)
+      )
+    );
+
+    expect(missing).toEqual([]);
   });
 });

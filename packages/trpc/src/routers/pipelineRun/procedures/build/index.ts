@@ -22,7 +22,7 @@ export const buildInputSchema = z
     // Read by CLI pre-validation to reject a managed --param locally.
     params: z
       .record(tektonInputSchemas.paramName, z.string())
-      .openapi({ "x-krci-managed-params": [...BUILD_MANAGED_PARAM_NAMES] })
+      .meta({ "x-krci-managed-params": [...BUILD_MANAGED_PARAM_NAMES] })
       .optional(),
     dryRun: z.boolean().optional().default(false),
   })

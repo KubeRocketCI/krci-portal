@@ -9,7 +9,7 @@ export const createStageDraftObject = (input: CreateStageDraftInput): StageDraft
   const parsedInput = createStageDraftInputSchema.safeParse(input);
 
   if (!parsedInput.success) {
-    throw new ZodError(parsedInput.error.errors);
+    throw new ZodError(parsedInput.error.issues);
   }
 
   const draft: StageDraft = {
@@ -39,7 +39,7 @@ export const createStageDraftObject = (input: CreateStageDraftInput): StageDraft
   const parsedDraft = stageDraftSchema.safeParse(draft);
 
   if (!parsedDraft.success) {
-    throw new ZodError(parsedDraft.error.errors);
+    throw new ZodError(parsedDraft.error.issues);
   }
 
   return parsedDraft.data;

@@ -8,7 +8,7 @@ import {
 import { protectedProcedure } from "../../../../../procedures/protected/index.js";
 import { getInitializedK8sClient } from "../../../utils/getInitializedK8sClient/index.js";
 import { rethrowOrHandleK8sError } from "../../../utils/handleK8sError/index.js";
-import { kindEnumErrorMap } from "../../../utils/kindEnumErrorMap/index.js";
+import { kindEnumError } from "../../../utils/kindEnumError/index.js";
 import { assertCanonicalResourceConfig } from "../../../utils/assertCanonicalResourceConfig/index.js";
 
 // Kinds that own pods via spec.template and respond to the rolling-restart annotation.
@@ -43,7 +43,7 @@ export const k8sRestartWorkloadProcedure = protectedProcedure
       namespace: z.string(),
       name: z.string(),
       resourceConfig: k8sResourceConfigSchema.extend({
-        kind: z.enum(RESTARTABLE_KIND_ENUM, { errorMap: kindEnumErrorMap(RESTARTABLE_KIND_ENUM) }),
+        kind: z.enum(RESTARTABLE_KIND_ENUM, { error: kindEnumError(RESTARTABLE_KIND_ENUM) }),
       }),
     })
   )

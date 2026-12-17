@@ -27,8 +27,9 @@ function sizeRule(issue: Record<string, unknown>, side: "min" | "max"): string {
   const fewer = side === "min" ? "more" : "fewer";
   const inclusive = issue.inclusive !== false;
   const count = issue.exact === true ? `exactly ${limit}` : `${limit} or ${fewer}`;
-  switch (issue.type) {
+  switch (issue.origin) {
     case "number":
+    case "int":
     case "bigint":
       if (issue.exact === true) return `must be ${limit}`;
       return inclusive ? `must be ${limit} or ${word}` : `must be ${word} than ${limit}`;
@@ -44,23 +45,34 @@ function sizeRule(issue: Record<string, unknown>, side: "min" | "max"): string {
 
 function ruleOf(issue: Record<string, unknown>): string {
   switch (issue.code) {
-    case "invalid_type":
-      if (issue.received === "undefined") return "is required";
-      return typeof issue.expected === "string" && /^[a-z]+$/.test(issue.expected)
-        ? `must be ${/^[aeiou]/.test(issue.expected) ? "an" : "a"} ${issue.expected}`
+    case "invalid_type": {
+      // Issues carry no `received`. A missing value: `expected` is "nonoptional" (unknown, any), or the default
+      // message ends with "received undefined". A custom `error` message hides the second form.
+      if (issue.expected === "nonoptional") return "is required";
+      if (typeof issue.message === "string" && issue.message.endsWith("received undefined")) return "is required";
+      const expected = issue.expected === "int" ? "integer" : issue.expected;
+      return typeof expected === "string" && /^[a-z]+$/.test(expected)
+        ? `must be ${/^[aeiou]/.test(expected) ? "an" : "a"} ${expected}`
         : "has a type that is not valid";
+    }
     case "too_small":
       return sizeRule(issue, "min");
     case "too_big":
       return sizeRule(issue, "max");
-    case "invalid_enum_value": {
-      const options = Array.isArray(issue.options) ? issue.options.map(String) : [];
+    case "invalid_value": {
+      const options = Array.isArray(issue.values) ? issue.values.map(String) : [];
       return options.length > 0 && options.every((option) => SAFE_OPTION.test(option))
         ? `must be one of: ${options.join(", ")}`
         : "has a value that is not valid";
     }
-    case "invalid_string":
+    case "invalid_format":
       return "has a format that is not valid";
+    case "invalid_key": {
+      const [keyIssue] = Array.isArray(issue.issues) ? issue.issues : [];
+      return typeof keyIssue === "object" && keyIssue !== null
+        ? ruleOf(keyIssue as Record<string, unknown>)
+        : "has a value that is not valid";
+    }
     case "custom": {
       const rule = (issue.params as { rule?: unknown } | undefined)?.rule;
       return typeof rule === "string" && SAFE_RULE.test(rule) ? rule : "has a value that is not valid";

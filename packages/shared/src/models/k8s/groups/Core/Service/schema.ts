@@ -22,7 +22,7 @@ export const serviceSchema = kubeObjectBaseSchema.extend({
             .passthrough()
         )
         .optional(),
-      selector: z.record(z.string()).optional(),
+      selector: z.record(z.string(), z.string()).optional(),
     })
     .passthrough()
     .optional(),

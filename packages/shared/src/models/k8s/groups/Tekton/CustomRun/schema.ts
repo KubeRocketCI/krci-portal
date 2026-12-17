@@ -43,7 +43,7 @@ const workspaceBindingSchema = z
           })
           .optional(),
         readOnly: z.boolean().optional(),
-        volumeAttributes: z.record(z.string()).optional(),
+        volumeAttributes: z.record(z.string(), z.string()).optional(),
       })
       .optional(),
     emptyDir: z
@@ -77,7 +77,7 @@ const workspaceBindingSchema = z
                           })
                         )
                         .optional(),
-                      matchLabels: z.record(z.string()).optional(),
+                      matchLabels: z.record(z.string(), z.string()).optional(),
                     })
                     .optional(),
                   name: z.string().optional(),
@@ -191,8 +191,8 @@ const customRunSpecSchema = z.object({
       kind: z.string().optional(),
       metadata: z
         .object({
-          annotations: z.record(z.string()).optional(),
-          labels: z.record(z.string()).optional(),
+          annotations: z.record(z.string(), z.string()).optional(),
+          labels: z.record(z.string(), z.string()).optional(),
         })
         .optional(),
       spec: z.any().optional(),
@@ -208,7 +208,7 @@ const customRunSpecSchema = z.object({
 });
 
 const customRunStatusSchema = z.object({
-  annotations: z.record(z.string()).optional(),
+  annotations: z.record(z.string(), z.string()).optional(),
   completionTime: z.string().optional(),
   conditions: z
     .array(

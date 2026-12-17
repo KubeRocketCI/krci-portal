@@ -9,7 +9,7 @@ import { createDependencyTrackClient } from "../../../../clients/dependencyTrack
 export const getFindingsByProject = protectedProcedure
   .input(
     z.object({
-      uuid: z.string().uuid(),
+      uuid: z.guid(),
       suppressed: z.boolean().optional(),
       source: z.string().optional(),
     })

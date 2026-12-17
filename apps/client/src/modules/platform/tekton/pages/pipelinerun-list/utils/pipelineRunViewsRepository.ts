@@ -16,7 +16,7 @@ export interface PipelineRunViewsRepository {
 const storedViewSchema = z.object({
   id: z.string().startsWith(PIPELINERUN_VIEW_ID_PREFIX).max(128),
   name: z.string().trim().min(1).max(PIPELINERUN_VIEW_NAME_MAX_LENGTH),
-  filters: z.record(z.unknown()).catch({}),
+  filters: z.record(z.string(), z.unknown()).catch({}),
   createdAt: z.number().int().nonnegative(),
   updatedAt: z.number().int().nonnegative(),
 });

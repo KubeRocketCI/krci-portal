@@ -9,7 +9,7 @@ import { createDependencyTrackClient } from "../../../../clients/dependencyTrack
 export const getComponents = protectedProcedure
   .input(
     z.object({
-      uuid: z.string().uuid(),
+      uuid: z.guid(),
       pageNumber: z.number().int().min(0).optional().default(0),
       pageSize: z.number().int().min(1).max(100).optional().default(25),
       sortName: z.string().optional(),

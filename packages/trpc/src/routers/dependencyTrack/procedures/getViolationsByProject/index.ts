@@ -8,7 +8,7 @@ import { createDependencyTrackClient } from "../../../../clients/dependencyTrack
 export const getViolationsByProject = protectedProcedure
   .input(
     z.object({
-      uuid: z.string().uuid(),
+      uuid: z.guid(),
       suppressed: z.boolean().optional(),
       pageNumber: z.number().int().min(0).optional().default(0),
       pageSize: z.number().int().min(1).max(100).optional().default(25),

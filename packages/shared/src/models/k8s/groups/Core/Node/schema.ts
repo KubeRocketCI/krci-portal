@@ -36,8 +36,8 @@ export const nodeSchema = kubeObjectBaseSchema.extend({
         .optional(),
       nodeInfo: z.object({}).passthrough().optional(),
       conditions: z.array(z.object({}).passthrough()).optional(),
-      capacity: z.record(z.string()).optional(),
-      allocatable: z.record(z.string()).optional(),
+      capacity: z.record(z.string(), z.string()).optional(),
+      allocatable: z.record(z.string(), z.string()).optional(),
     })
     .passthrough()
     .optional(),

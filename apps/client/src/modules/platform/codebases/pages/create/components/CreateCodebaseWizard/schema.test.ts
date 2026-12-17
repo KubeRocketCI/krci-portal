@@ -32,7 +32,7 @@ const completeValues = {
 
 const paths = (values: unknown): string[] => {
   const r = createCodebaseFormSchema.safeParse(values);
-  return r.success ? [] : r.error.errors.map((e) => String(e.path[0]));
+  return r.success ? [] : r.error.issues.map((e) => String(e.path[0]));
 };
 
 describe("createCodebaseFormSchema Git server detection", () => {

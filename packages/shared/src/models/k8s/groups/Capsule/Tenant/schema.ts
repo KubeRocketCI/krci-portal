@@ -11,7 +11,7 @@ const AllowedRegexSchema = z.object({
   allowed: z.array(z.string()).optional(),
   allowedRegex: z.string().optional(),
   matchExpressions: z.array(LabelSelectorRequirementSchema).optional(),
-  matchLabels: z.record(z.string()).optional(),
+  matchLabels: z.record(z.string(), z.string()).optional(),
 });
 
 const NetworkPolicyPortSchema = z.object({
@@ -29,13 +29,13 @@ const NetworkPolicyPeerSchema = z.object({
     .optional(),
   namespaceSelector: z
     .object({
-      matchLabels: z.record(z.string()).optional(),
+      matchLabels: z.record(z.string(), z.string()).optional(),
       matchExpressions: z.array(LabelSelectorRequirementSchema).optional(),
     })
     .optional(),
   podSelector: z
     .object({
-      matchLabels: z.record(z.string()).optional(),
+      matchLabels: z.record(z.string(), z.string()).optional(),
       matchExpressions: z.array(LabelSelectorRequirementSchema).optional(),
     })
     .optional(),
@@ -82,7 +82,7 @@ const TenantOwnerSchema = z.object({
 });
 
 const ResourceQuotaSpecSchema = z.object({
-  hard: z.record(z.union([z.string(), z.number()]).optional()).optional(),
+  hard: z.record(z.string(), z.union([z.string(), z.number()]).optional()).optional(),
   scopeSelector: z
     .object({
       matchExpressions: z
@@ -125,11 +125,11 @@ const TenantSpecSchema = z.object({
             limits: z.array(
               z.object({
                 type: z.string(),
-                default: z.record(z.union([z.string(), z.number()]).optional()).optional(),
-                defaultRequest: z.record(z.union([z.string(), z.number()]).optional()).optional(),
-                min: z.record(z.union([z.string(), z.number()]).optional()).optional(),
-                max: z.record(z.union([z.string(), z.number()]).optional()).optional(),
-                maxLimitRequestRatio: z.record(z.union([z.string(), z.number()]).optional()).optional(),
+                default: z.record(z.string(), z.union([z.string(), z.number()]).optional()).optional(),
+                defaultRequest: z.record(z.string(), z.union([z.string(), z.number()]).optional()).optional(),
+                min: z.record(z.string(), z.union([z.string(), z.number()]).optional()).optional(),
+                max: z.record(z.string(), z.union([z.string(), z.number()]).optional()).optional(),
+                maxLimitRequestRatio: z.record(z.string(), z.union([z.string(), z.number()]).optional()).optional(),
               })
             ),
           })
@@ -141,8 +141,8 @@ const TenantSpecSchema = z.object({
     .object({
       additionalMetadata: z
         .object({
-          annotations: z.record(z.string()).optional(),
-          labels: z.record(z.string()).optional(),
+          annotations: z.record(z.string(), z.string()).optional(),
+          labels: z.record(z.string(), z.string()).optional(),
         })
         .optional(),
       forbiddenAnnotations: AllowedRegexSchema.optional(),
@@ -156,7 +156,7 @@ const TenantSpecSchema = z.object({
         z.object({
           podSelector: z
             .object({
-              matchLabels: z.record(z.string()).optional(),
+              matchLabels: z.record(z.string(), z.string()).optional(),
               matchExpressions: z.array(LabelSelectorRequirementSchema).optional(),
             })
             .optional(),
@@ -167,7 +167,7 @@ const TenantSpecSchema = z.object({
       ),
     })
     .optional(),
-  nodeSelector: z.record(z.string()).optional(),
+  nodeSelector: z.record(z.string(), z.string()).optional(),
   owners: z.array(TenantOwnerSchema),
   preventDeletion: z.boolean().optional(),
   priorityClasses: AllowedRegexSchema.optional(),
@@ -182,8 +182,8 @@ const TenantSpecSchema = z.object({
     .object({
       additionalMetadata: z
         .object({
-          annotations: z.record(z.string()).optional(),
-          labels: z.record(z.string()).optional(),
+          annotations: z.record(z.string(), z.string()).optional(),
+          labels: z.record(z.string(), z.string()).optional(),
         })
         .optional(),
       allowedServices: AllowedServicesSchema.optional(),

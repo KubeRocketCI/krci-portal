@@ -42,7 +42,8 @@ export const getPipelineRunResultsProcedure = protectedProcedure
     });
 
     return {
-      results: response?.results || [],
+      // The input type of `.catch` requires `summary.status`; the output parser sets a missing one.
+      results: (response?.results || []) as z.input<typeof tektonResultsListOutputSchema>["results"],
       nextPageToken: response?.next_page_token || undefined,
     };
   });

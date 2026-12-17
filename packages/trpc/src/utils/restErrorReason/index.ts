@@ -78,7 +78,7 @@ const TOKEN_FAULTS = ["missing", "expired", "invalid"] as const;
 
 export type TokenFault = (typeof TOKEN_FAULTS)[number];
 
-const none = z.object({}).strict();
+const none = z.strictObject({});
 
 const REST_ERROR_PARAMS = {
   archive_not_configured: none,
@@ -192,9 +192,11 @@ export function restErrorMessage(reason: RestErrorReason, params: unknown): stri
   return parsed.success ? render(parsed.data) : undefined;
 }
 
-export type ParamsArgs<R extends RestErrorReason> = keyof RestErrorParams<R> extends never
+export type ParamsArgs<R extends RestErrorReason> = string extends keyof RestErrorParams<R>
   ? []
-  : [params: RestErrorParams<R>];
+  : keyof RestErrorParams<R> extends never
+    ? []
+    : [params: RestErrorParams<R>];
 
 export type PublicReason = { [R in RestErrorReason]: { reason: R; params: RestErrorParams<R> } }[RestErrorReason];
 

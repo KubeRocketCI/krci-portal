@@ -10,7 +10,7 @@ export const editCDPipelineObject = (originalCDPipeline: CDPipeline, input: Edit
   const parsedInput = editCDPipelineInputSchema.safeParse(input);
 
   if (!parsedInput.success) {
-    throw new ZodError(parsedInput.error.errors);
+    throw new ZodError(parsedInput.error.issues);
   }
 
   // Preserve the original object (including server-managed fields) and only

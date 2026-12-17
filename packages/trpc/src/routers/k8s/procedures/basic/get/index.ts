@@ -13,8 +13,8 @@ const k8sItemMetadataSchema = z
     namespace: z.string().optional(),
     resourceVersion: z.string().optional(),
     creationTimestamp: z.string().optional(),
-    labels: z.record(z.string().optional()).optional(),
-    annotations: z.record(z.string()).optional(),
+    labels: z.record(z.string(), z.string().optional()).optional(),
+    annotations: z.record(z.string(), z.string()).optional(),
   })
   .passthrough();
 
@@ -23,8 +23,8 @@ const k8sGetOutputSchema = z
     apiVersion: z.string(),
     kind: z.string(),
     metadata: k8sItemMetadataSchema,
-    spec: z.record(z.unknown()).optional(),
-    status: z.record(z.unknown()).optional(),
+    spec: z.record(z.string(), z.unknown()).optional(),
+    status: z.record(z.string(), z.unknown()).optional(),
   })
   .passthrough();
 
