@@ -7,6 +7,6 @@ severity-levels: .oasdiff-levels.txt
 # Lines match the message text of OASDIFF_VERSION: check them when it changes.
 # A line "the error envelope removed the tags" is read by
 # scripts/openapi-breaking.sh, not by oasdiff.
-# err-ignore-base: v0.10.0
+# err-ignore-base: v0.11.0
 err-ignore: .oasdiff-err-ignore.txt
 allow-external-refs: false

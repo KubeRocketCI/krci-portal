@@ -6,6 +6,214 @@
 - Update current development version
 
 
+<a name="v0.11.0"></a>
+## [v0.11.0] - 2026-12-17
+### Features
+
+- Release contract 3.1.0 with the Branch create route
+- Take the optional inputs and defaults of a Branch create
+- Resolve the defaults of a new Branch in the shared package
+- Create a Branch with POST /projects/{project}/branches
+- Add the branch_exists error tag
+- Give the plain rule of a Git branch name violation
+- Release contract 3.0.0 with registered routes only
+- Move SCA components and findings to the Branch path
+- Move the SonarQube routes to noun routes
+- Start a Build run under the Branch path, answer 201
+- Start a PipelineRun with POST /pipelineruns, answer 201
+- Move SCA list and summary to noun routes
+- Stop one PipelineRun with PATCH /pipelineruns/{name}
+- Read single DefectDojo counts through one shared cache
+- One severity palette from the tokens on every security page
+- Show a Project's level verdicts as a card on its Overview tab
+- Give the shared tab bar the ARIA tab pattern
+- Mark a stale Branch as not available; contract 2.6.0
+- Give the contract version in the config answer
+- Add the Environments collection and item routes
+- Add the Deployments collection and item routes
+- Add the Branches collection and item routes
+- Add the Projects collection and item routes
+- Rename the Project and Branch error tags; contract 2.0.0
+- Default the namespace of the start and stop calls
+- Default the namespace of the build call
+- Show the Project's findings as level cards over three tables
+- Add source branch, deployment, environment and Task message
+- Show the security of each Environment on the Deployment page
+- Add section tiles to Exposed Secrets
+- Deprecate the Tekton Results routes; fail on breaking changes
+- Copy Token and Connect an AI assistant with the token expiry
+- Return the PipelineRun object from the build call
+- Read the log of a Task or a Step through the facade
+- List PipelineRuns of the two stores through the facade
+- Show the Findings Overview by level and tool
+- Read one PipelineRun through the facade over the two stores
+- Add severity tiles to the vulnerabilities page
+- Add the security card and column to the Environment page
+- Send public error messages and new reason tags
+- Add the security status element, severity bars and verdict
+- Generate the REST contract document and check it in CI
+- Add one filter bar to Vulnerabilities and Exposed Secrets
+- Label Findings Overview, show KeyRound and link the crumb
+- Add severity palette tokens and tinted chips
+- Show the findings of each Environment on the CDPipeline page
+- Show the security line on the Overview tab of a codebase
+- Show the findings of an Environment on its Stage page
+- Show the Security Overview of the platform from DefectDojo
+- Read the exposed secrets of the platform from DefectDojo
+- Add the Diagram view to the Agent detail
+- Add Tekton Results history to the Agent review runs
+- Add the By codebase view to the Agents list
+- Show the agent on the Actors list and its links
+- Select check:changed tests by import graph
+- Add the Egress policy block to the Agent detail
+- Add the egress policy to the getAgent query
+- Add the Produced block of review runs to the Agent detail
+- Add the Agents list and the way to the Agent detail
+- Read the Security vulnerability list from DefectDojo
+- Add the Agent detail page with header, Agent profile and Actor
+- Add the getAgent query of one agent
+- Add the Runtime level to the Security Findings tab
+- Lint packages/shared and packages/trpc
+- Add pnpm check:changed and cache ESLint results
+- Show scheduling by worker selector in Agent mode
+- Show workers and worker pools on one page
+- Add the Security Findings tab with Code and Image levels
+- Add Capacity to the Agent mode Overview
+- Add At a glance to the Agent mode Overview
+- Add Needs attention to the Agent mode Overview
+- Add the DefectDojo client and connection state
+- Add the Workers and Worker pools pages
+- Add the Actors page and the actor detail
+- Read the Agent Substrate fleet over gRPC
+- Add Agent mode with the not-configured state
+- Scroll the tab bar of detail pages when tabs do not fit
+- Add saved views to the PipelineRuns page
+- Add applyValues to FilterProvider
+
+### Bug Fixes
+
+- override vulnerable dependencies to patched versions
+- Put the Git branch name into the version as the browser does
+- State that the operator may not refuse a racing create
+- Answer 409 when the webhook refuses a racing Branch create
+- Name every missing pipeline field in one 400 on Branch create
+- Take the Security pipeline from the Default Branch only
+- Start the browser create dialog from the Default Branch only
+- Check the create right of a start before its reads
+- Abort a REST call only when the connection closes
+- Refuse a body route request with no JSON object body
+- Stop a PipelineRun whose name has a dot
+- Log a warning when the SCA severity scan hits its page cap
+- Keep Environment cards at 208 px, wider only for figures
+- Count Security Overview branches by the Project rule
+- Select DefectDojo branch facts by spec.codebaseName
+- Extend zod for OpenAPI before any schema is built
+- Raise contrast and name controls of the shared UI
+- Open the graph of the Pipeline that the Stage template runs
+- Strip the trailing slash of the API server URL in one place
+- Order DefectDojo names as the REST routes do
+- Refuse and encode path segments of Kubernetes API URLs
+- Give Failed to an archived run with no summary status
+- Send only the status phrase and a request id for a server error
+- Answer 200 NONE for a codebase with no SCA project
+- Show deploy and clean runs under one codebase and type All
+- Read URL filter values in the shape of their defaults
+- Disable PipelineRun history for an unsafe CEL filter value
+- Retry signature and Rekor lookups in the release workflow
+- Show findings without Stage access and match the cluster case
+- Escape the checkout path in forceRerunTriggers
+- Use the shared cell components in the Produced block
+- Show no null in the Diagram Agent box title
+- Read no egress policy for the Agent review runs
+- Read review run history only after the live read
+- Sort filter options with the shared sortByName
+- read PipelineRun change number and author from edp-tekton keys
+- add accessible descriptions to dialogs
+- Type-check trpc against the shared build output
+- Name actors and agents as the glossary does
+- Keep the last fleet when Agent Substrate is unreachable
+- Show the room state of each worker pool
+- Clean the shared and trpc dist before each build
+- Always list the WorkerPools in krci-agents
+- Strip gitWebUrl trailing slashes without a regex
+- Bump Storybook, Vite, Vitest and rimraf to patched versions
+- patch production dependency CVEs
+- switch runtime image to Docker Hardened Image node:22-alpine3.24
+- Show the Git Server host on the codebase success page
+- Detect Gerrit by provider in the branch name field
+- Detect Gerrit by provider in PipelineRun source URLs
+- Hide the read-only name in the Git Server edit form
+- Name new Git Servers after their provider
+- Load the correct SQLite binding on arm64 images
+
+### Code Refactoring
+
+- Remove comment noise
+- Accept an absent Default Branch in pipeline ref functions
+- Name the Branch draft builder after what it builds
+- Take the defaults of the Branch create form from shared
+- Take the resource of an access review as an argument
+- Remove comment noise
+- Share SCA route parts, severity rules and branch name limits
+- Move the Git branch name rule to the shared package
+- Register config routes, remove Tekton Results routes
+- One code-unit name comparator
+- Select Branches by the label app.edp.epam.com/codebase
+- Sort the contract document by code unit
+- Move the live and history PipelineRun merge to shared
+- Rename Agent mode to Factory mode
+- Run check:changed steps from Node, not bash
+- Name Agent mode code by the glossary
+- Move the quantity formatters and ThresholdBar to core
+- Move the scrolling tab row into a TabBar component
+
+### Testing
+
+- Compare the route and browser specs on the same fixtures
+- Use a neutral key in the Git branch name fixture
+- Return a constant from the JSON parse fixture route
+- State behaviour in test titles, share Dependency-Track cases
+- Move cold imports out of the first test of six files
+- Run the Agent mode story plays in vitest
+
+### Routine
+
+- Remove end-of-life stacks and add .NET 10.0 to the wizard
+- Block deep zod imports and document shared copies
+- Delete the unused core TabPanel component
+- Fail the breaking check on a removed enum value of a response
+- Allow sandbox reads of the tracked .env.example
+- Add guardrails for branch name, lint warnings and comments
+- Add agent guardrails for branch, push gate and Jira close
+- Print test logs for failing tests only
+- Collect coverage on demand and lint in parallel
+- Check format in a git pre-commit hook, not per edit
+- Use prettier 3.9.10 in every package
+- Add build:artifacts to build before packaging
+- Read shared from source in trpc tests
+- Limit Dependabot to security updates, update code owners
+- Set the readiness probe initial delay to 10 seconds
+- Update current development version
+
+### Documentation
+
+- Describe the operator on an existing Git branch in the route
+- Correct the SCA 404 line of ADR 0006, note 3.0.0 in ADR 0007
+- Add ADR 0007, REST routes are noun routes
+- State the archive access of a Caller with no PipelineRun rights
+- Record the PipelineRun facade in ADR 0005
+- Run check:changed before the push command
+- Keep one validation step before the push command
+- Name the agent mode Factory in the glossary
+- align agent mode terms with Substrate and dispatcher
+- Add a checkable comment rule
+- Steer agents to a slice, checkpoint and push loop
+- Align the CONTRIBUTING comment rule with CLAUDE.md
+- Add portal skill pointers and Jira formatting rules
+- Add Agent Substrate glossary and ADRs
+- Add agent skills config for Jira and domain docs
+
+
 <a name="v0.10.0"></a>
 ## [v0.10.0] - 2026-11-07
 ### Features
@@ -623,7 +831,8 @@
 - Setup initial code ([#1](https://github.com/KubeRocketCI/krci-portal/issues/1))
 
 
-[Unreleased]: https://github.com/KubeRocketCI/krci-portal/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/KubeRocketCI/krci-portal/compare/v0.11.0...HEAD
+[v0.11.0]: https://github.com/KubeRocketCI/krci-portal/compare/v0.10.0...v0.11.0
 [v0.10.0]: https://github.com/KubeRocketCI/krci-portal/compare/v0.9.0...v0.10.0
 [v0.9.0]: https://github.com/KubeRocketCI/krci-portal/compare/v0.8.0...v0.9.0
 [v0.8.0]: https://github.com/KubeRocketCI/krci-portal/compare/v0.7.0...v0.8.0
