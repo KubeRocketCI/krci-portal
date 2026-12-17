@@ -59,16 +59,16 @@ const getNamePrefixForRerun = (name: string) => {
 const generateNewPipelineRunPayload = ({ pipelineRun, rerun }: { pipelineRun: PipelineRun; rerun: boolean }) => {
   const { annotations, labels, name: sourceName, namespace, generateName } = pipelineRun.metadata;
 
-  const name = sourceName.startsWith(rerunIdentifier) ? sourceName.slice(rerunIdentifier.length) : sourceName;
+  const baseName = sourceName.startsWith(rerunIdentifier) ? sourceName.slice(rerunIdentifier.length) : sourceName;
 
   const payload = structuredClone(pipelineRun);
 
   function getName() {
     if (rerun) {
-      return getNamePrefixForRerun(name);
+      return getNamePrefixForRerun(baseName);
     }
 
-    return generateName || `${name}-`;
+    return generateName || `${baseName}-`;
   }
 
   // Clone annotations and labels: callers pass the watch-cache object, and the

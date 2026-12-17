@@ -85,7 +85,10 @@ interface ArchiveFixture extends RunFixture {
   summarizeRerunOf?: boolean;
 }
 
-function labelsOf(run: RunFixture): Record<string, string> {
+function labelsOf(
+  run: RunFixture,
+  includeRerunOf = true
+): Record<string, string> {
   return Object.fromEntries(
     [
       ["app.edp.epam.com/codebase", run.project],
@@ -94,6 +97,10 @@ function labelsOf(run: RunFixture): Record<string, string> {
       ["app.edp.epam.com/cdpipeline", run.deployment],
       ["app.edp.epam.com/cdstage", run.environment],
       ["tekton.dev/pipeline", run.pipeline ?? "github-review"],
+      [
+        "dashboard.tekton.dev/rerunOf",
+        includeRerunOf ? run.rerunOf : undefined,
+      ],
     ].filter((entry): entry is [string, string] => entry[1] !== undefined)
   );
 }
@@ -107,12 +114,7 @@ function pipelineRunObject(run: RunFixture): Json {
       namespace: run.namespace ?? "edp",
       uid: `uid-${run.name}`,
       creationTimestamp: run.creationTimestamp,
-      labels: {
-        ...labelsOf(run),
-        ...(run.rerunOf !== undefined && {
-          "dashboard.tekton.dev/rerunOf": run.rerunOf,
-        }),
-      },
+      labels: labelsOf(run),
       annotations: run.git
         ? { [RESULT_ANNOTATIONS]: JSON.stringify(run.git) }
         : {},
@@ -257,12 +259,8 @@ class FakeRunHistory {
         update_time: run.completionTime ?? createTime,
         annotations: {
           "object.metadata.name": run.name,
-          ...labelsOf(run),
+          ...labelsOf(run, run.summarizeRerunOf === true),
           ...run.git,
-          ...(run.summarizeRerunOf &&
-            run.rerunOf !== undefined && {
-              "dashboard.tekton.dev/rerunOf": run.rerunOf,
-            }),
         },
         summary: {
           record: `${namespace}/results/res-${run.name}/records/rec-${run.name}`,

@@ -12,8 +12,8 @@ const MOCKED_UUID = "1234";
 (uuidv4 as Mock).mockReturnValue(MOCKED_UUID);
 
 describe("testing createRerunPipelineRun", () => {
-  it.each(["live", "archived"] as const)(
-    "copies a Rerun from the %s store without losing its Source run name",
+  it.each(["live store", "run history"] as const)(
+    "copies a Rerun from the %s without losing its Source run name",
     (store) => {
       const source = {
         apiVersion: "tekton.dev/v1",
@@ -57,7 +57,7 @@ describe("testing createRerunPipelineRun", () => {
         },
         status: { completionTime: "2026-12-10T10:01:00Z" },
       } satisfies PipelineRun;
-      const original = store === "archived" ? normalizeHistoryPipelineRun(source) : source;
+      const original = store === "run history" ? normalizeHistoryPipelineRun(source) : source;
       const before = structuredClone(original);
 
       const rerun = createRerunPipelineRun(original);
