@@ -222,10 +222,8 @@ export const LogViewer = forwardRef<LogViewerRef, LogViewerProps>(
       return typeof handle?.scrollTo === "function" && typeof handle.scrollSize === "number" ? handle : undefined;
     }, []);
 
-    // The streaming LazyLog `key` includes the theme, so a theme switch remounts
-    // it as a fresh, bottom-following instance. Mirror that by resuming follow —
-    // otherwise a prior "scroll to top" (which paused follow) would leave the
-    // remounted stream frozen at the top.
+    // Resume follow on a theme change without remounting LazyLog: its internal
+    // streamed lines are the source of the visible log content.
     useEffect(() => {
       setIsFollowing(true);
     }, [theme]);
@@ -362,14 +360,7 @@ export const LogViewer = forwardRef<LogViewerRef, LogViewerProps>(
             {/* LazyLog — streaming or static mode */}
             <div className="log-viewer-container min-h-0 flex-1">
               {streaming ? (
-                <LazyLog
-                  key={`stream-${theme}`}
-                  ref={lazyLogRef}
-                  external
-                  follow={isFollowing}
-                  extraLines={1}
-                  {...lazyLogProps}
-                />
+                <LazyLog key="stream" ref={lazyLogRef} external follow={isFollowing} extraLines={1} {...lazyLogProps} />
               ) : (
                 hasContent && (
                   <LazyLog key={`${theme}-${remountKey}`} ref={lazyLogRef} text={content || ""} {...lazyLogProps} />

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { renderInActivity } from "@/test/utils/activity";
@@ -10,26 +10,29 @@ import { LogViewer } from "./index";
 const scrollTo = vi.fn();
 const lazyLogProps: Record<string, unknown>[] = [];
 let lazyLogInstances = 0;
+let currentTheme = "light";
 
 vi.mock("@melloware/react-logviewer", () => ({
   LazyLog: React.forwardRef<unknown, Record<string, unknown>>(function MockLazyLog(props, ref) {
     lazyLogProps.push(props);
     React.useState(() => ++lazyLogInstances);
+    const [lines, setLines] = React.useState<string[]>([]);
     React.useImperativeHandle(ref, () => ({
       listRef: { current: { scrollTo, scrollSize: 5000 } },
-      appendLines: vi.fn(),
-      clear: vi.fn(),
+      appendLines: (newLines: string[]) => setLines((previous) => [...previous, ...newLines]),
+      clear: () => setLines([]),
     }));
-    return <div data-testid="lazylog" />;
+    return <div data-testid="lazylog">{lines.join("\n")}</div>;
   }),
 }));
 
-vi.mock("@/core/hooks/useTheme", () => ({ useTheme: () => "light" }));
+vi.mock("@/core/hooks/useTheme", () => ({ useTheme: () => currentTheme }));
 
 beforeEach(() => {
   scrollTo.mockClear();
   lazyLogProps.length = 0;
   lazyLogInstances = 0;
+  currentTheme = "light";
 });
 
 describe("LogViewer inside <Activity>", () => {
@@ -47,6 +50,27 @@ describe("LogViewer inside <Activity>", () => {
 
     reshow();
 
+    expect(lazyLogInstances).toBe(1);
+  });
+});
+
+describe("LogViewer theme changes", () => {
+  it("keeps already streamed lines when the theme changes in either direction", () => {
+    const ref = React.createRef<{ appendLines: (lines: string[]) => void; clear: () => void }>();
+    const { rerender } = render(<LogViewer streaming ref={ref} />);
+
+    act(() => ref.current?.appendLines(["first line"]));
+    expect(screen.getByTestId("lazylog")).toHaveTextContent("first line");
+
+    currentTheme = "dark";
+    rerender(<LogViewer streaming ref={ref} />);
+    expect(screen.getByTestId("lazylog")).toHaveTextContent("first line");
+    expect(lazyLogInstances).toBe(1);
+
+    act(() => ref.current?.appendLines(["second line"]));
+    currentTheme = "light";
+    rerender(<LogViewer streaming ref={ref} />);
+    expect(screen.getByTestId("lazylog").textContent).toBe("first line\nsecond line");
     expect(lazyLogInstances).toBe(1);
   });
 });
