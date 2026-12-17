@@ -74,6 +74,7 @@ export function toPipelineRunObject(run: PipelineRun, origin: Origin, portalUrl:
     startTime: run.status?.startTime ?? null,
     completionTime: run.status?.completionTime ?? null,
     commitSha: commitShaOf(run),
+    rerunOf: labels[pipelineRunLabels.rerunOf] || null,
     origin,
     portalUrl: portalPageUrl(portalUrl, "cicd", "pipelineruns", namespace, run.metadata.name),
   };

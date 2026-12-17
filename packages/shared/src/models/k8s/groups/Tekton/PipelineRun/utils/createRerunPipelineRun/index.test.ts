@@ -1,4 +1,5 @@
 import { v4 as uuidv4 } from "uuid";
+import { normalizeHistoryPipelineRun } from "../../../../../../tektonResults/adapters.js";
 import { createRerunPipelineRun } from "./index.js";
 import { PipelineRun } from "../../types.js";
 import { vi, Mock, describe, expect, it } from "vitest";
@@ -11,6 +12,86 @@ const MOCKED_UUID = "1234";
 (uuidv4 as Mock).mockReturnValue(MOCKED_UUID);
 
 describe("testing createRerunPipelineRun", () => {
+  it.each(["live", "archived"] as const)(
+    "copies a Rerun from the %s store without losing its Source run name",
+    (store) => {
+      const source = {
+        apiVersion: "tekton.dev/v1",
+        kind: "PipelineRun",
+        metadata: {
+          name: "r-deploy-shop-dev-k9m2",
+          namespace: "edp",
+          uid: "source-uid",
+          resourceVersion: "42",
+          creationTimestamp: "2026-12-10T10:00:00Z",
+          labels: {
+            "dashboard.tekton.dev/rerunOf": "deploy-shop-dev",
+            "app.edp.epam.com/pipelinetype": "deploy",
+            "app.edp.epam.com/codebase": "shop",
+            "app.edp.epam.com/codebasebranch": "shop-main",
+            "app.edp.epam.com/cdpipeline": "shop",
+            "app.edp.epam.com/cdstage": "shop-dev",
+            "tekton.dev/pipeline": "deploy",
+            "triggers.tekton.dev/trigger": "release",
+          },
+          annotations: {
+            "results.tekton.dev/result": "edp/results/res",
+            "results.tekton.dev/record": "edp/results/res/records/run",
+            "results.tekton.dev/log": "edp/results/res/logs/run",
+            "results.tekton.dev/resultAnnotations": '{"app.edp.epam.com/git-branch":"main"}',
+            "tekton.dev/v1beta1TaskRuns": "{}",
+            "tekton.dev/v1beta1Resources": "{}",
+            "kubectl.kubernetes.io/last-applied-configuration": "{}",
+            "app.edp.epam.com/queue-cancel-reason": "user-cancelled",
+            "app.edp.epam.com/pipeline-reported": "true",
+            "app.edp.epam.com/queue": "deploy",
+            "app.edp.epam.com/queue-lane": "shop-dev",
+            "app.edp.epam.com/queue-admitted-at": "2026-12-10T10:00:00Z",
+          },
+        },
+        spec: {
+          pipelineRef: { name: "deploy" },
+          params: [{ name: "CDSTAGE", value: "dev" }],
+          workspaces: [{ name: "settings", configMap: { name: "settings" } }],
+          status: "CancelledRunFinally",
+        },
+        status: { completionTime: "2026-12-10T10:01:00Z" },
+      } satisfies PipelineRun;
+      const original = store === "archived" ? normalizeHistoryPipelineRun(source) : source;
+      const before = structuredClone(original);
+
+      const rerun = createRerunPipelineRun(original);
+
+      expect(rerun.metadata).toEqual({
+        name: "r-deploy-shop-dev-k9m2-1234",
+        namespace: "edp",
+        labels: {
+          "dashboard.tekton.dev/rerunOf": "r-deploy-shop-dev-k9m2",
+          "app.edp.epam.com/pipelinetype": "deploy",
+          "app.edp.epam.com/codebase": "shop",
+          "app.edp.epam.com/codebasebranch": "shop-main",
+          "app.edp.epam.com/cdpipeline": "shop",
+          "app.edp.epam.com/cdstage": "shop-dev",
+        },
+        annotations: {
+          "results.tekton.dev/resultAnnotations": '{"app.edp.epam.com/git-branch":"main"}',
+          "tekton.dev/v1beta1Resources": "{}",
+          "app.edp.epam.com/queue": "deploy",
+          "app.edp.epam.com/queue-lane": "shop-dev",
+          "app.edp.epam.com/queue-admitted-at": "2026-12-10T10:00:00Z",
+        },
+      });
+      expect(rerun.spec).toEqual({
+        pipelineRef: { name: "deploy" },
+        params: [{ name: "CDSTAGE", value: "dev" }],
+        workspaces: [{ name: "settings", configMap: { name: "settings" } }],
+      });
+      expect(rerun).not.toHaveProperty("status");
+      expect(rerun.spec).not.toHaveProperty("status");
+      expect(original).toStrictEqual(before);
+    }
+  );
+
   it("should return a new pipeline run instance with the correct name", () => {
     const object = createRerunPipelineRun({
       apiVersion: "tekton.dev/v1",

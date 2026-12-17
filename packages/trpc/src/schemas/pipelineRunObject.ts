@@ -55,6 +55,13 @@ export const pipelineRunObjectSchema = z.object({
   startTime: time,
   completionTime: time,
   commitSha: z.string().nullable().describe("A full commit SHA of 40 hexadecimal characters, or null."),
+  rerunOf: z
+    .string()
+    .nullable()
+    .describe(
+      "The name of the immediate Source run. Null if there is no Rerun label or if the archived list item's " +
+        "Tekton Result does not carry it. A full archived read uses the stored PipelineRun record."
+    ),
   origin: pipelineRunOriginSchema,
   portalUrl: z.string().nullable(),
 });

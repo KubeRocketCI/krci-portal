@@ -8,4 +8,5 @@ export const pipelineRunLabels = {
   stage: "app.edp.epam.com/stage",
   cdStage: "app.edp.epam.com/cdstage",
   changeNumber: "app.edp.epam.com/git-change-number",
+  rerunOf: "dashboard.tekton.dev/rerunOf",
 } as const;

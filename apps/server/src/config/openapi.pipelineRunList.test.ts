@@ -64,6 +64,7 @@ interface RunFixture {
   branchResource?: string;
   deployment?: string;
   environment?: string;
+  rerunOf?: string;
   git?: Record<string, string>;
   pipeline?: string;
   /** Live: the `Succeeded` condition; no condition is a run that has not started. */
@@ -80,6 +81,8 @@ interface ArchiveFixture extends RunFixture {
   status: TektonResultStatus | number;
   /** Result `create_time`: the run history creates the Result when the first Task ends. */
   createTime?: string;
+  /** The watcher only puts the lineage label in Result annotations if configured to summarize it. */
+  summarizeRerunOf?: boolean;
 }
 
 function labelsOf(run: RunFixture): Record<string, string> {
@@ -104,7 +107,12 @@ function pipelineRunObject(run: RunFixture): Json {
       namespace: run.namespace ?? "edp",
       uid: `uid-${run.name}`,
       creationTimestamp: run.creationTimestamp,
-      labels: labelsOf(run),
+      labels: {
+        ...labelsOf(run),
+        ...(run.rerunOf !== undefined && {
+          "dashboard.tekton.dev/rerunOf": run.rerunOf,
+        }),
+      },
       annotations: run.git
         ? { [RESULT_ANNOTATIONS]: JSON.stringify(run.git) }
         : {},
@@ -251,6 +259,10 @@ class FakeRunHistory {
           "object.metadata.name": run.name,
           ...labelsOf(run),
           ...run.git,
+          ...(run.summarizeRerunOf &&
+            run.rerunOf !== undefined && {
+              "dashboard.tekton.dev/rerunOf": run.rerunOf,
+            }),
         },
         summary: {
           record: `${namespace}/results/res-${run.name}/records/rec-${run.name}`,
@@ -510,6 +522,7 @@ describe("GET /rest/v1/pipelineruns", () => {
           startTime: "2026-12-10T11:00:02Z",
           completionTime: null,
           commitSha: SHA_NEW,
+          rerunOf: null,
           origin: "live",
           portalUrl:
             "http://localhost:8000/c/main/cicd/pipelineruns/edp/review-my-app-main-new01",
@@ -532,6 +545,7 @@ describe("GET /rest/v1/pipelineruns", () => {
           startTime: "2026-12-10T09:00:02Z",
           completionTime: "2026-12-10T09:05:00Z",
           commitSha: SHA_OLD,
+          rerunOf: null,
           origin: "archived",
           portalUrl:
             "http://localhost:8000/c/main/cicd/pipelineruns/edp/review-my-app-main-old01",
@@ -540,6 +554,47 @@ describe("GET /rest/v1/pipelineruns", () => {
       nextCursor: null,
       archive: "ready",
     });
+  });
+
+  it("returns the Source run from the live label or from a Result that carries it", async () => {
+    const sourceName = "r-review-my-app-main-old01";
+    cluster.add({
+      ...REVIEW_IN_PROGRESS,
+      name: `${sourceName}-live`,
+      rerunOf: sourceName,
+    });
+    history.archive(
+      { ...REVIEW_ARCHIVED, name: `${sourceName}-old1`, rerunOf: sourceName },
+      {
+        ...REVIEW_ARCHIVED,
+        name: `${sourceName}-old2`,
+        rerunOf: sourceName,
+        summarizeRerunOf: true,
+      }
+    );
+
+    const response = await list();
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json<ListBody>().items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: `${sourceName}-live`,
+          origin: "live",
+          rerunOf: sourceName,
+        }),
+        expect.objectContaining({
+          name: `${sourceName}-old1`,
+          origin: "archived",
+          rerunOf: null,
+        }),
+        expect.objectContaining({
+          name: `${sourceName}-old2`,
+          origin: "archived",
+          rerunOf: sourceName,
+        }),
+      ])
+    );
   });
 
   it("returns the live run once when the run history also has it", async () => {

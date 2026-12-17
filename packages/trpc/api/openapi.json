@@ -3,7 +3,7 @@
   "info": {
     "title": "KubeRocketCI Portal API",
     "description": "Contract rule: a client ignores unknown response fields and accepts an unknown enum value in a response.",
-    "version": "4.0.0"
+    "version": "4.1.0"
   },
   "servers": [
     {
@@ -1166,6 +1166,13 @@
                                 "null"
                               ]
                             },
+                            "rerunOf": {
+                              "description": "The name of the immediate Source run. Null if there is no Rerun label or if the archived list item's Tekton Result does not carry it. A full archived read uses the stored PipelineRun record.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "origin": {
                               "type": "string",
                               "enum": [
@@ -1199,6 +1206,7 @@
                             "startTime",
                             "completionTime",
                             "commitSha",
+                            "rerunOf",
                             "origin",
                             "portalUrl"
                           ]
@@ -1560,6 +1568,13 @@
                               "null"
                             ]
                           },
+                          "rerunOf": {
+                            "description": "The name of the immediate Source run. Null if there is no Rerun label or if the archived list item's Tekton Result does not carry it. A full archived read uses the stored PipelineRun record.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "origin": {
                             "type": "string",
                             "enum": [
@@ -1593,6 +1608,7 @@
                           "startTime",
                           "completionTime",
                           "commitSha",
+                          "rerunOf",
                           "origin",
                           "portalUrl"
                         ]
@@ -1973,6 +1989,13 @@
                         "null"
                       ]
                     },
+                    "rerunOf": {
+                      "description": "The name of the immediate Source run. Null if there is no Rerun label or if the archived list item's Tekton Result does not carry it. A full archived read uses the stored PipelineRun record.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "origin": {
                       "type": "string",
                       "enum": [
@@ -2167,6 +2190,7 @@
                     "startTime",
                     "completionTime",
                     "commitSha",
+                    "rerunOf",
                     "origin",
                     "portalUrl",
                     "results",
@@ -3889,6 +3913,13 @@
                                 "null"
                               ]
                             },
+                            "rerunOf": {
+                              "description": "The name of the immediate Source run. Null if there is no Rerun label or if the archived list item's Tekton Result does not carry it. A full archived read uses the stored PipelineRun record.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "origin": {
                               "type": "string",
                               "enum": [
@@ -3922,6 +3953,7 @@
                             "startTime",
                             "completionTime",
                             "commitSha",
+                            "rerunOf",
                             "origin",
                             "portalUrl"
                           ]

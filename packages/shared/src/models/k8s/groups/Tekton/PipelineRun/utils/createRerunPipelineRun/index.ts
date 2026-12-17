@@ -1,5 +1,6 @@
 import { tektonResultAnnotations } from "../../../../../../tektonResults/annotations.js";
 import { pipelineRunAnnotations } from "../../annotations.js";
+import { pipelineRunLabels } from "../../labels.js";
 import { createRandomString, truncateName } from "../../../../../../../utils/index.js";
 import { PipelineRun } from "../../types.js";
 
@@ -56,13 +57,9 @@ const getNamePrefixForRerun = (name: string) => {
 };
 
 const generateNewPipelineRunPayload = ({ pipelineRun, rerun }: { pipelineRun: PipelineRun; rerun: boolean }) => {
-  const { annotations, labels, name: _name, namespace, generateName } = pipelineRun.metadata;
+  const { annotations, labels, name: sourceName, namespace, generateName } = pipelineRun.metadata;
 
-  let name = _name;
-
-  if (_name.startsWith(rerunIdentifier)) {
-    name = name.slice(rerunIdentifier.length);
-  }
+  const name = sourceName.startsWith(rerunIdentifier) ? sourceName.slice(rerunIdentifier.length) : sourceName;
 
   const payload = structuredClone(pipelineRun);
 
@@ -84,7 +81,7 @@ const generateNewPipelineRunPayload = ({ pipelineRun, rerun }: { pipelineRun: Pi
   } as PipelineRun["metadata"];
   if (rerun) {
     payload.metadata.labels = payload.metadata.labels || {};
-    payload.metadata.labels["dashboard.tekton.dev/rerunOf"] = name;
+    payload.metadata.labels[pipelineRunLabels.rerunOf] = sourceName;
   }
 
   removeSystemLabels(payload.metadata.labels as Record<string, string>);
