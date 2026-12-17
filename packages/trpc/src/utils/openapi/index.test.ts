@@ -466,6 +466,7 @@ describe("generated document", () => {
       "startTime",
       "completionTime",
       "commitSha",
+      "rerunOf",
       "origin",
       "portalUrl",
     ]);
