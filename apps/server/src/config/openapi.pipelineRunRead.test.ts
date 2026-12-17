@@ -275,6 +275,7 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
       startTime: "2026-12-10T10:00:05Z",
       completionTime: null,
       commitSha: SHA,
+      rerunOf: null,
       origin: "live",
       portalUrl:
         "http://localhost:8000/c/main/cicd/pipelineruns/team-a/review-my-app-x7k2p",
@@ -378,6 +379,20 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
     expect([live.origin, archived.origin]).toEqual(["live", "archived"]);
     return [live, archived];
   }
+
+  it("returns the immediate Source run of a live and an archived Rerun", async () => {
+    const sourceName = "r-build-my-app-main-q8w4e";
+    const stores = await readOnEachStore({
+      ...PORTAL_BUILD,
+      name: `${sourceName}-a2b3`,
+      labels: {
+        ...PORTAL_BUILD.labels,
+        "dashboard.tekton.dev/rerunOf": sourceName,
+      },
+    });
+
+    expect(stores.map((run) => run.rerunOf)).toEqual([sourceName, sourceName]);
+  });
 
   it("gives a Review run its target branch in branch and the branch of the change in sourceBranch, live and archived", async () => {
     const stores = await readOnEachStore({

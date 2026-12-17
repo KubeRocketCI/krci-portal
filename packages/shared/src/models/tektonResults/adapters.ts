@@ -272,6 +272,7 @@ export function normalizeResultToPipelineRun(result: TektonResult, namespace: st
     pipelineRunLabels.pipelineType,
     pipelineRunLabels.cdPipeline,
     pipelineRunLabels.cdStage,
+    pipelineRunLabels.rerunOf,
   ]) {
     const value = getResultAnnotation(result, label);
     if (value) labels[label] = value;
