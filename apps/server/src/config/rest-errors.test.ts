@@ -64,6 +64,11 @@ const SAMPLE_PARAMS: { [R in RestErrorReason]: RestErrorParams<R> } = {
   pipeline_not_found: { pipeline: "build", namespace: "edp" },
   pipelinerun_not_found: { pipelineRun: "build-main-x1", namespace: "edp" },
   project_not_found: { project: "my-app", namespace: "edp" },
+  rerun_superseded: {
+    pipelineRun: "build-main-x1",
+    newerPipelineRun: "build-main-x2",
+    namespace: "edp",
+  },
   task_not_found: { task: "compile", pipelineRun: "build-main-x1" },
   trigger_template_not_found: {
     triggerTemplate: "github-build-template",

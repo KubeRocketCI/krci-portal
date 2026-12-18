@@ -24,6 +24,7 @@ import { assertPipelineRunAccess, toPublicApiError, withAccess } from "../../api
 import { defaultNamespace } from "../../defaultNamespace.js";
 import { mergeDraftParams } from "../../helpers.js";
 import { getResourceOrThrowNotFound } from "../../lookup.js";
+import { assertBuildRerunAllowed } from "./buildGuards.js";
 
 const rerunInputSchema = z
   .object({
@@ -55,8 +56,12 @@ export const pipelineRunRerunProcedure = protectedProcedure
       description:
         "Copies the Source run and overlays named text params. Answers 201 with `kind` `created` and the new run, " +
         "or `kind` `dryRun` and its manifest. GitLab Build and Review runs build the same commit; GitHub runs and " +
-        "Portal-started Build runs build the current head of the Branch. Gerrit and Bitbucket are not confirmed.",
-      errorResponses: [400, 401, 403, 404, 500, 503],
+        "Portal-started Build runs build the current head of the Branch. Gerrit and Bitbucket are not confirmed. " +
+        "A Rerun of a Build run with a Project label and a Branch label answers 409 when the Branch is not ready or " +
+        "stale (`branch_not_ready`, `branch_stale`), when a Build run of the Branch is in progress " +
+        "(`build_in_progress`), and when a Build run of the Branch is newer (`rerun_superseded`); " +
+        "404 `branch_not_found` when the Branch does not exist. A dry run is not refused.",
+      errorResponses: [400, 401, 403, 404, 409, 500, 503],
     },
     successStatus: 201,
   })
@@ -87,6 +92,7 @@ async function rerun(input: RerunInput, ctx: TRPCContext): Promise<StartRunOutpu
   if (overriddenNames.length > 0) mergeDraftParams(draft, overrides);
   if (input.dryRun) return { kind: "dryRun", manifest: draft as Record<string, unknown> };
 
+  await assertBuildRerunAllowed({ k8sClient, facade, namespace, source });
   const created = await createLiveRun(k8sClient, namespace, draft);
   return { kind: "created", pipelineRun: toPipelineRunObject(created, "live", ctx.portalUrl) };
 }

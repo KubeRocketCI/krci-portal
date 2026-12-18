@@ -58,6 +58,29 @@ describe("restErrorMessage", () => {
   ] as const)("gives the text of %s", (reason, message) => {
     expect(restErrorMessage(reason, params)).toBe(message);
   });
+
+  describe("rerun_superseded", () => {
+    const supersededParams = {
+      pipelineRun: "build-my-app-main-aaaaa",
+      newerPipelineRun: "build-my-app-main-bbbbb",
+      namespace: "edp",
+    };
+
+    it("names the Source run and the newer run", () => {
+      expect(restErrorMessage("rerun_superseded", supersededParams)).toBe(
+        "A newer Build run of this Branch exists: the PipelineRun build-my-app-main-bbbbb in the namespace edp. " +
+          "A Rerun of the PipelineRun build-my-app-main-aaaaa can build an old commit again. " +
+          "Start a new build of the Branch, or Rerun the newer PipelineRun."
+      );
+    });
+
+    it("gives no text for a name that is not a public name", () => {
+      expect(
+        restErrorMessage("rerun_superseded", { ...supersededParams, newerPipelineRun: "host:8080" })
+      ).toBeUndefined();
+      expect(restErrorMessage("rerun_superseded", { pipelineRun: "a", namespace: "edp" })).toBeUndefined();
+    });
+  });
 });
 
 describe("validationCause", () => {

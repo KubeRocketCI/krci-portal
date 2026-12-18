@@ -173,14 +173,7 @@ export class FakeResources {
     k8s.listResource.mockImplementation(
       async (config: ResourceConfig, namespace: string, selector?: string) => {
         this.refuse("list", config, namespace);
-        const items = this.objects
-          .filter(
-            (object) =>
-              object.kind === config.kind &&
-              object.metadata.namespace === namespace &&
-              matchesSelector(object.metadata.labels, selector)
-          )
-          .sort(byName);
+        const items = this.matching(config, namespace, selector);
         const truncated = this.truncatedKinds.has(config.kind);
         return {
           apiVersion: `${config.group}/v1`,
@@ -192,6 +185,32 @@ export class FakeResources {
         };
       }
     );
+    k8s.listAllResources?.mockImplementation(
+      async (config: ResourceConfig, namespace: string, selector?: string) => {
+        this.refuse("list", config, namespace);
+        return {
+          apiVersion: `${config.group}/v1`,
+          kind: `${config.kind}List`,
+          items: structuredClone(this.matching(config, namespace, selector)),
+          metadata: {},
+        };
+      }
+    );
+  }
+
+  private matching(
+    config: ResourceConfig,
+    namespace: string,
+    selector?: string
+  ): KubeObject[] {
+    return this.objects
+      .filter(
+        (object) =>
+          object.kind === config.kind &&
+          object.metadata.namespace === namespace &&
+          matchesSelector(object.metadata.labels, selector)
+      )
+      .sort(byName);
   }
 
   private hasBranchOfGitBranch(

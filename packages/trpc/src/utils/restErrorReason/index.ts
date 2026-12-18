@@ -33,6 +33,7 @@ export const REST_ERROR_REASONS = [
   "pipeline_not_found",
   "pipelinerun_not_found",
   "project_not_found",
+  "rerun_superseded",
   "task_not_found",
   "trigger_template_not_found",
   "unauthenticated",
@@ -109,6 +110,7 @@ const REST_ERROR_PARAMS = {
   pipeline_not_found: z.object({ pipeline: publicName, namespace: publicName }).strict(),
   pipelinerun_not_found: z.object({ pipelineRun: publicName, namespace: publicName }).strict(),
   project_not_found: z.object({ project: publicName, namespace: publicName }).strict(),
+  rerun_superseded: z.object({ pipelineRun: publicName, newerPipelineRun: publicName, namespace: publicName }).strict(),
   task_not_found: z.object({ task: publicName, pipelineRun: publicName }).strict(),
   trigger_template_not_found: z.object({ triggerTemplate: publicName, namespace: publicName }).strict(),
   unauthenticated: z.object({ token: z.enum(TOKEN_FAULTS) }).strict(),
@@ -182,6 +184,10 @@ const REST_ERROR_MESSAGES: { [R in RestErrorReason]: (params: RestErrorParams<R>
   pipelinerun_not_found: ({ pipelineRun, namespace }) =>
     `The namespace ${namespace} has no PipelineRun ${pipelineRun}. The list call gives the PipelineRun names.`,
   project_not_found: ({ project, namespace }) => `The namespace ${namespace} has no Project ${project}.`,
+  rerun_superseded: ({ pipelineRun, newerPipelineRun, namespace }) =>
+    `A newer Build run of this Branch exists: the PipelineRun ${newerPipelineRun} in the namespace ${namespace}. ` +
+    `A Rerun of the PipelineRun ${pipelineRun} can build an old commit again. ` +
+    "Start a new build of the Branch, or Rerun the newer PipelineRun.",
   task_not_found: ({ task, pipelineRun }) =>
     `The PipelineRun ${pipelineRun} has no Task ${task}. The read call of the PipelineRun gives the Task names.`,
   trigger_template_not_found: ({ triggerTemplate, namespace }) =>
@@ -292,6 +298,8 @@ export function toRestErrorReason(value: unknown): RestErrorReason | undefined {
       return "pipelinerun_not_found";
     case "project_not_found":
       return "project_not_found";
+    case "rerun_superseded":
+      return "rerun_superseded";
     case "task_not_found":
       return "task_not_found";
     case "trigger_template_not_found":

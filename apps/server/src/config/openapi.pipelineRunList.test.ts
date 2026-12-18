@@ -4,16 +4,19 @@ import {
   createResultAnnotations,
   type TektonResultStatus,
 } from "@my-project/shared";
-import { HttpNetworkError, notConfiguredError } from "@my-project/trpc";
 import { k8sApiError } from "@my-project/trpc/__mocks__/k8sApiError.js";
 import { matchesSelector } from "./__fixtures__/labelSelector.js";
 import {
   INTERNAL,
-  pageOf,
-  refuseUnsafeFilter,
   RESULT_ANNOTATIONS,
   type Json,
 } from "./__fixtures__/pipelineRunStores.js";
+import {
+  FakeRunResults,
+  labelsOf,
+  type ArchivedRunFixture,
+  type LabelledRunFixture,
+} from "./__fixtures__/runResults.js";
 import {
   createRestTestApp,
   type RestErrorBody,
@@ -54,58 +57,7 @@ vi.mock(
 const SHA_OLD = "1111111111111111111111111111111111111111";
 const SHA_NEW = "2222222222222222222222222222222222222222";
 
-interface RunFixture {
-  name: string;
-  namespace?: string;
-  creationTimestamp: string;
-  project?: string;
-  type?: string;
-  /** Name of the CodebaseBranch resource. */
-  branchResource?: string;
-  deployment?: string;
-  environment?: string;
-  rerunOf?: string;
-  git?: Record<string, string>;
-  pipeline?: string;
-  /** Live: the `Succeeded` condition; no condition is a run that has not started. */
-  condition?: { status: string; reason?: string; message?: string };
-  startTime?: string;
-  completionTime?: string;
-}
-
-interface ArchiveFixture extends RunFixture {
-  /**
-   * `UNKNOWN` is the zero value: the Result summary has no `status` key.
-   * A number is a value outside the enum: the API gives it as a number.
-   */
-  status: TektonResultStatus | number;
-  /** Result `create_time`: the run history creates the Result when the first Task ends. */
-  createTime?: string;
-  /** The watcher only puts the lineage label in Result annotations if configured to summarize it. */
-  summarizeRerunOf?: boolean;
-}
-
-function labelsOf(
-  run: RunFixture,
-  includeRerunOf = true
-): Record<string, string> {
-  return Object.fromEntries(
-    [
-      ["app.edp.epam.com/codebase", run.project],
-      ["app.edp.epam.com/pipelinetype", run.type],
-      ["app.edp.epam.com/codebasebranch", run.branchResource],
-      ["app.edp.epam.com/cdpipeline", run.deployment],
-      ["app.edp.epam.com/cdstage", run.environment],
-      ["tekton.dev/pipeline", run.pipeline ?? "github-review"],
-      [
-        "dashboard.tekton.dev/rerunOf",
-        includeRerunOf ? run.rerunOf : undefined,
-      ],
-    ].filter((entry): entry is [string, string] => entry[1] !== undefined)
-  );
-}
-
-function pipelineRunObject(run: RunFixture): Json {
+function pipelineRunObject(run: LabelledRunFixture): Json {
   return {
     apiVersion: "tekton.dev/v1",
     kind: "PipelineRun",
@@ -139,7 +91,7 @@ interface BranchFixture {
 }
 
 class FakeCluster {
-  private runs: RunFixture[] = [];
+  private runs: LabelledRunFixture[] = [];
   readonly projects = new Set<string>(["my-app"]);
   readonly branches: BranchFixture[] = [
     { name: "my-app-main", project: "my-app", branchName: "main" },
@@ -148,7 +100,7 @@ class FakeCluster {
   callerHasRbac = true;
   readonly selectors: string[] = [];
 
-  add(...runs: RunFixture[]): void {
+  add(...runs: LabelledRunFixture[]): void {
     this.runs.push(...runs);
   }
 
@@ -224,188 +176,6 @@ class FakeCluster {
   }
 }
 
-interface FakeResult {
-  uid: string;
-  name: string;
-  create_time: string;
-  update_time: string;
-  annotations: Record<string, string>;
-  summary: Json;
-}
-
-/**
- * Fake run history at the Tekton Results client boundary. It applies the
- * clauses of a filter, `create_time desc` order and the pages of `pageOf`;
- * an unknown clause fails the request, as the server does. A Result with no
- * end time fails the `summary.end_time` clause, as a NULL does in SQL.
- */
-class FakeRunHistory {
-  state: "ready" | "notConfigured" | "unreachable" = "ready";
-  /** A request whose filter holds this text fails as a network fault. */
-  failFilterContaining: string | undefined;
-  emptyPagesWithToken = false;
-  private results = new Map<string, FakeResult[]>();
-  readonly pageSizes: number[] = [];
-
-  archive(...runs: ArchiveFixture[]): void {
-    for (const run of runs) {
-      const namespace = run.namespace ?? "edp";
-      const results = this.results.get(namespace) ?? [];
-      const createTime = run.createTime ?? run.creationTimestamp;
-      results.push({
-        uid: `00000000-0000-4000-8000-${String(results.length).padStart(12, "0")}`,
-        name: `${namespace}/results/res-${run.name}`,
-        create_time: createTime,
-        update_time: run.completionTime ?? createTime,
-        annotations: {
-          "object.metadata.name": run.name,
-          ...labelsOf(run, run.summarizeRerunOf === true),
-          ...run.git,
-        },
-        summary: {
-          record: `${namespace}/results/res-${run.name}/records/rec-${run.name}`,
-          type: "tekton.dev/v1.PipelineRun",
-          ...(run.status === "UNKNOWN" ? {} : { status: run.status }),
-          start_time: run.startTime,
-          end_time: run.completionTime,
-        },
-      });
-      this.results.set(namespace, results);
-    }
-  }
-
-  client(namespace: string): unknown {
-    if (this.state === "notConfigured") {
-      throw notConfiguredError("Tekton Results", "TEKTON_RESULTS_URL");
-    }
-    return {
-      listResults: async ({
-        filter,
-        pageSize,
-        pageToken,
-        orderBy,
-      }: {
-        filter?: string;
-        pageSize?: number;
-        pageToken?: string;
-        orderBy?: string;
-      } = {}) => {
-        if (this.state === "unreachable") {
-          throw new HttpNetworkError("Tekton Results", {
-            cause: new Error(`connect ECONNREFUSED ${INTERNAL.runHistoryUrl}`),
-          });
-        }
-        if (
-          this.failFilterContaining &&
-          filter?.includes(this.failFilterContaining)
-        ) {
-          throw new HttpNetworkError("Tekton Results", {
-            cause: new Error(`connect ECONNREFUSED ${INTERNAL.runHistoryUrl}`),
-          });
-        }
-        if (orderBy !== "create_time desc") {
-          throw new Error(`fake run history: order ${orderBy}`);
-        }
-        refuseUnsafeFilter(filter);
-        this.pageSizes.push(pageSize ?? 0);
-        if (this.emptyPagesWithToken) {
-          return { results: [], next_page_token: btoa("0") };
-        }
-        const matching = (this.results.get(namespace) ?? [])
-          .filter((result) => matchesResultFilter(result, filter))
-          .sort(
-            (a, b) =>
-              Number(usOf(b.create_time) - usOf(a.create_time)) ||
-              (a.uid < b.uid ? 1 : a.uid > b.uid ? -1 : 0)
-          );
-        const { page, nextPageToken } = pageOf(matching, pageSize, pageToken);
-        return { results: page, next_page_token: nextPageToken };
-      },
-    };
-  }
-}
-
-/** Microseconds of an RFC 3339 time: the precision of the run history. */
-function usOf(time: string): bigint {
-  const [seconds, fraction = ""] = time.replace("Z", "").split(".");
-  return (
-    BigInt(Date.parse(`${seconds}Z`)) * 1000n +
-    BigInt(fraction.padEnd(6, "0").slice(0, 6))
-  );
-}
-
-/** Splits `expr` at each `separator` outside parentheses and string literals. */
-function splitTop(expr: string, separator: string): string[] {
-  const parts: string[] = [];
-  let depth = 0;
-  let quoted = false;
-  let start = 0;
-  for (let at = 0; at < expr.length; at++) {
-    const char = expr[at];
-    if (char === "'") quoted = !quoted;
-    if (quoted) continue;
-    if (char === "(") depth++;
-    if (char === ")") depth--;
-    if (depth === 0 && expr.startsWith(separator, at)) {
-      parts.push(expr.slice(start, at));
-      start = at + separator.length;
-    }
-  }
-  return [...parts, expr.slice(start)];
-}
-
-/** Tekton Results CEL compares `summary.status` as the number of the proto enum. */
-const RESULT_STATUS_NUMBER: Record<TektonResultStatus, number> = {
-  UNKNOWN: 0,
-  SUCCESS: 1,
-  FAILURE: 2,
-  TIMEOUT: 3,
-  CANCELLED: 4,
-};
-
-function matchesExpr(result: FakeResult, expr: string): boolean {
-  const or = splitTop(expr, " || ");
-  if (or.length > 1) return or.some((part) => matchesExpr(result, part));
-  const and = splitTop(expr, " && ");
-  if (and.length > 1) return and.every((part) => matchesExpr(result, part));
-  if (expr.startsWith("(") && expr.endsWith(")")) {
-    return matchesExpr(result, expr.slice(1, -1));
-  }
-  const annotation = /^annotations\["(.+)"\] == '([^']*)'$/.exec(expr);
-  if (annotation) return result.annotations[annotation[1]] === annotation[2];
-  const type = /^summary\.type == '([^']*)'$/.exec(expr);
-  if (type) return result.summary.type === type[1];
-  const status = /^summary\.status (==|>) ([A-Z]+)$/.exec(expr);
-  if (status && status[2] in RESULT_STATUS_NUMBER) {
-    const stored = result.summary.status ?? "UNKNOWN";
-    const value =
-      typeof stored === "number"
-        ? stored
-        : RESULT_STATUS_NUMBER[stored as TektonResultStatus];
-    const constant = RESULT_STATUS_NUMBER[status[2] as TektonResultStatus];
-    return status[1] === "==" ? value === constant : value > constant;
-  }
-  const ended = /^summary\.end_time > timestamp\('([^']+)'\)$/.exec(expr);
-  if (ended) {
-    const endTime = result.summary.end_time as string | undefined;
-    return endTime !== undefined && usOf(endTime) > usOf(ended[1]);
-  }
-  const time = /^create_time (<|<=|==|>) timestamp\('([^']+)'\)$/.exec(expr);
-  if (time) {
-    const [created, bound] = [usOf(result.create_time), usOf(time[2])];
-    if (time[1] === "<") return created < bound;
-    if (time[1] === "==") return created === bound;
-    return time[1] === "<=" ? created <= bound : created > bound;
-  }
-  const uid = /^uid (<|>) '([^']+)'$/.exec(expr);
-  if (uid) return uid[1] === "<" ? result.uid < uid[2] : result.uid > uid[2];
-  throw new Error(`fake run history: clause ${expr}`);
-}
-
-function matchesResultFilter(result: FakeResult, filter?: string): boolean {
-  return !filter || matchesExpr(result, filter);
-}
-
 interface ListBody {
   items: Json[];
   nextCursor: string | null;
@@ -414,7 +184,7 @@ interface ListBody {
 
 let app: FastifyInstance;
 let cluster: FakeCluster;
-let history: FakeRunHistory;
+let history: FakeRunResults;
 let logLines: string[];
 
 beforeEach(async () => {
@@ -426,7 +196,7 @@ beforeEach(async () => {
   vi.stubEnv("DEFAULT_CLUSTER_NAME", "main");
   cluster = new FakeCluster();
   cluster.install();
-  history = new FakeRunHistory();
+  history = new FakeRunResults();
   runHistoryPort.clientOf = (namespace) => history.client(namespace);
 
   ({ app, logLines } = await createRestTestApp("info"));
@@ -468,7 +238,7 @@ const GIT_REVIEW = {
   "app.edp.epam.com/git-author": "jdoe",
 };
 
-const REVIEW_IN_PROGRESS: RunFixture = {
+const REVIEW_IN_PROGRESS: LabelledRunFixture = {
   name: "review-my-app-main-new01",
   creationTimestamp: "2026-12-10T11:00:00Z",
   startTime: "2026-12-10T11:00:02Z",
@@ -479,7 +249,7 @@ const REVIEW_IN_PROGRESS: RunFixture = {
   condition: { status: "Unknown", reason: "Running" },
 };
 
-const REVIEW_ARCHIVED: ArchiveFixture = {
+const REVIEW_ARCHIVED: ArchivedRunFixture = {
   name: "review-my-app-main-old01",
   creationTimestamp: "2026-12-10T09:00:00Z",
   createTime: "2026-12-10T09:01:00Z",
@@ -596,7 +366,7 @@ describe("GET /rest/v1/pipelineruns", () => {
   });
 
   it("returns the live run once when the run history also has it", async () => {
-    const ended: RunFixture = {
+    const ended: LabelledRunFixture = {
       ...REVIEW_IN_PROGRESS,
       condition: { status: "True", reason: "Succeeded" },
       completionTime: "2026-12-10T11:04:00Z",
@@ -621,8 +391,8 @@ describe("GET /rest/v1/pipelineruns", () => {
 
 function reviewRun(
   name: string,
-  fields: Partial<RunFixture> & { sha: string; created: string }
-): RunFixture {
+  fields: Partial<LabelledRunFixture> & { sha: string; created: string }
+): LabelledRunFixture {
   return {
     name,
     creationTimestamp: fields.created,
@@ -643,7 +413,7 @@ function portalBuildOf(
   name: string,
   branch: string,
   created: string
-): RunFixture {
+): LabelledRunFixture {
   return {
     name,
     creationTimestamp: created,
@@ -732,7 +502,7 @@ describe("GET /rest/v1/pipelineruns: the Review run of a change", () => {
 });
 
 describe("GET /rest/v1/pipelineruns: the Build run from a merge", () => {
-  const BUILD_FROM_MERGE: RunFixture = {
+  const BUILD_FROM_MERGE: LabelledRunFixture = {
     name: "build-my-app-main-merge1",
     creationTimestamp: "2026-12-10T12:00:00Z",
     startTime: "2026-12-10T12:00:01Z",
@@ -991,7 +761,10 @@ describe("GET /rest/v1/pipelineruns: the sourceBranch filter", () => {
   });
 
   it("gives an empty list for a branch with no change, with no Branch lookup", async () => {
-    const gerritBuildOf = (name: string, created: string): RunFixture => ({
+    const gerritBuildOf = (
+      name: string,
+      created: string
+    ): LabelledRunFixture => ({
       ...portalBuildOf(name, "main", created),
       git: {
         "app.edp.epam.com/git-branch": "main",
@@ -1130,13 +903,13 @@ describe("GET /rest/v1/pipelineruns: other filters", () => {
     const live = (
       name: string,
       created: string,
-      fields: Partial<RunFixture> = {}
+      fields: Partial<LabelledRunFixture> = {}
     ) => reviewRun(name, { sha: SHA_NEW, created, ...fields });
     const archivedReview = (
       name: string,
       created: string,
-      fields: Pick<ArchiveFixture, "status" | "completionTime">
-    ): ArchiveFixture => ({
+      fields: Pick<ArchivedRunFixture, "status" | "completionTime">
+    ): ArchivedRunFixture => ({
       ...reviewRun(name, { sha: SHA_OLD, created }),
       ...fields,
     });
@@ -1238,7 +1011,7 @@ describe("GET /rest/v1/pipelineruns: other filters", () => {
   });
 
   it("selects by author, type, deployment and Environment", async () => {
-    const deploy = (name: string, environment: string): RunFixture => ({
+    const deploy = (name: string, environment: string): LabelledRunFixture => ({
       name,
       creationTimestamp: "2026-12-10T10:00:00Z",
       type: "deploy",
@@ -1508,7 +1281,10 @@ describe("GET /rest/v1/pipelineruns: pages", () => {
   });
 
   it("gives only the newest archived run of a reused name, also across pages", async () => {
-    const reused = (created: string, createTime: string): ArchiveFixture => ({
+    const reused = (
+      created: string,
+      createTime: string
+    ): ArchivedRunFixture => ({
       ...reviewRun("run-reused", { sha: SHA_NEW, created }),
       createTime,
       status: "SUCCESS",
@@ -1567,7 +1343,7 @@ describe("GET /rest/v1/pipelineruns: pages", () => {
   });
 
   it("gives one item for a name with two Results of one microsecond, on one page and over pages", async () => {
-    const twin: ArchiveFixture = {
+    const twin: ArchivedRunFixture = {
       ...reviewRun("run-twin", {
         sha: SHA_OLD,
         created: "2026-12-10T09:00:00Z",
@@ -1690,7 +1466,7 @@ describe("GET /rest/v1/pipelineruns: pages", () => {
   });
 
   it("finds the newer copy of each name when another name has 1100 newer copies", async () => {
-    const copy = (name: string, createTime: string): ArchiveFixture => ({
+    const copy = (name: string, createTime: string): ArchivedRunFixture => ({
       ...reviewRun(name, { sha: SHA_OLD, created: "2026-12-10T08:00:00Z" }),
       createTime,
       status: "SUCCESS",
@@ -1712,7 +1488,7 @@ describe("GET /rest/v1/pipelineruns: pages", () => {
   });
 
   it("keeps one item for each name when the lookup of newer copies fails", async () => {
-    const twin: ArchiveFixture = {
+    const twin: ArchivedRunFixture = {
       ...reviewRun("run-twin", {
         sha: SHA_OLD,
         created: "2026-12-10T09:00:00Z",
