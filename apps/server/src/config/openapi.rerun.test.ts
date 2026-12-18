@@ -417,7 +417,7 @@ describe("POST /rest/v1/pipelineruns/{name}/reruns", () => {
     ).not.toHaveProperty("status");
   });
 
-  it("creates a Rerun of a Build run without a Branch guard in this route", async () => {
+  it("creates a Rerun of a Build run with a Branch label and no Project label, with no Branch guard", async () => {
     const res = await rerun({});
     expect(res.statusCode).toBe(201);
     expect(k8s.createResource).toHaveBeenCalledTimes(1);

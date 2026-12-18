@@ -199,6 +199,7 @@ export function createdFromDraft(draft: {
 export interface K8sMock {
   getResource: Mock;
   listResource: Mock;
+  listAllResources?: Mock;
   createResource?: Mock;
   checkSelfSubjectAccess?: Mock;
 }
@@ -275,6 +276,12 @@ const encode = (value: unknown) =>
 const MIN_PAGE_SIZE = 5;
 const MAX_PAGE_SIZE = 10_000;
 const DEFAULT_PAGE_SIZE = 50;
+
+export function runHistoryNetworkError(): HttpNetworkError {
+  return new HttpNetworkError("Tekton Results", {
+    cause: new Error(`connect ECONNREFUSED ${INTERNAL.runHistoryUrl}`),
+  });
+}
 
 function runHistoryStatusError(status: number, statusText: string) {
   return new HttpStatusError({
@@ -382,11 +389,7 @@ export class FakeRunHistory {
       throw notConfiguredError("Tekton Results", "TEKTON_RESULTS_URL");
     }
     const reach = async <T>(answer: () => T): Promise<T> => {
-      if (this.state === "unreachable") {
-        throw new HttpNetworkError("Tekton Results", {
-          cause: new Error(`connect ECONNREFUSED ${INTERNAL.runHistoryUrl}`),
-        });
-      }
+      if (this.state === "unreachable") throw runHistoryNetworkError();
       if (this.state === "faulty") throw new Error(INTERNAL.fault);
       return answer();
     };

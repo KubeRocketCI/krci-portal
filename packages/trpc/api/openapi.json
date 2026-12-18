@@ -3,7 +3,7 @@
   "info": {
     "title": "KubeRocketCI Portal API",
     "description": "Contract rule: a client ignores unknown response fields and accepts an unknown enum value in a response.",
-    "version": "4.2.0"
+    "version": "4.3.0"
   },
   "servers": [
     {
@@ -2554,7 +2554,7 @@
       "post": {
         "operationId": "pipelineRun-rerun",
         "summary": "Create a Rerun of a PipelineRun",
-        "description": "Copies the Source run and overlays named text params. Answers 201 with `kind` `created` and the new run, or `kind` `dryRun` and its manifest. GitLab Build and Review runs build the same commit; GitHub runs and Portal-started Build runs build the current head of the Branch. Gerrit and Bitbucket are not confirmed.",
+        "description": "Copies the Source run and overlays named text params. Answers 201 with `kind` `created` and the new run, or `kind` `dryRun` and its manifest. GitLab Build and Review runs build the same commit; GitHub runs and Portal-started Build runs build the current head of the Branch. Gerrit and Bitbucket are not confirmed. A Rerun of a Build run with a Project label and a Branch label answers 409 when the Branch is not ready or stale (`branch_not_ready`, `branch_stale`), when a Build run of the Branch is in progress (`build_in_progress`), and when a Build run of the Branch is newer (`rerun_superseded`); 404 `branch_not_found` when the Branch does not exist. A dry run is not refused.",
         "tags": [
           "pipelinerun"
         ],
@@ -2842,6 +2842,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/error.NOT_FOUND"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.CONFLICT"
                 }
               }
             }
@@ -6891,6 +6901,7 @@
                   "pipeline_not_found",
                   "pipelinerun_not_found",
                   "project_not_found",
+                  "rerun_superseded",
                   "task_not_found",
                   "trigger_template_not_found",
                   "unauthenticated"
@@ -6958,6 +6969,7 @@
                   "pipeline_not_found",
                   "pipelinerun_not_found",
                   "project_not_found",
+                  "rerun_superseded",
                   "task_not_found",
                   "trigger_template_not_found",
                   "unauthenticated"
@@ -7025,6 +7037,7 @@
                   "pipeline_not_found",
                   "pipelinerun_not_found",
                   "project_not_found",
+                  "rerun_superseded",
                   "task_not_found",
                   "trigger_template_not_found",
                   "unauthenticated"
@@ -7092,6 +7105,7 @@
                   "pipeline_not_found",
                   "pipelinerun_not_found",
                   "project_not_found",
+                  "rerun_superseded",
                   "task_not_found",
                   "trigger_template_not_found",
                   "unauthenticated"
@@ -7159,6 +7173,7 @@
                   "pipeline_not_found",
                   "pipelinerun_not_found",
                   "project_not_found",
+                  "rerun_superseded",
                   "task_not_found",
                   "trigger_template_not_found",
                   "unauthenticated"
@@ -7226,6 +7241,7 @@
                   "pipeline_not_found",
                   "pipelinerun_not_found",
                   "project_not_found",
+                  "rerun_superseded",
                   "task_not_found",
                   "trigger_template_not_found",
                   "unauthenticated"
@@ -7293,6 +7309,7 @@
                   "pipeline_not_found",
                   "pipelinerun_not_found",
                   "project_not_found",
+                  "rerun_superseded",
                   "task_not_found",
                   "trigger_template_not_found",
                   "unauthenticated"
@@ -7360,6 +7377,7 @@
                   "pipeline_not_found",
                   "pipelinerun_not_found",
                   "project_not_found",
+                  "rerun_superseded",
                   "task_not_found",
                   "trigger_template_not_found",
                   "unauthenticated"
@@ -7427,6 +7445,7 @@
                   "pipeline_not_found",
                   "pipelinerun_not_found",
                   "project_not_found",
+                  "rerun_superseded",
                   "task_not_found",
                   "trigger_template_not_found",
                   "unauthenticated"
@@ -7494,6 +7513,7 @@
                   "pipeline_not_found",
                   "pipelinerun_not_found",
                   "project_not_found",
+                  "rerun_superseded",
                   "task_not_found",
                   "trigger_template_not_found",
                   "unauthenticated"
@@ -7561,6 +7581,7 @@
                   "pipeline_not_found",
                   "pipelinerun_not_found",
                   "project_not_found",
+                  "rerun_superseded",
                   "task_not_found",
                   "trigger_template_not_found",
                   "unauthenticated"
@@ -7628,6 +7649,7 @@
                   "pipeline_not_found",
                   "pipelinerun_not_found",
                   "project_not_found",
+                  "rerun_superseded",
                   "task_not_found",
                   "trigger_template_not_found",
                   "unauthenticated"
@@ -7695,6 +7717,7 @@
                   "pipeline_not_found",
                   "pipelinerun_not_found",
                   "project_not_found",
+                  "rerun_superseded",
                   "task_not_found",
                   "trigger_template_not_found",
                   "unauthenticated"
@@ -7762,6 +7785,7 @@
                   "pipeline_not_found",
                   "pipelinerun_not_found",
                   "project_not_found",
+                  "rerun_superseded",
                   "task_not_found",
                   "trigger_template_not_found",
                   "unauthenticated"
@@ -7829,6 +7853,7 @@
                   "pipeline_not_found",
                   "pipelinerun_not_found",
                   "project_not_found",
+                  "rerun_superseded",
                   "task_not_found",
                   "trigger_template_not_found",
                   "unauthenticated"
@@ -7896,6 +7921,7 @@
                   "pipeline_not_found",
                   "pipelinerun_not_found",
                   "project_not_found",
+                  "rerun_superseded",
                   "task_not_found",
                   "trigger_template_not_found",
                   "unauthenticated"
@@ -7963,6 +7989,7 @@
                   "pipeline_not_found",
                   "pipelinerun_not_found",
                   "project_not_found",
+                  "rerun_superseded",
                   "task_not_found",
                   "trigger_template_not_found",
                   "unauthenticated"
@@ -8030,6 +8057,7 @@
                   "pipeline_not_found",
                   "pipelinerun_not_found",
                   "project_not_found",
+                  "rerun_superseded",
                   "task_not_found",
                   "trigger_template_not_found",
                   "unauthenticated"
@@ -8097,6 +8125,7 @@
                   "pipeline_not_found",
                   "pipelinerun_not_found",
                   "project_not_found",
+                  "rerun_superseded",
                   "task_not_found",
                   "trigger_template_not_found",
                   "unauthenticated"
@@ -8164,6 +8193,7 @@
                   "pipeline_not_found",
                   "pipelinerun_not_found",
                   "project_not_found",
+                  "rerun_superseded",
                   "task_not_found",
                   "trigger_template_not_found",
                   "unauthenticated"
@@ -8231,6 +8261,7 @@
                   "pipeline_not_found",
                   "pipelinerun_not_found",
                   "project_not_found",
+                  "rerun_superseded",
                   "task_not_found",
                   "trigger_template_not_found",
                   "unauthenticated"

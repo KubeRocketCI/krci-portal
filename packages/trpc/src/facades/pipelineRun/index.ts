@@ -1,4 +1,10 @@
-import { tektonResultAnnotations, type PipelineRun, type PipelineRunRef, type TaskRun } from "@my-project/shared";
+import {
+  pipelineType,
+  tektonResultAnnotations,
+  type PipelineRun,
+  type PipelineRunRef,
+  type TaskRun,
+} from "@my-project/shared";
 import { TRPCError } from "@trpc/server";
 import type { TRPCContext } from "../../context/types.js";
 import {
@@ -13,8 +19,9 @@ import {
   type PipelineRunLogsInput,
 } from "../../schemas/pipelineRunLogs.js";
 import { causeReasonOf, publicCause } from "../../utils/restErrorReason/index.js";
-import { listRuns, type PipelineRunListRequest } from "./list.js";
+import { listRuns, readRunPage, type ListStores, type PipelineRunListRequest } from "./list.js";
 import { getLiveRun, listLiveTaskRuns, type LiveStoreClient } from "./liveStore.js";
+import { findNewerRun } from "./newerRun.js";
 import { toPipelineRunObject, toResults, toTasks, type Origin, type TaskEntry } from "./object.js";
 import { RunHistory, type ArchivedRun, type ReadLog } from "./runHistory.js";
 import { isFailure, isInProgress, pipelineRunStatusOf } from "./status.js";
@@ -192,15 +199,31 @@ export class PipelineRunFacade {
   }
 
   list(request: PipelineRunListRequest): Promise<PipelineRunList> {
-    return listRuns(
-      {
-        k8sClient: this.k8sClient,
-        portalUrl: this.portalUrl,
-        openHistory: (namespace, timeoutMs) => this.openHistory(namespace, timeoutMs),
-        logFault: this.logFault,
-      },
-      request
+    return listRuns(this.listStores(), request);
+  }
+
+  /** A run history that fails gives the live runs only. */
+  findNewerBuildRun(
+    source: PipelineRun,
+    { namespace, project, branchResource }: { namespace: string; project: string; branchResource: string }
+  ): Promise<PipelineRun | undefined> {
+    const stores = this.listStores();
+    return findNewerRun(
+      // A page of 2 holds `source` and one other run.
+      (cursor) =>
+        readRunPage(stores, { namespace, project, type: pipelineType.build, limit: 2, cursor }, branchResource),
+      source,
+      this.logFault
     );
+  }
+
+  private listStores(): ListStores {
+    return {
+      k8sClient: this.k8sClient,
+      portalUrl: this.portalUrl,
+      openHistory: (namespace, timeoutMs) => this.openHistory(namespace, timeoutMs),
+      logFault: this.logFault,
+    };
   }
 
   /** For a run that is not live. A fault of the run history gives false. */

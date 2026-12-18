@@ -91,14 +91,19 @@ export function expectNoInternalText(text: string): void {
   for (const internal of INTERNAL_TEXTS) expect(text).not.toContain(internal);
 }
 
+export function logLinesOf(
+  logLines: string[],
+  response: { headers: Record<string, unknown> }
+): string[] {
+  const requestId = response.headers["x-request-id"];
+  expect(requestId).toEqual(expect.any(String));
+  return logLines.filter((line) => line.includes(`"reqId":"${requestId}"`));
+}
+
 export function logLineOf(
   logLines: string[],
   response: { headers: Record<string, unknown> },
   text: string
 ): string | undefined {
-  const requestId = response.headers["x-request-id"];
-  expect(requestId).toEqual(expect.any(String));
-  return logLines.find(
-    (line) => line.includes(`"reqId":"${requestId}"`) && line.includes(text)
-  );
+  return logLinesOf(logLines, response).find((line) => line.includes(text));
 }

@@ -1,6 +1,6 @@
-import { BUILD_MANAGED_PARAM_NAMES, getBranchBuildBlock, z } from "@my-project/shared";
+import { BUILD_MANAGED_PARAM_NAMES, z } from "@my-project/shared";
 import { TRPCError } from "@trpc/server";
-import { createLiveRun, findBuildInProgress } from "../../../../facades/pipelineRun/liveStore.js";
+import { createLiveRun } from "../../../../facades/pipelineRun/liveStore.js";
 import { toPipelineRunObject } from "../../../../facades/pipelineRun/object.js";
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
 import { branchRefShape } from "../../../../schemas/branch.js";
@@ -12,6 +12,7 @@ import { resolveBuildDraft } from "../../resolveBuild.js";
 import { validationCause } from "../../../../utils/restErrorReason/index.js";
 import type { TRPCContext } from "../../../../context/types.js";
 import { assertPipelineRunAccess, toPublicApiError } from "../../apiErrors.js";
+import { assertBranchAcceptsBuild } from "../../branchGuard.js";
 import { defaultNamespace } from "../../defaultNamespace.js";
 
 const MANAGED_PARAM_NAMES: ReadonlySet<string> = new Set(BUILD_MANAGED_PARAM_NAMES);
@@ -109,33 +110,7 @@ async function build(input: BuildInput, ctx: TRPCContext): Promise<StartRunOutpu
     };
   }
 
-  const buildBlock = getBranchBuildBlock(codebase, codebaseBranch);
-
-  if (buildBlock === "notReady") {
-    throw new TRPCError({
-      code: "CONFLICT",
-      message: `branch '${codebaseBranch.spec.branchName}' of codebase '${project}' is not ready`,
-      cause: validationCause("branch_not_ready", { project, branch: codebaseBranch.spec.branchName }),
-    });
-  }
-
-  if (buildBlock === "stale") {
-    throw new TRPCError({
-      code: "CONFLICT",
-      message: `branch '${codebaseBranch.spec.branchName}' of codebase '${project}' is stale`,
-      cause: validationCause("branch_stale", { project, branch: codebaseBranch.spec.branchName }),
-    });
-  }
-
-  const runInProgress = await findBuildInProgress(k8sClient, namespace, codebaseBranch.metadata.name);
-
-  if (runInProgress) {
-    throw new TRPCError({
-      code: "CONFLICT",
-      message: `a build is already running for branch '${codebaseBranch.spec.branchName}' of codebase '${project}'`,
-      cause: validationCause("build_in_progress", { pipelineRun: runInProgress.metadata.name, namespace }),
-    });
-  }
+  await assertBranchAcceptsBuild(k8sClient, { namespace, project, codebase, codebaseBranch });
 
   const created = await createLiveRun(k8sClient, namespace, draft);
 

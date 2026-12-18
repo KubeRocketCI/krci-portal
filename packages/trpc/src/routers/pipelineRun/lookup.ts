@@ -107,6 +107,29 @@ export async function listProjectBranches(
   return labelled.filter((item) => getBranchProject(item) === project);
 }
 
+function branchNotFound(project: string, branch: string): TRPCError {
+  return new TRPCError({
+    code: "NOT_FOUND",
+    message: `branch '${branch}' of codebase '${project}' not found`,
+    cause: validationCause("branch_not_found", { project, branch }),
+  });
+}
+
+/** The Branch label of a run holds the resource name, not the Git branch name. */
+export async function getProjectBranch(
+  k8sClient: ResourceLister,
+  namespace: string,
+  project: string,
+  resourceName: string
+): Promise<CodebaseBranch> {
+  const codebaseBranches = await listProjectBranches(k8sClient, namespace, project);
+  const found = codebaseBranches.find((item) => item.metadata.name === resourceName);
+
+  if (!found) throw branchNotFound(project, resourceName);
+
+  return found;
+}
+
 /** CodebaseBranch `metadata.name` is not predictable: the Portal appends a random suffix, manifests do not. */
 export async function findCodebaseBranch(
   k8sClient: ResourceLister,
@@ -117,13 +140,7 @@ export async function findCodebaseBranch(
   const codebaseBranches = await listProjectBranches(k8sClient, namespace, project);
   const matching = codebaseBranches.filter((item) => item.spec?.branchName === branchName);
 
-  if (matching.length === 0) {
-    throw new TRPCError({
-      code: "NOT_FOUND",
-      message: `branch '${branchName}' of codebase '${project}' not found`,
-      cause: validationCause("branch_not_found", { project, branch: branchName }),
-    });
-  }
+  if (matching.length === 0) throw branchNotFound(project, branchName);
 
   if (matching.length > 1) {
     throw new TRPCError({

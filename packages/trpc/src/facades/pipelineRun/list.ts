@@ -22,7 +22,7 @@ import { historyTimeUs } from "./runTime.js";
 import { MIN_RUN_HISTORY_PAGE_SIZE, type RunHistory, type RunHistoryPlace } from "./runHistory.js";
 
 /** A list call reads at most this number of run history pages; more gives a short page with a cursor. */
-const MAX_RUN_HISTORY_PAGES = 10;
+export const MAX_RUN_HISTORY_PAGES = 10;
 
 /** No further run history page after this time: a short page with a cursor. Also the time limit of each page read. */
 const RUN_HISTORY_READ_BUDGET_MS = 10_000;
@@ -52,27 +52,44 @@ interface RunHistoryRead {
   state: RunHistoryState;
 }
 
+export interface RunPage {
+  runs: PipelineRun[];
+  nextCursor: string | null;
+  archive: RunHistoryState;
+  objectOf: (run: PipelineRun) => PipelineRunObject;
+}
+
 /**
  * Live and run history runs, newest first, one item for each name: the live run wins.
  * The live list uses the Caller token: a 403 gives `permission_denied`, with no run history runs.
  * A run history that is not configured or that fails gives the live runs and its state.
  */
-export async function listRuns(
+export async function listRuns(stores: ListStores, request: PipelineRunListRequest): Promise<PipelineRunList> {
+  const { runs, nextCursor, archive, objectOf } = await readRunPage(stores, request);
+  return { items: runs.map(objectOf), nextCursor, archive };
+}
+
+/** `branchResource`: a Branch that the Caller has read; its lookups and access checks are skipped. */
+export async function readRunPage(
   stores: ListStores,
-  { limit, cursor, ...filters }: PipelineRunListRequest
-): Promise<PipelineRunList> {
+  { limit, cursor, ...filters }: PipelineRunListRequest,
+  branchResource?: string
+): Promise<RunPage> {
   const { namespace, project, branch } = filters;
+  const cursorScope = branchResource === undefined ? filters : { ...filters, branchResource };
   const scope: ListScope = {
     namespace,
     query: runQueryOf(filters),
-    position: cursor === undefined ? undefined : decodeCursor(cursor, filters),
+    position: cursor === undefined ? undefined : decodeCursor(cursor, cursorScope),
     limit,
   };
 
   const live = await withAccess("PipelineRuns", "list", namespace, () =>
     listLiveRuns(stores.k8sClient, namespace, liveSelectorOf(scope.query))
   );
-  if (project !== undefined) {
+  if (branchResource !== undefined) {
+    scope.query.branch = branchResource;
+  } else if (project !== undefined) {
     await getCodebase(stores.k8sClient, namespace, project);
     if (branch !== undefined) {
       const codebaseBranch = await findCodebaseBranch(stores.k8sClient, namespace, project, branch);
@@ -106,9 +123,10 @@ export async function listRuns(
   const page = pageOf(liveRuns, history, scope);
   const runs = runHistory ? await withoutOlderCopies(stores, runHistory, page.runs, namespace) : page.runs;
   return {
-    items: runs.map(objectOf),
-    nextCursor: page.next ? encodeCursor(page.next, filters) : null,
+    runs,
+    nextCursor: page.next ? encodeCursor(page.next, cursorScope) : null,
     archive: history.state,
+    objectOf,
   };
 }
 
