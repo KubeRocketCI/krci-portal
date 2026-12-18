@@ -62,6 +62,31 @@ export const pipelineRunObjectSchema = z.object({
       "The name of the immediate Source run. Null if there is no Rerun label or if the archived list item's " +
         "Tekton Result does not carry it. A full archived read uses the stored PipelineRun record."
     ),
+  autoDeploy: z
+    .boolean()
+    .describe(
+      "True when the run has the label `app.edp.epam.com/cdstagedeploy`, which the codebase operator writes on a " +
+        "Deploy run that AutoDeploy starts. A Rerun of such a run keeps the label. False for an archived list item " +
+        "whose Tekton Result does not carry the label. A full archived read uses the stored PipelineRun record."
+    ),
+  versions: z
+    .array(
+      z.object({
+        project: z.string(),
+        version: z.string().describe("The `imageTag` of the payload entry."),
+        customValues: z
+          .boolean()
+          .nullable()
+          .describe("Null when the payload entry has none, as for AutoDeploy, or when it is not a boolean."),
+      })
+    )
+    .nullable()
+    .describe(
+      "The Versions that a Deploy run requests: the parsed `APPLICATIONS_PAYLOAD` param, sorted by `project`. " +
+        "Null for a run that is not a Deploy run, for a param that is absent or is not a JSON object of entries " +
+        "with a string `imageTag` (one bad entry nulls the whole list), and for an archived list item, which holds " +
+        "no params: read the run by name."
+    ),
   origin: pipelineRunOriginSchema,
   portalUrl: z.string().nullable(),
 });

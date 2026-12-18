@@ -34,3 +34,4 @@ The contract document `packages/trpc/api/openapi.json` has two clients outside t
 - Contract version 4.3.0 adds the error tag `rerun_superseded` (409) and the 409 answer of the Rerun route for a Build run (ADR 0008). A released CLI or MCP server does not call the Rerun route.
 - Contract version 4.4.0 adds the error tag `deploy_in_progress` (409) and the 409 answers of the Rerun route for a Deploy run and a Clean run (ADR 0008).
 - Contract version 4.5.0 adds the route `GET /deployments/{deployment}/environments/{environment}/projects`: the deployed state of an Environment. The permission_denied resources gain `Applications`, `QuickLinks` and `Versions`.
+- Contract version 4.6.0 adds the PipelineRun fields `autoDeploy` and `versions`. No released client reads them.

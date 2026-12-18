@@ -855,6 +855,20 @@ describe("normalizeResultToPipelineRun", () => {
     });
   });
 
+  it("gives a Result that carries the AutoDeploy annotation the cdstagedeploy label", () => {
+    const autoDeploy: TektonResult = {
+      ...mockTektonResult,
+      annotations: {
+        [tektonResultAnnotations.objectMetadataName]: "deploy-demo-dev-x7k2p",
+        "app.edp.epam.com/cdstagedeploy": "demo-dev-x1",
+      },
+    };
+
+    expect(normalizeResultToPipelineRun(autoDeploy, "edp-delivery").metadata.labels).toEqual({
+      "app.edp.epam.com/cdstagedeploy": "demo-dev-x1",
+    });
+  });
+
   it("keeps the patchset number of a Gerrit Result in resultAnnotations", () => {
     const gerrit: TektonResult = {
       ...mockTektonResult,

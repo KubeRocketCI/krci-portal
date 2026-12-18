@@ -19,6 +19,7 @@ import type {
 import { httpUrlOf } from "../../utils/httpUrl/index.js";
 import { portalPageUrl } from "../../utils/portalUrl/index.js";
 import { pipelineRunStatusOf, stepStatusOf, taskRunStatusOf } from "./status.js";
+import { autoDeployOf, versionsOf } from "./versions.js";
 
 const FULL_COMMIT_SHA = /^[0-9a-f]{40}$/;
 
@@ -75,6 +76,8 @@ export function toPipelineRunObject(run: PipelineRun, origin: Origin, portalUrl:
     completionTime: run.status?.completionTime ?? null,
     commitSha: commitShaOf(run),
     rerunOf: labels[pipelineRunLabels.rerunOf] || null,
+    autoDeploy: autoDeployOf(run),
+    versions: versionsOf(run),
     origin,
     portalUrl: portalPageUrl(portalUrl, "cicd", "pipelineruns", namespace, run.metadata.name),
   };

@@ -71,7 +71,16 @@ function pipelineRunObject(run: LabelledRunFixture): Json {
         ? { [RESULT_ANNOTATIONS]: JSON.stringify(run.git) }
         : {},
     },
-    spec: { pipelineRef: { name: run.pipeline ?? "github-review" } },
+    spec: {
+      pipelineRef: { name: run.pipeline ?? "github-review" },
+      ...(run.applicationsPayload === undefined
+        ? {}
+        : {
+            params: [
+              { name: "APPLICATIONS_PAYLOAD", value: run.applicationsPayload },
+            ],
+          }),
+    },
     status: {
       ...(run.condition
         ? { conditions: [{ type: "Succeeded", ...run.condition }] }
@@ -291,6 +300,8 @@ describe("GET /rest/v1/pipelineruns", () => {
           completionTime: null,
           commitSha: SHA_NEW,
           rerunOf: null,
+          autoDeploy: false,
+          versions: null,
           origin: "live",
           portalUrl:
             "http://localhost:8000/c/main/cicd/pipelineruns/edp/review-my-app-main-new01",
@@ -314,6 +325,8 @@ describe("GET /rest/v1/pipelineruns", () => {
           completionTime: "2026-12-10T09:05:00Z",
           commitSha: SHA_OLD,
           rerunOf: null,
+          autoDeploy: false,
+          versions: null,
           origin: "archived",
           portalUrl:
             "http://localhost:8000/c/main/cicd/pipelineruns/edp/review-my-app-main-old01",
@@ -363,6 +376,148 @@ describe("GET /rest/v1/pipelineruns", () => {
         }),
       ])
     );
+  });
+
+  describe("autoDeploy and versions", () => {
+    const DEPLOY: LabelledRunFixture = {
+      name: "deploy-demo-dev-live1",
+      creationTimestamp: "2026-12-10T12:00:00Z",
+      startTime: "2026-12-10T12:00:02Z",
+      type: "deploy",
+      deployment: "demo",
+      environment: "demo-dev",
+      condition: { status: "Unknown", reason: "Running" },
+      applicationsPayload: JSON.stringify({
+        "zeta-app": { imageTag: "2.0.0", customValues: true },
+        "alpha-app": { imageTag: "1.4.2", customValues: false },
+      }),
+    };
+
+    const AUTO_DEPLOY: LabelledRunFixture = {
+      ...DEPLOY,
+      name: "deploy-demo-dev-auto1",
+      creationTimestamp: "2026-12-10T12:10:00Z",
+      cdStageDeploy: "demo-dev-x1",
+      applicationsPayload: JSON.stringify({
+        "alpha-app": { imageTag: "1.4.3", imageDigest: "sha256:4567" },
+      }),
+    };
+
+    async function itemsByName(): Promise<Record<string, Json>> {
+      const response = await list();
+      expect(response.statusCode).toBe(200);
+      return Object.fromEntries(
+        response.json<ListBody>().items.map((item) => [item.name, item])
+      );
+    }
+
+    it("returns the requested Versions of a live manual Deploy run and of an AutoDeploy run", async () => {
+      cluster.add(DEPLOY, AUTO_DEPLOY, REVIEW_IN_PROGRESS);
+
+      const items = await itemsByName();
+
+      expect(items[DEPLOY.name]).toMatchObject({
+        autoDeploy: false,
+        versions: [
+          { project: "alpha-app", version: "1.4.2", customValues: false },
+          { project: "zeta-app", version: "2.0.0", customValues: true },
+        ],
+      });
+      expect(items[AUTO_DEPLOY.name]).toMatchObject({
+        autoDeploy: true,
+        versions: [
+          { project: "alpha-app", version: "1.4.3", customValues: null },
+        ],
+      });
+      expect(items[REVIEW_IN_PROGRESS.name]).toMatchObject({
+        autoDeploy: false,
+        versions: null,
+      });
+    });
+
+    it("returns no Versions for a live Deploy run whose payload does not parse, and the other runs", async () => {
+      const payload = "{not json for demo-secret-registry.example.com";
+      cluster.add(
+        { ...DEPLOY, applicationsPayload: payload },
+        REVIEW_IN_PROGRESS
+      );
+
+      const response = await list();
+
+      expect(response.statusCode).toBe(200);
+      expect(response.body).not.toContain("demo-secret-registry");
+      const items = response.json<ListBody>().items;
+      expect(items.map((item) => item.name).sort()).toEqual([
+        DEPLOY.name,
+        REVIEW_IN_PROGRESS.name,
+      ]);
+      expect(items.find((item) => item.name === DEPLOY.name)).toMatchObject({
+        type: "deploy",
+        autoDeploy: false,
+        versions: null,
+      });
+    });
+
+    it("returns autoDeploy true for an archived item only when its Result carries the label, and no Versions", async () => {
+      history.archive(
+        {
+          ...AUTO_DEPLOY,
+          name: "deploy-demo-dev-old1",
+          creationTimestamp: "2026-12-10T08:00:00Z",
+          status: "SUCCESS",
+        },
+        {
+          ...AUTO_DEPLOY,
+          name: "deploy-demo-dev-old2",
+          creationTimestamp: "2026-12-10T08:10:00Z",
+          status: "SUCCESS",
+          summarizeCdStageDeploy: true,
+        }
+      );
+
+      const items = await itemsByName();
+
+      expect(items["deploy-demo-dev-old1"]).toMatchObject({
+        origin: "archived",
+        autoDeploy: false,
+        versions: null,
+      });
+      expect(items["deploy-demo-dev-old2"]).toMatchObject({
+        origin: "archived",
+        autoDeploy: true,
+        versions: null,
+      });
+    });
+
+    it("returns the Versions of a run while the cluster holds it and none once only the run history does", async () => {
+      const ended: LabelledRunFixture = {
+        ...DEPLOY,
+        condition: { status: "True", reason: "Succeeded" },
+        completionTime: "2026-12-10T12:04:00Z",
+      };
+      cluster.add(ended);
+      history.archive({
+        ...ended,
+        createTime: "2026-12-10T12:01:00Z",
+        status: "SUCCESS",
+      });
+
+      const whileLive = (await itemsByName())[ended.name];
+      cluster.remove(ended.name);
+      const afterRemoval = (await itemsByName())[ended.name];
+
+      expect(whileLive).toMatchObject({
+        origin: "live",
+        versions: [
+          { project: "alpha-app", version: "1.4.2", customValues: false },
+          { project: "zeta-app", version: "2.0.0", customValues: true },
+        ],
+      });
+      expect(afterRemoval).toMatchObject({
+        origin: "archived",
+        versions: null,
+      });
+    });
   });
 
   it("returns the live run once when the run history also has it", async () => {

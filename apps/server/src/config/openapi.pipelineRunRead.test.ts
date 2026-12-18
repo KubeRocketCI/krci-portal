@@ -276,6 +276,8 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
       completionTime: null,
       commitSha: SHA,
       rerunOf: null,
+      autoDeploy: false,
+      versions: null,
       origin: "live",
       portalUrl:
         "http://localhost:8000/c/main/cicd/pipelineruns/team-a/review-my-app-x7k2p",
@@ -449,6 +451,151 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
         sourceBranch: null,
       });
     }
+  });
+
+  describe("autoDeploy and versions", () => {
+    const DEPLOY_LABELS = {
+      "app.edp.epam.com/pipelinetype": "deploy",
+      "app.edp.epam.com/cdpipeline": "demo",
+      "app.edp.epam.com/cdstage": "demo-dev",
+    };
+
+    function deployRun(
+      payload: string | undefined,
+      labels: Record<string, string> = {}
+    ): RunFixture {
+      return {
+        ...PORTAL_BUILD,
+        name: "deploy-demo-dev-k3j9s",
+        labels: { ...DEPLOY_LABELS, ...labels },
+        git: undefined,
+        spec: {
+          pipelineRef: { name: "deploy" },
+          params: [
+            { name: "CDPIPELINE", value: "demo" },
+            ...(payload === undefined
+              ? []
+              : [{ name: "APPLICATIONS_PAYLOAD", value: payload }]),
+          ],
+        },
+      };
+    }
+
+    const MANUAL_PAYLOAD = JSON.stringify({
+      "zeta-app": { imageTag: "2.0.0", customValues: true },
+      "alpha-app": {
+        imageTag: "1.4.2",
+        customValues: false,
+        imageDigest: "sha256:0123",
+      },
+    });
+
+    it("gives a manual Deploy run the requested Versions sorted by Project", async () => {
+      const stores = await readOnEachStore(deployRun(MANUAL_PAYLOAD));
+
+      for (const run of stores) {
+        expect(run).toMatchObject({
+          autoDeploy: false,
+          versions: [
+            { project: "alpha-app", version: "1.4.2", customValues: false },
+            { project: "zeta-app", version: "2.0.0", customValues: true },
+          ],
+        });
+      }
+    });
+
+    it("gives an AutoDeploy run autoDeploy true and customValues null", async () => {
+      const stores = await readOnEachStore(
+        deployRun(
+          JSON.stringify({
+            "alpha-app": { imageTag: "1.4.3", imageDigest: "sha256:4567" },
+          }),
+          { "app.edp.epam.com/cdstagedeploy": "demo-dev-x1" }
+        )
+      );
+
+      for (const run of stores) {
+        expect(run).toMatchObject({
+          autoDeploy: true,
+          versions: [
+            { project: "alpha-app", version: "1.4.3", customValues: null },
+          ],
+        });
+      }
+    });
+
+    it("gives a Build run autoDeploy false and no Versions", async () => {
+      const stores = await readOnEachStore(PORTAL_BUILD);
+
+      for (const run of stores) {
+        expect(run).toMatchObject({ autoDeploy: false, versions: null });
+      }
+    });
+
+    it("gives a Clean run no Versions, also with a payload", async () => {
+      const stores = await readOnEachStore({
+        ...deployRun(MANUAL_PAYLOAD),
+        name: "clean-demo-dev-k3j9s",
+        labels: { ...DEPLOY_LABELS, "app.edp.epam.com/pipelinetype": "clean" },
+      });
+
+      for (const run of stores) {
+        expect(run).toMatchObject({ type: "clean", versions: null });
+      }
+    });
+
+    it.each([
+      ["no APPLICATIONS_PAYLOAD param", undefined],
+      ["an empty payload", ""],
+      ["text that is not JSON", "{not json"],
+      ["a JSON array", '[{"imageTag":"1.0.0"}]'],
+      ["a JSON string", '"alpha-app"'],
+      ["JSON null", "null"],
+      ["an entry that is not an object", '{"alpha-app":"1.0.0"}'],
+      ["an entry with no imageTag", '{"alpha-app":{"customValues":true}}'],
+      ["an imageTag that is not text", '{"alpha-app":{"imageTag":1}}'],
+    ])(
+      "gives a Deploy run with %s no Versions and keeps the rest of the object",
+      async (_, payload) => {
+        const stores = await readOnEachStore(deployRun(payload));
+
+        for (const run of stores) {
+          expect(run).toMatchObject({
+            type: "deploy",
+            deployment: "demo",
+            autoDeploy: false,
+            versions: null,
+          });
+        }
+      }
+    );
+
+    it("gives a Deploy run with an empty payload object an empty list of Versions", async () => {
+      const stores = await readOnEachStore(deployRun("{}"));
+
+      for (const run of stores) {
+        expect(run).toMatchObject({ versions: [] });
+      }
+    });
+
+    it("reads a payload of many Projects", async () => {
+      const PROJECTS = 500;
+      const payload = JSON.stringify(
+        Object.fromEntries(
+          Array.from({ length: PROJECTS }, (_, i) => [
+            `app-${String(i).padStart(3, "0")}`,
+            { imageTag: `1.0.${i}`, customValues: false },
+          ])
+        )
+      );
+
+      const [live] = await readOnEachStore(deployRun(payload));
+
+      expect(live.versions).toHaveLength(PROJECTS);
+      expect((live.versions as { project: string }[])[0].project).toBe(
+        "app-000"
+      );
+    });
   });
 
   it.each([

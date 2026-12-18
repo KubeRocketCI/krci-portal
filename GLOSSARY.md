@@ -206,6 +206,10 @@ _Avoid_: build (alone, for the run), CI run, release
 A PipelineRun that deploys one Version of every Project of a Deployment to one Environment. Its labels `cdpipeline` (the name of the Deployment) and `cdstage` (the resource name of the Environment) identify the Environment.
 _Avoid_: deployment (for the run), release, rollout
 
+**AutoDeploy run**:
+A Deploy run with the label `cdstagedeploy`. The codebase operator sets it on the run that it creates for a CDStageDeploy; a Rerun of it keeps the label and is an AutoDeploy run too.
+_Avoid_: automatic run, auto run
+
 **Clean run**:
 A PipelineRun that deletes the Argo CD applications of one Environment. It carries the Environment labels of a Deploy run.
 
