@@ -1,12 +1,14 @@
 import { Application } from "../../types.js";
 
+export const NO_DEPLOYED_VERSION = "NaN";
+
 export const getDeployedVersion = (
   withValuesOverride: boolean,
   isHelm: boolean,
   application: Application | undefined
 ): string => {
   if (!application) {
-    return "NaN";
+    return NO_DEPLOYED_VERSION;
   }
 
   if (withValuesOverride) {

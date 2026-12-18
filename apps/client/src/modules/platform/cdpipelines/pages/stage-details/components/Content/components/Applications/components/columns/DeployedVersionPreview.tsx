@@ -3,7 +3,7 @@ import { LinkCreationService } from "@/k8s/services/link-creation";
 import { useQuickLinksUrlListWatch } from "@/modules/platform/cdpipelines/pages/stage-details/hooks";
 import { getAppDeployedVersion } from "@/modules/platform/cdpipelines/pages/stage-details/utils/getAppDeployedVersion";
 import { Tooltip } from "@/core/components/ui/tooltip";
-import { Application, applicationLabels, Codebase, systemQuickLink } from "@my-project/shared";
+import { Application, applicationLabels, Codebase, findRepositoryImage, systemQuickLink } from "@my-project/shared";
 import { Link } from "@tanstack/react-router";
 import { CircleCheck, Fingerprint, SquareArrowOutUpRight } from "lucide-react";
 import React from "react";
@@ -63,7 +63,7 @@ export const DeployedVersionPreviewColumn = ({
 
     const imageRepo = helmParams?.find((el: { name: string }) => el.name === "image.repository")?.value;
     if (imageRepo) {
-      return images.find((img: string) => img.startsWith(`${imageRepo}:`) || img.startsWith(`${imageRepo}@`));
+      return findRepositoryImage(images, imageRepo);
     }
 
     return images[0];

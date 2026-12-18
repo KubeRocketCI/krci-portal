@@ -47,6 +47,7 @@ const PROCEDURE_ROUTES = [
   "deployment.get",
   "environment.list",
   "environment.get",
+  "environment.projects",
   "sonarqube.getProjects",
   "sonarqube.getProject",
   "sonarqube.getQualityGateDetails",

@@ -3,7 +3,7 @@
   "info": {
     "title": "KubeRocketCI Portal API",
     "description": "Contract rule: a client ignores unknown response fields and accepts an unknown enum value in a response.",
-    "version": "4.4.0"
+    "version": "4.5.0"
   },
   "servers": [
     {
@@ -922,6 +922,316 @@
                     "message",
                     "available",
                     "portalUrl"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_REQUEST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.FORBIDDEN"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.NOT_FOUND"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/deployments/{deployment}/environments/{environment}/projects": {
+      "get": {
+        "operationId": "environment-projects",
+        "summary": "Read the deployed state of an Environment: one row for each Project of the Deployment, by name, with the Deployed version, the health and the sync of its Argo CD application, the Version source, the Latest version and the Stable version",
+        "tags": [
+          "environment"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deployment",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 253,
+              "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "environment",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 253,
+              "description": "The Environment name in the Deployment. Two Environments with this name: the answer is the one with a Portal page, else the first of the list."
+            },
+            "required": true,
+            "description": "The Environment name in the Deployment. Two Environments with this name: the answer is the one with a Portal page, else the first of the list."
+          },
+          {
+            "in": "query",
+            "name": "namespace",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 253,
+              "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+              "description": "Default: the default namespace of the Portal."
+            },
+            "description": "Default: the default namespace of the Portal."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "project": {
+                            "type": "string"
+                          },
+                          "deployed": {
+                            "type": "boolean",
+                            "description": "False when the Project has no Argo CD application, or the application names no version."
+                          },
+                          "deployedVersion": {
+                            "description": "The Version that Argo CD is told to run. Null when `deployed` is false.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "health": {
+                            "description": "`status.health.status` of the Argo CD application, as Argo CD reports it. Values that Argo CD writes: `Healthy`, `Progressing`, `Degraded`, `Suspended`, `Missing`, `Unknown`.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "sync": {
+                            "description": "`status.sync.status` of the Argo CD application, as Argo CD reports it. Values that Argo CD writes: `Synced`, `OutOfSync`, `Unknown`.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "customValues": {
+                            "type": "boolean",
+                            "description": "True when the Argo CD application has more than one source."
+                          },
+                          "imageDigest": {
+                            "description": "The digest in `status.summary.images` for the image of the Project. Null when Argo CD reports none.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "versionSource": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "branch": {
+                                    "description": "The Git branch name of the Branch that the Project is built from.",
+                                    "type": "string"
+                                  },
+                                  "environment": {
+                                    "description": "The name of the previous Environment, whose Stable versions the Project takes.",
+                                    "type": "string"
+                                  }
+                                },
+                                "description": "Where the Environment takes the Versions of the Project: exactly one field is present. Null when the source cannot be determined."
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "latestVersion": {
+                            "description": "The newest Version of the Version source. Null when the source has none.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "stableVersion": {
+                            "description": "The newest Version that this Environment promoted. Null when it promoted none.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "operation": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "phase": {
+                                    "description": "`phase` of the Argo CD operation, as Argo CD reports it. Values that Argo CD writes: `Running`, `Succeeded`, `Failed`, `Error`, `Terminating`.",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "message": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "startedAt": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "finishedAt": {
+                                    "description": "Null while the operation runs.",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "phase",
+                                  "message",
+                                  "startedAt",
+                                  "finishedAt"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The last Argo CD operation. Null when Argo CD ran none."
+                          },
+                          "conditions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "description": "The Argo CD condition type, for example `ComparisonError`."
+                                },
+                                "message": {
+                                  "type": "string"
+                                },
+                                "lastTransitionTime": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "message",
+                                "lastTransitionTime"
+                              ]
+                            }
+                          },
+                          "ingressUrls": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "The external URLs that Argo CD reports. No URL of an HTTPRoute that a Gateway serves."
+                          },
+                          "argocdUrl": {
+                            "description": "Link to the Argo CD page of the application. Null with no application, no Argo CD QuickLink, or a QuickLink with no usable URL.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "deployedAt": {
+                            "description": "The finish time of the last Argo CD operation.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "project",
+                          "deployed",
+                          "deployedVersion",
+                          "health",
+                          "sync",
+                          "customValues",
+                          "imageDigest",
+                          "versionSource",
+                          "latestVersion",
+                          "stableVersion",
+                          "operation",
+                          "conditions",
+                          "ingressUrls",
+                          "argocdUrl",
+                          "deployedAt"
+                        ]
+                      },
+                      "description": "One row for each Project of the Deployment, by name."
+                    }
+                  },
+                  "required": [
+                    "items"
                   ]
                 }
               }

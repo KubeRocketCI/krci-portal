@@ -9,8 +9,12 @@ import {
   CodebaseImageStream,
   codebaseLabels,
   codebaseType,
+  collectStageImageStreamNames,
   getStageResourceName,
+  getVerifiedImageStream,
+  normalizeStreamNameSet,
   PipelineRun,
+  resolveInputImageStream,
   Stage,
   stageLabels,
   TriggerTemplate,
@@ -25,12 +29,6 @@ import { useGitServerWatchList } from "@/k8s/api/groups/KRCI/GitServer";
 import { useConfigMapWatchItem } from "@/k8s/api/groups/Core/ConfigMap";
 import { useTriggerTemplateWatchItem } from "@/k8s/api/groups/Tekton/TriggerTemplate";
 import { routeStageDetails } from "../route";
-import {
-  collectStageImageStreamNames,
-  getVerifiedImageStream,
-  normalizeStreamNameSet,
-  resolveInputImageStream,
-} from "../utils/resolveStageImageStreams";
 
 export const useWatchApplicationsPods = () => true; // noop
 

@@ -1,4 +1,6 @@
-import { CDPipeline, CodebaseImageStream, Stage } from "@my-project/shared";
+import { CDPipeline } from "../../../CDPipeline/types.js";
+import { Stage } from "../../../Stage/types.js";
+import { CodebaseImageStream } from "../../types.js";
 
 /** Normalize CR names to their image-stream form (dots → dashes) and dedupe into a Set. */
 export const normalizeStreamNameSet = (names: string[] = []): Set<string> =>
@@ -35,6 +37,9 @@ export const getVerifiedImageStream = (
   return imageStreams.find((stream) => stream.metadata.name === name);
 };
 
+export const getSourceStreamKind = (isPromote: boolean, stageOrder: number): "input" | "previous" =>
+  !isPromote || stageOrder === 0 ? "input" : "previous";
+
 export interface ResolveInputImageStreamParams {
   /** Image streams already filtered to a single codebase. */
   imageStreams: CodebaseImageStream[];
@@ -64,7 +69,7 @@ export const resolveInputImageStream = ({
   cdPipelineName,
   isPromote,
 }: ResolveInputImageStreamParams): CodebaseImageStream | undefined => {
-  if (!isPromote || stageOrder === 0) {
+  if (getSourceStreamKind(isPromote, stageOrder) === "input") {
     return imageStreams.find((stream) => inputDockerStreamsSet.has(stream.metadata.name));
   }
 

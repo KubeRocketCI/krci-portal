@@ -9,7 +9,7 @@ import { getResourceOrUndefined } from "../pipelineRun/lookup.js";
 import { hasEnvironmentPage, type TemplatePipelines } from "./stage.js";
 
 /** Bounds the parallel calls of one request to the Kubernetes API. */
-const TRIGGER_TEMPLATE_READ_CONCURRENCY = 8;
+export const READ_CONCURRENCY = 8;
 
 /** The webhook admits two Stages with one `spec.name` in one Deployment. */
 export function findEnvironment(environments: readonly Stage[], deployment: string, environment: string): Stage {
@@ -40,7 +40,7 @@ export async function readTemplatePipelines(
   ];
   // `get`: the verb of the build call; a Role can grant it without `list`.
   const pipelines = await withAccess("TriggerTemplates", "get", namespace, () =>
-    mapWithConcurrency(names, TRIGGER_TEMPLATE_READ_CONCURRENCY, async (name) => {
+    mapWithConcurrency(names, READ_CONCURRENCY, async (name) => {
       const template = await getResourceOrUndefined(
         () => k8sClient.getResource(k8sTriggerTemplateConfig, name, namespace) as Promise<TriggerTemplate>
       );

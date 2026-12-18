@@ -1,4 +1,4 @@
-import { applicationLabels } from "@my-project/shared";
+import { applicationLabels, getApplicationLink } from "@my-project/shared";
 import { createURLObjectFromURLOrigin } from "../utils";
 
 export const ArgoCDURLService = {
@@ -23,14 +23,7 @@ export const ArgoCDURLService = {
       return undefined;
     }
 
-    const argoCDURLObject = createURLObjectFromURLOrigin(argoCDURLOrigin);
-    const argoCDApplicationsURLObject = new URL("/applications", argoCDURLObject);
-    argoCDApplicationsURLObject.searchParams.append(
-      "labels",
-      `${applicationLabels.pipeline}=${pipelineName},${applicationLabels.stage}=${stageName},${applicationLabels.appName}=${appName}`
-    );
-
-    return argoCDApplicationsURLObject.href;
+    return getApplicationLink(createURLObjectFromURLOrigin(argoCDURLOrigin), pipelineName, stageName, appName);
   },
   createStageLink: (
     argoCDURLOrigin: string | undefined,
