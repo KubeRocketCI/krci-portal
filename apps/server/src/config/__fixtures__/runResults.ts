@@ -18,6 +18,8 @@ export interface LabelledRunFixture {
   deployment?: string;
   environment?: string;
   rerunOf?: string;
+  cdStageDeploy?: string;
+  applicationsPayload?: string;
   git?: Record<string, string>;
   pipeline?: string;
   /** No condition: a run that has not started. */
@@ -36,11 +38,12 @@ export interface ArchivedRunFixture extends LabelledRunFixture {
   createTime?: string;
   /** The watcher only puts the lineage label in Result annotations if configured to summarize it. */
   summarizeRerunOf?: boolean;
+  summarizeCdStageDeploy?: boolean;
 }
 
 export function labelsOf(
   run: LabelledRunFixture,
-  includeRerunOf = true
+  { rerunOf = true, cdStageDeploy = true } = {}
 ): Record<string, string> {
   return Object.fromEntries(
     [
@@ -50,9 +53,10 @@ export function labelsOf(
       ["app.edp.epam.com/cdpipeline", run.deployment],
       ["app.edp.epam.com/cdstage", run.environment],
       ["tekton.dev/pipeline", run.pipeline ?? "github-review"],
+      ["dashboard.tekton.dev/rerunOf", rerunOf ? run.rerunOf : undefined],
       [
-        "dashboard.tekton.dev/rerunOf",
-        includeRerunOf ? run.rerunOf : undefined,
+        "app.edp.epam.com/cdstagedeploy",
+        cdStageDeploy ? run.cdStageDeploy : undefined,
       ],
     ].filter((entry): entry is [string, string] => entry[1] !== undefined)
   );
@@ -90,7 +94,10 @@ export class FakeRunResults {
         update_time: run.completionTime ?? createTime,
         annotations: {
           "object.metadata.name": run.name,
-          ...labelsOf(run, run.summarizeRerunOf === true),
+          ...labelsOf(run, {
+            rerunOf: run.summarizeRerunOf === true,
+            cdStageDeploy: run.summarizeCdStageDeploy === true,
+          }),
           ...run.git,
         },
         summary: {

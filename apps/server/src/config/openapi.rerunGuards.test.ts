@@ -1075,6 +1075,36 @@ describe("POST /rest/v1/pipelineruns/{name}/reruns of a Deploy run or a Clean ru
     }
   );
 
+  it("answers the Versions of the Source run, and autoDeploy true for a Rerun of an AutoDeploy run", async () => {
+    addRuns(
+      deployRun(DEPLOY_SOURCE, {
+        labels: {
+          ...environmentLabels("deploy"),
+          "app.edp.epam.com/cdstagedeploy": "my-pipe-dev-x1",
+        },
+        spec: {
+          pipelineRef: { name: DEPLOY_PIPELINE },
+          params: [
+            {
+              name: "APPLICATIONS_PAYLOAD",
+              value: '{"my-app":{"imageTag":"1.0.0"}}',
+            },
+          ],
+        },
+      })
+    );
+
+    const res = await rerunDeploy();
+
+    expectCreated(res, DEPLOY_SOURCE);
+    expect(res.json()).toMatchObject({
+      pipelineRun: {
+        autoDeploy: true,
+        versions: [{ project: "my-app", version: "1.0.0", customValues: null }],
+      },
+    });
+  });
+
   it("is not stopped by an ended run, by a run in progress of another Environment or of another type", async () => {
     addRuns(
       deployRun(DEPLOY_SOURCE),

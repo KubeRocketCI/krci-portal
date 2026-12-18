@@ -9,4 +9,6 @@ export const pipelineRunLabels = {
   cdStage: "app.edp.epam.com/cdstage",
   changeNumber: "app.edp.epam.com/git-change-number",
   rerunOf: "dashboard.tekton.dev/rerunOf",
+  /** Set by `edp-codebase-operator` on the Deploy run of a CDStageDeploy; the value is its name. */
+  cdStageDeploy: "app.edp.epam.com/cdstagedeploy",
 } as const;

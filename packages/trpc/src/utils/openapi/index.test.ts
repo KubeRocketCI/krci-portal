@@ -467,10 +467,23 @@ describe("generated document", () => {
       "completionTime",
       "commitSha",
       "rerunOf",
+      "autoDeploy",
+      "versions",
       "origin",
       "portalUrl",
     ]);
     expect(created.required).toEqual(["kind", "pipelineRun"]);
+  });
+
+  it("requires autoDeploy, a boolean, and versions, a list or null, in the PipelineRun object", () => {
+    const run = createdBuildSchema().properties.pipelineRun as unknown as {
+      properties: Record<string, Schema>;
+      required: string[];
+    };
+
+    expect(run.required).toEqual(expect.arrayContaining(["autoDeploy", "versions"]));
+    expect(run.properties.autoDeploy).toMatchObject({ type: "boolean" });
+    expect(run.properties.versions.anyOf).toEqual([expect.objectContaining({ type: "array" }), { type: "null" }]);
   });
 
   it("requires contractVersion, a string, in the config answer", () => {

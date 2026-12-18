@@ -118,6 +118,8 @@ describe("POST /rest/v1/pipelineruns: the new run", () => {
         completionTime: null,
         commitSha: null,
         rerunOf: null,
+        autoDeploy: false,
+        versions: null,
         origin: "live",
         portalUrl: `http://localhost:8000/c/main/cicd/pipelineruns/edp/${RUN_NAME}`,
       },
