@@ -181,7 +181,7 @@ describe("testing createRerunPipelineRun", () => {
             "app.edp.epam.com/git-change-number": "#270",
           }),
         },
-        name: "r-build-test-codebase-name-test-codebase-branch-name-very--1234",
+        name: "r-build-test-codebase-name-test-codebase-branch-name-very-1234",
         labels: {
           "app.edp.epam.com/codebase": "test-codebase-name",
           "app.edp.epam.com/codebasebranch": "test-codebase-name-test-codebase-branch-name-very-long-long-name",
@@ -234,6 +234,25 @@ describe("testing createRerunPipelineRun", () => {
         ],
       },
     });
+  });
+
+  it.each([
+    ["a dot", `${"a".repeat(55)}.${"b".repeat(4)}`, `r-${"a".repeat(55)}-${MOCKED_UUID}`],
+    ["a dash", `${"a".repeat(55)}-${"b".repeat(4)}`, `r-${"a".repeat(55)}-${MOCKED_UUID}`],
+    ["two dashes", `${"a".repeat(54)}--${"b".repeat(4)}`, `r-${"a".repeat(54)}-${MOCKED_UUID}`],
+    ["a dot inside the cut label", `${"a".repeat(53)}.b-c`, `r-${"a".repeat(53)}.b-${MOCKED_UUID}`],
+    ["a long run of dashes", `${"a".repeat(6)}${"-".repeat(246)}b`, `r-${"a".repeat(6)}-${MOCKED_UUID}`],
+    ["a separator inside a label", `run.site-name`, `r-run.site-name-${MOCKED_UUID}`],
+  ])("should give a valid name when the cut of the Source run name ends with %s", (_, sourceName, expected) => {
+    const object = createRerunPipelineRun({
+      apiVersion: "tekton.dev/v1",
+      kind: "PipelineRun",
+      metadata: { name: sourceName, namespace: "edp" },
+      spec: { pipelineRef: { name: "test-build-pipeline" } },
+    } as unknown as PipelineRun);
+
+    expect(object.metadata.name).toBe(expected);
+    expect(object.metadata.name).toMatch(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/);
   });
 
   it("should not carry over the queue-cancel-reason annotation of the stopped run", () => {

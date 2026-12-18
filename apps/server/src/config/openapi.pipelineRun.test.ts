@@ -355,7 +355,7 @@ describe("POST /rest/v1/projects/{project}/branches/{branch}/builds", () => {
       },
       status: 400,
       publicMessage:
-        "The parameter git-source-url comes from the Project and the Branch. Remove it from the request.",
+        "The Portal manages the parameter git-source-url for this run type. Remove it from the request.",
       mustNotLeak: ["evil"],
     },
     {

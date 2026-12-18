@@ -53,6 +53,7 @@ export interface RunFixture {
   labels?: Record<string, string>;
   git?: Record<string, string>;
   pipeline?: string;
+  spec?: Json;
   condition?: Json;
   startTime?: string;
   completionTime?: string;
@@ -91,7 +92,9 @@ export function pipelineRunObject(run: RunFixture): Json {
       labels: run.labels ?? {},
       annotations,
     },
-    spec: { pipelineRef: { name: run.pipeline ?? "github-build-default" } },
+    spec: run.spec ?? {
+      pipelineRef: { name: run.pipeline ?? "github-build-default" },
+    },
     status: {
       ...(run.condition ? { conditions: [run.condition] } : {}),
       ...(run.startTime ? { startTime: run.startTime } : {}),

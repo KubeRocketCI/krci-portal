@@ -149,6 +149,11 @@ export class RunHistory {
     return newest && this.archivedRun(newest.record, newest.data);
   }
 
+  async findManifestByName(name: string): Promise<PipelineRun | undefined> {
+    const newest = await this.newestRecord(name);
+    return newest ? normalizeHistoryPipelineRun(newest.data) : undefined;
+  }
+
   async has(name: string): Promise<boolean> {
     return (await this.newestRecord(name)) !== undefined;
   }
@@ -198,13 +203,23 @@ export class RunHistory {
    * Ids that are not UUIDs, or a record of another run (`uid`), give `undefined`.
    */
   async findByRecordName(recordName: string, uid: string | undefined): Promise<ArchivedRun | undefined> {
+    const record = await this.recordByName(recordName, uid);
+    return record && this.archivedRun(record.record, record.data);
+  }
+
+  async findManifestByRecordName(recordName: string, uid: string | undefined): Promise<PipelineRun | undefined> {
+    const record = await this.recordByName(recordName, uid);
+    return record && normalizeHistoryPipelineRun(record.data);
+  }
+
+  private async recordByName(recordName: string, uid: string | undefined) {
     const ids = parseRecordName(recordName);
     if (!ids || !isUuid(ids.resultUid) || !isUuid(ids.recordUid)) return undefined;
     const record = await this.callOrNotFound(() => this.client.getRecord(ids.resultUid, ids.recordUid));
     if (!record) return undefined;
     const [decoded] = decodeAll<DecodedPipelineRun>([record], RECORD_TYPES.PIPELINE_RUN);
     if (!decoded || (uid !== undefined && decoded.data.metadata?.uid !== uid)) return undefined;
-    return this.archivedRun(decoded.record, decoded.data);
+    return decoded;
   }
 
   private async archivedRun(record: TektonResultRecord, data: DecodedPipelineRun): Promise<ArchivedRun> {
