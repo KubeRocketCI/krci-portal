@@ -28,6 +28,7 @@ export const REST_ERROR_REASONS = [
   "list_truncated",
   "malformed_trigger_template_label",
   "managed_param_override",
+  "param_not_declared",
   "permission_denied",
   "pipeline_not_found",
   "pipelinerun_not_found",
@@ -67,6 +68,7 @@ const ACCESS_RESOURCES = [
   "Environments",
   "GitServers",
   "PipelineRuns",
+  "Pipelines",
   "Projects",
   "TaskRuns",
   "TriggerTemplates",
@@ -100,6 +102,7 @@ const REST_ERROR_PARAMS = {
   list_truncated: z.object({ kind: publicName, namespace: publicName }).strict(),
   malformed_trigger_template_label: z.object({ pipeline: publicName }).strict(),
   managed_param_override: z.object({ param: publicName }).strict(),
+  param_not_declared: z.object({ param: publicName, pipeline: publicName, type: publicName.optional() }).strict(),
   permission_denied: z
     .object({ verb: z.enum(ACCESS_VERBS), namespace: publicName, resource: z.enum(ACCESS_RESOURCES) })
     .strict(),
@@ -167,7 +170,11 @@ const REST_ERROR_MESSAGES: { [R in RestErrorReason]: (params: RestErrorParams<R>
     `The Pipeline ${pipeline} has a TriggerTemplate label that is not a valid name. ` +
     "A platform administrator corrects the label.",
   managed_param_override: ({ param }) =>
-    `The parameter ${param} comes from the Project and the Branch. Remove it from the request.`,
+    `The Portal manages the parameter ${param} for this run type. Remove it from the request.`,
+  param_not_declared: ({ param, pipeline, type }) =>
+    `The Pipeline ${pipeline} does not declare the parameter ${param} as a text parameter` +
+    (type ? ` (it declares ${type})` : "") +
+    ". Remove it from the request or choose a declared text parameter.",
   permission_denied: ({ verb, namespace, resource }) =>
     `The Caller has no permission to ${verb} ${resource} in the namespace ${namespace}. ` +
     "A platform administrator gives this permission. A call with the same token fails.",
@@ -275,6 +282,8 @@ export function toRestErrorReason(value: unknown): RestErrorReason | undefined {
       return "malformed_trigger_template_label";
     case "managed_param_override":
       return "managed_param_override";
+    case "param_not_declared":
+      return "param_not_declared";
     case "permission_denied":
       return "permission_denied";
     case "pipeline_not_found":

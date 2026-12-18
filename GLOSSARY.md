@@ -174,6 +174,18 @@ _Avoid_: Stage (the Kubernetes resource name only), target, namespace (for the E
 
 Terms shared with `krci-mcp-server/GLOSSARY.md`.
 
+**Build run**:
+A PipelineRun that builds a Branch and records a Git tag for the result.
+_Avoid_: build (alone, for the run), CI run, release
+
+**Rerun**:
+A PipelineRun that a Caller creates from an earlier PipelineRun, its Source run, with the same Pipeline, params, labels and workspaces. The Caller can change params.
+_Avoid_: retry, re-trigger, Run again (the Portal button label only)
+
+**Source run**:
+The PipelineRun that a Rerun copies.
+_Avoid_: original run, parent run
+
 **Caller**:
 The user or the ServiceAccount whose token a request of the KubeRocketCI API carries.
 _Avoid_: client, user (alone), agent

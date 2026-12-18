@@ -86,6 +86,50 @@ export class PipelineRunFacade {
     };
   }
 
+  async manifest(ref: PipelineRunRef): Promise<PipelineRun> {
+    let live: PipelineRun | undefined;
+    try {
+      live = await getLiveRun(this.k8sClient, ref.namespace, ref.name);
+    } catch (error) {
+      if (!isPermissionDenied(error)) throw error;
+      const archived = await this.openHistory(ref.namespace)?.findManifestByName(ref.name);
+      if (!archived) throw error;
+      return archived;
+    }
+    if (live) {
+      const recordName = live.metadata.annotations?.[tektonResultAnnotations.tektonRecordRef];
+      if (recordName && !isInProgress(pipelineRunStatusOf(live))) {
+        try {
+          const archived = await this.openHistory(ref.namespace, OPTIONAL_READ_TIMEOUT_MS)?.findManifestByRecordName(
+            recordName,
+            live.metadata.uid
+          );
+          if (archived) return archived;
+        } catch (error) {
+          this.logFault(
+            error,
+            `run history read of ended PipelineRun ${ref.namespace}/${ref.name} failed; live copy used`
+          );
+        }
+      }
+      return live;
+    }
+    const history = this.openHistory(ref.namespace);
+    if (!history) throw archiveNotConfigured(ref);
+    const archived = await history.findManifestByName(ref.name);
+    if (!archived) {
+      throw new TRPCError({
+        code: "NOT_FOUND",
+        message: `PipelineRun '${ref.name}' not found in namespace '${ref.namespace}'`,
+        cause: publicCause("tekton-results", "pipelinerun_not_found", {
+          pipelineRun: ref.name,
+          namespace: ref.namespace,
+        }),
+      });
+    }
+    return archived;
+  }
+
   async logs(ref: PipelineRunRef, request: PipelineRunLogsRequest): Promise<PipelineRunLogs> {
     if (!this.openHistory(ref.namespace)) throw archiveNotConfigured(ref);
     const loaded = await this.load(ref, "required");

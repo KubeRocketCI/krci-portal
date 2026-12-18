@@ -50,8 +50,12 @@ const getNamePrefixForRerun = (name: string) => {
   const namePostfix = `-${createRandomString(4)}`;
 
   const truncatedName = truncateName(name, rerunIdentifier.length + namePostfix.length);
+  let end = truncatedName.length;
+  while (end > 0 && (truncatedName[end - 1] === "." || truncatedName[end - 1] === "-")) {
+    end--;
+  }
 
-  const fullPipelineRunName = `${rerunIdentifier}${truncatedName}${namePostfix}`;
+  const fullPipelineRunName = `${rerunIdentifier}${truncatedName.slice(0, end)}${namePostfix}`;
 
   return fullPipelineRunName;
 };

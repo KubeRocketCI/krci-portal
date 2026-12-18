@@ -37,6 +37,7 @@ const PROCEDURE_ROUTES = [
   "pipelineRun.get",
   "pipelineRun.list",
   "pipelineRun.logs",
+  "pipelineRun.rerun",
   "project.list",
   "project.get",
   "branch.list",

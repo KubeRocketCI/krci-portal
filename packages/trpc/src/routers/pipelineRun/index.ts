@@ -1,5 +1,5 @@
 import { t } from "../../trpc.js";
-import { build, get, list, logs, start, stop, update } from "./procedures/index.js";
+import { build, get, list, logs, rerun, start, stop, update } from "./procedures/index.js";
 
 export const pipelineRunRouter = t.router({
   start,
@@ -9,4 +9,5 @@ export const pipelineRunRouter = t.router({
   get,
   list,
   logs,
+  rerun,
 });

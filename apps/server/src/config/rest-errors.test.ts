@@ -51,6 +51,11 @@ const SAMPLE_PARAMS: { [R in RestErrorReason]: RestErrorParams<R> } = {
   list_truncated: { kind: "CodebaseBranch", namespace: "edp" },
   malformed_trigger_template_label: { pipeline: "build" },
   managed_param_override: { param: "git-source-url" },
+  param_not_declared: {
+    param: "image",
+    pipeline: "build-pipeline",
+    type: "array",
+  },
   permission_denied: {
     verb: "get",
     namespace: "edp",
