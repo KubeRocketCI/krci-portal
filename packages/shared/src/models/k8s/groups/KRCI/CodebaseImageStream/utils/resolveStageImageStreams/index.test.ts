@@ -1,13 +1,16 @@
 import { describe, it, expect } from "vitest";
-import { CDPipeline, CodebaseImageStream, Stage } from "@my-project/shared";
+import { CDPipeline } from "../../../CDPipeline/types.js";
+import { Stage } from "../../../Stage/types.js";
+import { CodebaseImageStream } from "../../types.js";
 import {
   collectStageImageStreamNames,
   findPreviousStage,
+  getSourceStreamKind,
   getVerifiedImageStream,
   normalizeStreamNameSet,
   resolveInputImageStream,
   verifiedStreamName,
-} from "./index";
+} from "./index.js";
 
 const makeStage = (cdPipeline: string, name: string, order: number): Stage =>
   ({ spec: { cdPipeline, name, order } }) as unknown as Stage;
@@ -127,6 +130,17 @@ describe("resolveInputImageStream", () => {
       isPromote: false,
     });
     expect(result?.metadata.name).toBe("test-go-app-main");
+  });
+});
+
+describe("getSourceStreamKind", () => {
+  it.each([
+    [false, 0, "input"],
+    [false, 2, "input"],
+    [true, 0, "input"],
+    [true, 1, "previous"],
+  ] as const)("promote %s on the stage of order %s: %s", (isPromote, order, kind) => {
+    expect(getSourceStreamKind(isPromote, order)).toBe(kind);
   });
 });
 

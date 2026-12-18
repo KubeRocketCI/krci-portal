@@ -158,6 +158,10 @@ _Avoid_: main branch, first Branch, base branch
 A Branch whose Git branch the codebase operator did not find in the Git repository at its last check: the `Stale` condition is True, or the Branch has the label `app.edp.epam.com/stale` and no `Stale` condition. The default Branch of a Project is never stale: the operator does not check it. A build of a stale Branch does not start.
 _Avoid_: deleted branch, orphan branch
 
+**Version**:
+An image tag of a Project that a Build run of a Branch recorded. A Deploy run deploys only a Version.
+_Avoid_: artifact, build, image (alone)
+
 ### Delivery
 
 Terms shared with `krci-mcp-server/GLOSSARY.md`.
@@ -169,6 +173,26 @@ _Avoid_: CDPipeline (the Kubernetes resource name only), CD pipeline, release
 **Environment**:
 One target of a Deployment, a cluster and a namespace that the Deployment deploys its Projects to: one Stage resource, identified by its Deployment and its name in the Deployment (`spec.name`). The name of the resource does not identify it. Its namespace is the target namespace of the deploy, not the namespace of the Stage resource. An Environment is configuration; the deployed state is in Argo CD.
 _Avoid_: Stage (the Kubernetes resource name only), target, namespace (for the Environment)
+
+**Version source**:
+Where an Environment takes the Versions of one Project: the Branch that the Deployment names for the Project, or, for a Project that the Deployment promotes, the Versions that the previous Environment promoted.
+_Avoid_: input stream, image stream, verified stream
+
+**Latest version**:
+The newest Version of the Version source of a Project for one Environment.
+_Avoid_: last tag, head version
+
+**Stable version**:
+The newest Version of a Project that a Deploy run of one Environment promoted.
+_Avoid_: verified version, last good version
+
+**Deployed version**:
+The Version that Argo CD is told to run for one Project in one Environment. Desired state: it does not prove that the workload runs it.
+_Avoid_: running version, current version
+
+**Deployed state**:
+For each Project of an Environment: its Deployed version, its health and its sync.
+_Avoid_: Application (the Argo CD resource name only), status (alone)
 
 ### PipelineRuns
 

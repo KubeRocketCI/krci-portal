@@ -4,7 +4,7 @@ import {
   stageLabels,
 } from "@my-project/shared";
 import { k8sApiError } from "@my-project/trpc/__mocks__/k8sApiError.js";
-import { matchesSelector } from "./labelSelector.js";
+import { invalidSelectorValue, matchesSelector } from "./labelSelector.js";
 import type { Json, K8sMock } from "./pipelineRunStores.js";
 
 interface ResourceConfig {
@@ -59,6 +59,7 @@ export class FakeResources {
   /** A list of the kind: its first item and a `continue` token, as a list read with a `limit`. */
   truncatedKinds = new Set<string>();
   faultStatus: number | undefined;
+  faultKinds = new Map<string, number>();
   private objects: KubeObject[] = [];
 
   add(...objects: Json[]): void {
@@ -203,6 +204,18 @@ export class FakeResources {
     namespace: string,
     selector?: string
   ): KubeObject[] {
+    const invalid = invalidSelectorValue(selector);
+    if (invalid !== undefined) {
+      throw k8sApiError(
+        400,
+        statusBody(
+          400,
+          "BadRequest",
+          `Unable to find "${config.group}/v1, Resource=${config.pluralName}" that match label selector "${selector}", field selector "": ` +
+            `unable to parse requirement: values[0]: Invalid value: "${invalid}"`
+        )
+      );
+    }
     return this.objects
       .filter(
         (object) =>
@@ -255,10 +268,11 @@ export class FakeResources {
         )
       );
     }
-    if (this.faultStatus !== undefined) {
+    const fault = this.faultKinds.get(config.kind) ?? this.faultStatus;
+    if (fault !== undefined) {
       throw k8sApiError(
-        this.faultStatus,
-        statusBody(this.faultStatus, "", `${CALLER}: fault of the apiserver`)
+        fault,
+        statusBody(fault, "", `${CALLER}: fault of the apiserver`)
       );
     }
   }
@@ -331,6 +345,8 @@ export interface CDPipelineFixture {
   name: string;
   namespace?: string;
   applications?: string[];
+  applicationsToPromote?: string[];
+  inputDockerStreams?: string[];
   /** No value: the field is absent, as the operator CRD has `omitempty`. */
   description?: string;
   /** `null`: a CDPipeline just after create; the operator has not set a status yet. */
@@ -351,12 +367,14 @@ export function cdPipelineObject(cdPipeline: CDPipelineFixture): Json {
     },
     spec: {
       applications,
-      applicationsToPromote: applications,
+      applicationsToPromote: cdPipeline.applicationsToPromote ?? applications,
       deploymentType: "container",
       ...(cdPipeline.description === undefined
         ? {}
         : { description: cdPipeline.description }),
-      inputDockerStreams: applications.map((app) => `${app}-main`),
+      inputDockerStreams:
+        cdPipeline.inputDockerStreams ??
+        applications.map((app) => `${app}-main`),
       name: cdPipeline.name,
     },
     ...(cdPipeline.status === null
@@ -632,6 +650,190 @@ export function gitServerObject(gitServer: GitServerFixture): Json {
       httpsPort: 443,
       nameSshKeySecret: "gitlab-sshkey",
       sshPort: 22,
+    },
+  };
+}
+
+export interface ImageStreamTagFixture {
+  name: string;
+  created?: string;
+  /** A tag that the operator wrote before it read digests has no `digest`. */
+  digest?: string;
+}
+
+export interface CodebaseImageStreamFixture {
+  name: string;
+  project: string;
+  namespace?: string;
+  tags?: ImageStreamTagFixture[] | null;
+  branchResource?: string;
+}
+
+export function codebaseImageStreamObject(
+  stream: CodebaseImageStreamFixture
+): Json {
+  return {
+    apiVersion: "v2.edp.epam.com/v1",
+    kind: "CodebaseImageStream",
+    metadata: {
+      name: stream.name,
+      namespace: stream.namespace ?? "edp",
+      uid: `uid-${stream.name}`,
+      creationTimestamp: "2026-12-10T09:15:00Z",
+      ...(stream.branchResource === undefined
+        ? {}
+        : {
+            labels: {
+              "app.edp.epam.com/codebasebranch": stream.branchResource,
+            },
+          }),
+    },
+    spec: {
+      codebase: stream.project,
+      imageName: `registry.example.com/edp/${stream.project}`,
+      ...(stream.tags === null
+        ? {}
+        : {
+            tags: (stream.tags ?? []).map((tag) => ({
+              name: tag.name,
+              created: tag.created ?? "2026-12-10T09:20:00Z",
+              ...(tag.digest === undefined ? {} : { digest: tag.digest }),
+            })),
+          }),
+    },
+  };
+}
+
+export interface ArgoApplicationFixture {
+  deployment: string;
+  environment: string;
+  project: string;
+  namespace?: string;
+  resourceName?: string;
+  tag?: string | null;
+  targetRevision?: string;
+  sources?: Json[] | null;
+  health?: string | null;
+  sync?: string | null;
+  operationState?: Json | null;
+  conditions?: unknown[];
+  externalUrls?: string[];
+  images?: string[];
+  status?: Json | null;
+}
+
+export function argoApplicationObject(
+  application: ArgoApplicationFixture
+): Json {
+  const name =
+    application.resourceName ??
+    `${getStageResourceName(application.deployment, application.environment)}-${application.project}`;
+  const tag = application.tag === undefined ? "1.0.0" : application.tag;
+  const source = {
+    repoURL: "https://git.example.com/team/charts.git",
+    path: `deploy-templates/${application.project}`,
+    targetRevision: application.targetRevision ?? "main",
+    helm: {
+      parameters:
+        tag === null
+          ? []
+          : [
+              { name: "image.tag", value: tag },
+              {
+                name: "image.repository",
+                value: `registry.example.com/edp/${application.project}`,
+              },
+            ],
+    },
+  };
+  const operationState =
+    application.operationState === undefined
+      ? {
+          phase: "Succeeded",
+          message: "successfully synced (all tasks run)",
+          startedAt: "2026-12-12T08:00:00Z",
+          finishedAt: "2026-12-12T08:00:21Z",
+        }
+      : application.operationState;
+  return {
+    apiVersion: "argoproj.io/v1alpha1",
+    kind: "Application",
+    metadata: {
+      name,
+      namespace: application.namespace ?? "edp",
+      uid: `uid-${name}`,
+      creationTimestamp: "2026-12-11T09:35:00Z",
+      labels: {
+        "app.edp.epam.com/app-name": application.project,
+        "app.edp.epam.com/pipeline": application.deployment,
+        "app.edp.epam.com/stage": application.environment,
+      },
+    },
+    spec: {
+      destination: {
+        namespace: `edp-${getStageResourceName(application.deployment, application.environment)}`,
+        server: "https://kubernetes.default.svc",
+      },
+      project: "default",
+      ...(application.sources === undefined
+        ? { source }
+        : application.sources === null
+          ? { source, sources: null }
+          : { sources: application.sources }),
+    },
+    ...(application.status === null
+      ? {}
+      : {
+          status: application.status ?? {
+            ...(application.health === null
+              ? {}
+              : { health: { status: application.health ?? "Healthy" } }),
+            ...(application.sync === null
+              ? {}
+              : { sync: { status: application.sync ?? "Synced" } }),
+            ...(operationState === null ? {} : { operationState }),
+            ...(application.conditions === undefined
+              ? {}
+              : { conditions: application.conditions }),
+            ...(application.externalUrls === undefined &&
+            application.images === undefined
+              ? {}
+              : {
+                  summary: {
+                    ...(application.externalUrls === undefined
+                      ? {}
+                      : { externalURLs: application.externalUrls }),
+                    ...(application.images === undefined
+                      ? {}
+                      : { images: application.images }),
+                  },
+                }),
+          },
+        }),
+  };
+}
+
+export interface QuickLinkFixture {
+  name: string;
+  namespace?: string;
+  /** A QuickLink that the platform owner has not configured has the URL `""`. */
+  url?: string;
+}
+
+export function quickLinkObject(quickLink: QuickLinkFixture): Json {
+  return {
+    apiVersion: "v2.edp.epam.com/v1",
+    kind: "QuickLink",
+    metadata: {
+      name: quickLink.name,
+      namespace: quickLink.namespace ?? "edp",
+      uid: `uid-${quickLink.name}`,
+    },
+    spec: {
+      icon: "",
+      type: "system",
+      url: quickLink.url ?? "",
+      visible: true,
     },
   };
 }

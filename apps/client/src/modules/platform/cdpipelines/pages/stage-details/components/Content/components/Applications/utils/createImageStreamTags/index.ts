@@ -1,5 +1,5 @@
 import { SelectOption } from "@/core/types/forms";
-import { CodebaseImageStream } from "@my-project/shared";
+import { CodebaseImageStream, getLastTagName } from "@my-project/shared";
 
 export const createImageStreamTags = (
   applicationImageStream: CodebaseImageStream | undefined,
@@ -10,12 +10,12 @@ export const createImageStreamTags = (
   let base: SelectOption<string>[] = tags.map(({ name }) => ({ label: name, value: name })).reverse();
 
   if (tags.length) {
-    const latestTagValue = tags.at(-1)?.name;
+    const latestTagValue = getLastTagName(applicationImageStream);
     base = [{ label: `[LATEST] - ${latestTagValue}`, value: `latest::${latestTagValue}` }, ...base];
   }
 
   if (applicationVerifiedImageStream?.spec?.tags?.length) {
-    const latestTagValue = applicationVerifiedImageStream.spec.tags.at(-1)?.name;
+    const latestTagValue = getLastTagName(applicationVerifiedImageStream);
     base = [{ label: `[STABLE] - ${latestTagValue}`, value: `stable::${latestTagValue}` }, ...base];
   }
 

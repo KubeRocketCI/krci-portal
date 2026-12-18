@@ -15,10 +15,11 @@ import {
 } from "@/modules/platform/cdpipelines/pages/stage-details/hooks";
 import { routeStageDetails } from "@/modules/platform/cdpipelines/pages/stage-details/route";
 import {
+  getLastTagName,
   getVerifiedImageStream,
   normalizeStreamNameSet,
   resolveInputImageStream,
-} from "@/modules/platform/cdpipelines/pages/stage-details/utils/resolveStageImageStreams";
+} from "@my-project/shared";
 
 export const DeployedVersionConfigurationHeadColumn = () => {
   const params = routeStageDetails.useParams();
@@ -83,7 +84,7 @@ export const DeployedVersionConfigurationHeadColumn = () => {
         continue;
       }
 
-      const imageStreamTag = latestImageStream.spec.tags.at(-1)?.name;
+      const imageStreamTag = getLastTagName(latestImageStream);
       if (!imageStreamTag) continue;
 
       const newValue = `latest::${imageStreamTag}`;
@@ -131,7 +132,7 @@ export const DeployedVersionConfigurationHeadColumn = () => {
         continue;
       }
 
-      const imageStreamTag = verifiedImageStream.spec.tags.at(-1)?.name;
+      const imageStreamTag = getLastTagName(verifiedImageStream);
       if (!imageStreamTag) {
         // If no tag name, set to undefined
         form.setFieldValue(fieldName as keyof typeof form.state.values, undefined as unknown as string, {

@@ -53,3 +53,75 @@ export const environmentGetInputSchema = z
       ),
   })
   .strict();
+
+const argoValues = (values: readonly string[]) =>
+  `Values that Argo CD writes: ${values.map((value) => `\`${value}\``).join(", ")}.`;
+
+const environmentProjectOperationSchema = z.object({
+  phase: text.describe(
+    `\`phase\` of the Argo CD operation, as Argo CD reports it. ${argoValues(["Running", "Succeeded", "Failed", "Error", "Terminating"])}`
+  ),
+  message: text,
+  startedAt: text,
+  finishedAt: text.describe("Null while the operation runs."),
+});
+
+const environmentProjectConditionSchema = z.object({
+  type: z.string().describe("The Argo CD condition type, for example `ComparisonError`."),
+  message: z.string(),
+  lastTransitionTime: text,
+});
+
+const environmentProjectVersionSourceSchema = z
+  .object({
+    branch: z.string().optional().describe("The Git branch name of the Branch that the Project is built from."),
+    environment: z
+      .string()
+      .optional()
+      .describe("The name of the previous Environment, whose Stable versions the Project takes."),
+  })
+  .describe(
+    "Where the Environment takes the Versions of the Project: exactly one field is present. " +
+      "Null when the source cannot be determined."
+  )
+  .nullable();
+
+const environmentProjectSchema = z.object({
+  project: z.string(),
+  deployed: z
+    .boolean()
+    .describe("False when the Project has no Argo CD application, or the application names no version."),
+  deployedVersion: text.describe("The Version that Argo CD is told to run. Null when `deployed` is false."),
+  health: text.describe(
+    `\`status.health.status\` of the Argo CD application, as Argo CD reports it. ${argoValues(["Healthy", "Progressing", "Degraded", "Suspended", "Missing", "Unknown"])}`
+  ),
+  sync: text.describe(
+    `\`status.sync.status\` of the Argo CD application, as Argo CD reports it. ${argoValues(["Synced", "OutOfSync", "Unknown"])}`
+  ),
+  customValues: z.boolean().describe("True when the Argo CD application has more than one source."),
+  imageDigest: text.describe(
+    "The digest in `status.summary.images` for the image of the Project. Null when Argo CD reports none."
+  ),
+  versionSource: environmentProjectVersionSourceSchema,
+  latestVersion: text.describe("The newest Version of the Version source. Null when the source has none."),
+  stableVersion: text.describe("The newest Version that this Environment promoted. Null when it promoted none."),
+  operation: environmentProjectOperationSchema
+    .nullable()
+    .describe("The last Argo CD operation. Null when Argo CD ran none."),
+  conditions: z.array(environmentProjectConditionSchema),
+  ingressUrls: z
+    .array(z.string())
+    .describe("The external URLs that Argo CD reports. No URL of an HTTPRoute that a Gateway serves."),
+  argocdUrl: text.describe(
+    "Link to the Argo CD page of the application. Null with no application, no Argo CD QuickLink, or a QuickLink with no usable URL."
+  ),
+  deployedAt: text.describe("The finish time of the last Argo CD operation."),
+});
+
+export type EnvironmentProject = z.infer<typeof environmentProjectSchema>;
+
+export const environmentProjectListSchema = z.object({
+  items: z.array(environmentProjectSchema).describe("One row for each Project of the Deployment, by name."),
+});
+
+export type EnvironmentProjectList = z.infer<typeof environmentProjectListSchema>;
