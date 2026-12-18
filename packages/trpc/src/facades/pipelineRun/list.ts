@@ -69,17 +69,25 @@ export async function listRuns(stores: ListStores, request: PipelineRunListReque
   return { items: runs.map(objectOf), nextCursor, archive };
 }
 
-/** `branchResource`: a Branch that the Caller has read; its lookups and access checks are skipped. */
+/** `resolved.branch`: a Branch that the Caller has read; its lookups and access checks are skipped. */
 export async function readRunPage(
   stores: ListStores,
   { limit, cursor, ...filters }: PipelineRunListRequest,
-  branchResource?: string
+  resolved: { branch?: string; environment?: string } = {}
 ): Promise<RunPage> {
   const { namespace, project, branch } = filters;
-  const cursorScope = branchResource === undefined ? filters : { ...filters, branchResource };
+  const { branch: branchResource, environment: environmentResource } = resolved;
+  const cursorScope = {
+    ...filters,
+    ...(branchResource !== undefined && { branchResource }),
+    ...(environmentResource !== undefined && { environmentResource }),
+  };
   const scope: ListScope = {
     namespace,
-    query: runQueryOf(filters),
+    query: {
+      ...runQueryOf(filters),
+      ...(environmentResource !== undefined && { environment: environmentResource }),
+    },
     position: cursor === undefined ? undefined : decodeCursor(cursor, cursorScope),
     limit,
   };

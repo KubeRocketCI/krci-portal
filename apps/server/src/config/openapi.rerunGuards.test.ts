@@ -138,6 +138,77 @@ function archiveSourceCopy(): void {
   });
 }
 
+const DEPLOY_SOURCE = "deploy-my-pipe-dev-aaaaa";
+const DEPLOY_NEWER = "deploy-my-pipe-dev-zzzzz";
+const DEPLOYMENT = "my-pipe";
+const ENVIRONMENT = "my-pipe-dev";
+const DEPLOY_PIPELINE = "deploy-pipeline";
+const ENDED_AT = "2026-12-10T10:05:00Z";
+
+const RUNNING_RUN = { condition: RUNNING, completionTime: undefined };
+const CANCELLING_RUN = { condition: CANCELLING, completionTime: undefined };
+const NOT_STARTED_RUN = { condition: undefined, completionTime: undefined };
+
+function environmentLabels(
+  type: string | undefined,
+  over: { deployment?: string | null; environment?: string | null } = {}
+) {
+  const { deployment = DEPLOYMENT, environment = ENVIRONMENT } = over;
+  return {
+    ...(type === undefined ? {} : { "app.edp.epam.com/pipelinetype": type }),
+    ...(deployment === null
+      ? {}
+      : { "app.edp.epam.com/cdpipeline": deployment }),
+    ...(environment === null
+      ? {}
+      : { "app.edp.epam.com/cdstage": environment }),
+  };
+}
+
+function environmentRun(
+  name: string,
+  type: string | undefined,
+  over: Partial<RunFixture> = {}
+): RunFixture {
+  return {
+    name,
+    creationTimestamp: "2026-12-10T10:00:00Z",
+    labels: environmentLabels(type),
+    pipeline: DEPLOY_PIPELINE,
+    spec: { pipelineRef: { name: DEPLOY_PIPELINE } },
+    condition: ENDED,
+    completionTime: ENDED_AT,
+    ...over,
+  };
+}
+
+function deployRun(name: string, over: Partial<RunFixture> = {}): RunFixture {
+  return environmentRun(name, "deploy", over);
+}
+
+function cleanRun(name: string, over: Partial<RunFixture> = {}): RunFixture {
+  return environmentRun(name, "clean", over);
+}
+
+function archiveEnvironmentRun(
+  name: string,
+  createTime: string,
+  over: Partial<ArchivedRunFixture> = {}
+): void {
+  results.archive({
+    name,
+    creationTimestamp: createTime,
+    createTime,
+    type: "deploy",
+    deployment: DEPLOYMENT,
+    environment: ENVIRONMENT,
+    pipeline: DEPLOY_PIPELINE,
+    status: "SUCCESS",
+    completionTime: ENDED_AT,
+    ...over,
+  });
+}
+
 function replaceBranch(over: Partial<CodebaseBranchFixture>): void {
   cluster.remove("CodebaseBranch", BRANCH);
   cluster.add(
@@ -183,6 +254,12 @@ beforeEach(async () => {
       kind: "Pipeline",
       metadata: { name: PIPELINE, namespace: "edp" },
       spec: { params: [{ name: "version", type: "string" }] },
+    },
+    {
+      apiVersion: "tekton.dev/v1",
+      kind: "Pipeline",
+      metadata: { name: DEPLOY_PIPELINE, namespace: "edp" },
+      spec: { params: [] },
     }
   );
   records = new FakeRunHistory();
@@ -221,13 +298,40 @@ function expectRefused(
   return error;
 }
 
-function expectCreated(res: Answer) {
+function expectCreated(res: Answer, source: string = SOURCE) {
   expect(res.statusCode).toBe(201);
   expect(res.json()).toMatchObject({
     kind: "created",
-    pipelineRun: { rerunOf: SOURCE },
+    pipelineRun: { rerunOf: source },
   });
   expect(k8s.createResource).toHaveBeenCalledOnce();
+}
+
+function expectNoGuardReads() {
+  expect(k8s.getResource.mock.calls.map(([config]) => config.kind)).toEqual([
+    "PipelineRun",
+    "Pipeline",
+  ]);
+  expect(k8s.listResource).not.toHaveBeenCalled();
+  expect(k8s.listAllResources).not.toHaveBeenCalled();
+  expect(results.pageSizes).toEqual([]);
+}
+
+/** The list drops each archived copy: a live run has its name. */
+function archivedCopies(
+  count: number,
+  live: (name: string, over: Partial<RunFixture>) => RunFixture,
+  archive: (name: string, createTime: string) => void,
+  prefix: string
+): void {
+  for (let i = 0; i < count; i++) {
+    const name = `${prefix}-c${String(i).padStart(4, "0")}`;
+    addRuns(live(name, { creationTimestamp: "2026-12-10T09:00:00Z" }));
+    archive(
+      name,
+      `2026-12-10T11:${String(30 + Math.floor(i / 60)).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}Z`
+    );
+  }
 }
 
 describe("POST /rest/v1/pipelineruns/{name}/reruns of a Build run: the Branch", () => {
@@ -465,16 +569,6 @@ describe("POST /rest/v1/pipelineruns/{name}/reruns of a Build run: a newer Build
 });
 
 describe("POST /rest/v1/pipelineruns/{name}/reruns: a run with no guard", () => {
-  function expectNoGuardReads() {
-    expect(k8s.getResource.mock.calls.map(([config]) => config.kind)).toEqual([
-      "PipelineRun",
-      "Pipeline",
-    ]);
-    expect(k8s.listResource).not.toHaveBeenCalled();
-    expect(k8s.listAllResources).not.toHaveBeenCalled();
-    expect(results.pageSizes).toEqual([]);
-  }
-
   it("passes for a Build run with no Branch label, beside a newer Build run", async () => {
     addRuns(
       buildRun(SOURCE, { labels: runLabels("build", undefined) }),
@@ -612,17 +706,8 @@ describe("POST /rest/v1/pipelineruns/{name}/reruns of a Build run: the guards an
 });
 
 describe("POST /rest/v1/pipelineruns/{name}/reruns of a Build run: the newest run in the stores", () => {
-  /** The list drops each archived copy: a live run has its name. */
-  function archivedCopies(count: number): void {
-    for (let i = 0; i < count; i++) {
-      const name = `build-my-app-main-c${String(i).padStart(4, "0")}`;
-      addRuns(buildRun(name, { creationTimestamp: "2026-12-10T09:00:00Z" }));
-      archiveBuild(
-        name,
-        `2026-12-10T11:${String(30 + Math.floor(i / 60)).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}Z`
-      );
-    }
-  }
+  const archivedBuildCopies = (count: number) =>
+    archivedCopies(count, buildRun, archiveBuild, "build-my-app-main");
 
   it("passes for an archived run that has the time of the Source run", async () => {
     addRuns(buildRun(SOURCE));
@@ -633,7 +718,7 @@ describe("POST /rest/v1/pipelineruns/{name}/reruns of a Build run: the newest ru
 
   it("finds a newer archived run on the second page of the run history", async () => {
     addRuns(buildRun(SOURCE));
-    archivedCopies(PAGE);
+    archivedBuildCopies(PAGE);
     archiveBuild(NEWER, "2026-12-10T11:00:00Z");
 
     const error = expectRefused(await rerun(), 409, "rerun_superseded");
@@ -644,7 +729,7 @@ describe("POST /rest/v1/pipelineruns/{name}/reruns of a Build run: the newest ru
 
   it("follows the cursor of a read in which each row is dropped", async () => {
     addRuns(buildRun(SOURCE));
-    archivedCopies(MAX_RUN_HISTORY_PAGES * PAGE + PAGE);
+    archivedBuildCopies(MAX_RUN_HISTORY_PAGES * PAGE + PAGE);
     archiveBuild(NEWER, "2026-12-10T11:00:00Z");
 
     const error = expectRefused(await rerun(), 409, "rerun_superseded");
@@ -655,7 +740,9 @@ describe("POST /rest/v1/pipelineruns/{name}/reruns of a Build run: the newest ru
 
   it("gives up with no refusal when the list gives no other run in the reads of the limit, and logs it", async () => {
     addRuns(buildRun(SOURCE));
-    archivedCopies(MAX_NEWER_RUN_READS * MAX_RUN_HISTORY_PAGES * PAGE + PAGE);
+    archivedBuildCopies(
+      MAX_NEWER_RUN_READS * MAX_RUN_HISTORY_PAGES * PAGE + PAGE
+    );
 
     const res = await rerun();
 
@@ -874,5 +961,615 @@ describe("POST /rest/v1/pipelineruns/{name}/reruns of a Build run: the refusal i
         "Build run 'build-my-app-main-bbbbb' of Branch 'main' of Project 'my-app' is newer than Source run 'build-my-app-main-aaaaa'"
       )
     ).toBeDefined();
+  });
+});
+
+const rerunDeploy = (payload: Record<string, unknown> = {}) =>
+  rerun(payload, DEPLOY_SOURCE);
+
+const RUN_PAIRS = [
+  ["Deploy", "Deploy", deployRun, deployRun],
+  ["Deploy", "Clean", deployRun, cleanRun],
+  ["Clean", "Deploy", cleanRun, deployRun],
+  ["Clean", "Clean", cleanRun, cleanRun],
+] as const;
+
+describe("POST /rest/v1/pipelineruns/{name}/reruns of a Deploy run or a Clean run: a run in progress", () => {
+  it.each(RUN_PAIRS)(
+    "gives 409 deploy_in_progress for a %s Source run and a %s run of the Environment that is running",
+    async (_source, _other, makeSource, makeOther) => {
+      addRuns(
+        makeSource(DEPLOY_SOURCE),
+        makeOther("deploy-my-pipe-dev-bbbbb", {
+          creationTimestamp: "2026-12-10T09:00:00Z",
+          ...RUNNING_RUN,
+        })
+      );
+
+      const error = expectRefused(
+        await rerunDeploy(),
+        409,
+        "deploy_in_progress"
+      );
+      expect(error.code).toBe("CONFLICT");
+      expect(error.message).toContain("deploy-my-pipe-dev-bbbbb");
+    }
+  );
+
+  it.each([
+    ["running", RUNNING_RUN],
+    ["cancelling", CANCELLING_RUN],
+    ["with no status yet", NOT_STARTED_RUN],
+  ])(
+    "gives 409 deploy_in_progress naming another Deploy run of the Environment that is %s",
+    async (_, state) => {
+      addRuns(
+        deployRun(DEPLOY_SOURCE),
+        deployRun("deploy-my-pipe-dev-bbbbb", {
+          creationTimestamp: "2026-12-10T09:00:00Z",
+          ...state,
+        })
+      );
+
+      const error = expectRefused(
+        await rerunDeploy(),
+        409,
+        "deploy_in_progress"
+      );
+      expect(error.message).toContain("deploy-my-pipe-dev-bbbbb");
+    }
+  );
+
+  it.each([
+    ["running", RUNNING_RUN],
+    ["just created, with no status", NOT_STARTED_RUN],
+  ])(
+    "gives 409 deploy_in_progress naming a Source run that is %s",
+    async (_, state) => {
+      addRuns(deployRun(DEPLOY_SOURCE, state));
+
+      const error = expectRefused(
+        await rerunDeploy(),
+        409,
+        "deploy_in_progress"
+      );
+      expect(error.message).toContain(DEPLOY_SOURCE);
+    }
+  );
+
+  it("names the run in progress beside a newer ended run", async () => {
+    addRuns(
+      deployRun(DEPLOY_SOURCE),
+      deployRun("deploy-my-pipe-dev-bbbbb", {
+        creationTimestamp: "2026-12-10T11:00:00Z",
+      }),
+      deployRun("deploy-my-pipe-dev-ccccc", {
+        creationTimestamp: "2026-12-10T09:00:00Z",
+        ...RUNNING_RUN,
+      })
+    );
+
+    const error = expectRefused(await rerunDeploy(), 409, "deploy_in_progress");
+    expect(error.message).toContain("deploy-my-pipe-dev-ccccc");
+  });
+
+  it.each([
+    ["failed", { type: "Succeeded", status: "False", reason: "Failed" }],
+    ["cancelled", { type: "Succeeded", status: "False", reason: "Cancelled" }],
+    [
+      "timed out",
+      { type: "Succeeded", status: "False", reason: "PipelineRunTimeout" },
+    ],
+  ])(
+    "is not stopped by an older Clean run of the Environment that %s and has a completion time",
+    async (_, condition) => {
+      addRuns(
+        deployRun(DEPLOY_SOURCE),
+        cleanRun("clean-my-pipe-dev-bbbbb", {
+          creationTimestamp: "2026-12-10T09:00:00Z",
+          condition,
+        })
+      );
+
+      expectCreated(await rerunDeploy(), DEPLOY_SOURCE);
+    }
+  );
+
+  it("is not stopped by an ended run, by a run in progress of another Environment or of another type", async () => {
+    addRuns(
+      deployRun(DEPLOY_SOURCE),
+      deployRun("deploy-my-pipe-dev-bbbbb", {
+        creationTimestamp: "2026-12-10T09:00:00Z",
+      }),
+      deployRun("deploy-my-pipe-test-ccccc", {
+        labels: environmentLabels("deploy", { environment: "my-pipe-test" }),
+        creationTimestamp: "2026-12-10T09:30:00Z",
+        ...RUNNING_RUN,
+      }),
+      deployRun("deploy-other-pipe-dev-ddddd", {
+        labels: environmentLabels("deploy", { deployment: "other-pipe" }),
+        creationTimestamp: "2026-12-10T09:30:00Z",
+        ...RUNNING_RUN,
+      }),
+      environmentRun("review-my-pipe-dev-eeeee", "review", {
+        creationTimestamp: "2026-12-10T09:30:00Z",
+        ...RUNNING_RUN,
+      })
+    );
+
+    expectCreated(await rerunDeploy(), DEPLOY_SOURCE);
+  });
+});
+
+describe("POST /rest/v1/pipelineruns/{name}/reruns of a Deploy run or a Clean run: a newer run", () => {
+  it.each(RUN_PAIRS)(
+    "gives 409 rerun_superseded for a %s Source run and a newer live %s run of the Environment, and names it",
+    async (_source, _newer, makeSource, makeNewer) => {
+      addRuns(
+        makeSource(DEPLOY_SOURCE),
+        makeNewer(DEPLOY_NEWER, { creationTimestamp: "2026-12-10T11:00:00Z" })
+      );
+
+      const error = expectRefused(await rerunDeploy(), 409, "rerun_superseded");
+      expect(error.code).toBe("CONFLICT");
+      expect(error.message).toContain(DEPLOY_NEWER);
+    }
+  );
+
+  it.each(["deploy", "clean"])(
+    "gives 409 rerun_superseded for a newer archived %s run of the Environment",
+    async (type) => {
+      addRuns(deployRun(DEPLOY_SOURCE));
+      archiveEnvironmentRun(DEPLOY_NEWER, "2026-12-10T11:00:00Z", { type });
+
+      const error = expectRefused(await rerunDeploy(), 409, "rerun_superseded");
+      expect(error.message).toContain(DEPLOY_NEWER);
+    }
+  );
+
+  it("gives 409 rerun_superseded for an archived Source run and a newer live run", async () => {
+    records.archive(deployRun(DEPLOY_SOURCE));
+    addRuns(
+      deployRun(DEPLOY_NEWER, { creationTimestamp: "2026-12-10T11:00:00Z" })
+    );
+
+    expectRefused(await rerunDeploy(), 409, "rerun_superseded");
+  });
+
+  it("passes when the other runs are older, equal in time, of another Environment, or of another type", async () => {
+    addRuns(
+      deployRun(DEPLOY_SOURCE),
+      deployRun("deploy-my-pipe-dev-bbbbb", {
+        creationTimestamp: "2026-12-10T10:00:00Z",
+      }),
+      deployRun("deploy-my-pipe-test-ccccc", {
+        labels: environmentLabels("deploy", { environment: "my-pipe-test" }),
+        creationTimestamp: "2026-12-10T11:00:00Z",
+      }),
+      deployRun("deploy-other-pipe-dev-ddddd", {
+        labels: environmentLabels("deploy", { deployment: "other-pipe" }),
+        creationTimestamp: "2026-12-10T11:00:00Z",
+      }),
+      environmentRun("review-my-pipe-dev-eeeee", "review", {
+        creationTimestamp: "2026-12-10T11:00:00Z",
+      })
+    );
+    archiveEnvironmentRun("deploy-my-pipe-test-fffff", "2026-12-10T11:30:00Z", {
+      environment: "my-pipe-test",
+    });
+    archiveEnvironmentRun(
+      "deploy-other-pipe-dev-ggggg",
+      "2026-12-10T11:30:00Z",
+      {
+        deployment: "other-pipe",
+      }
+    );
+    archiveEnvironmentRun("review-my-pipe-dev-hhhhh", "2026-12-10T11:30:00Z", {
+      type: "review",
+    });
+
+    expectCreated(await rerunDeploy(), DEPLOY_SOURCE);
+  });
+
+  it("passes for the newest run of the Environment, beside older live and archived runs of it", async () => {
+    addRuns(
+      deployRun(DEPLOY_SOURCE),
+      cleanRun("clean-my-pipe-dev-bbbbb", {
+        creationTimestamp: "2026-12-10T09:00:00Z",
+      })
+    );
+    archiveEnvironmentRun("deploy-my-pipe-dev-ccccc", "2026-12-10T08:00:00Z");
+
+    expectCreated(await rerunDeploy(), DEPLOY_SOURCE);
+  });
+
+  it("checks a run in progress before a newer run", async () => {
+    addRuns(
+      deployRun(DEPLOY_SOURCE),
+      deployRun(DEPLOY_NEWER, {
+        creationTimestamp: "2026-12-10T11:00:00Z",
+        ...RUNNING_RUN,
+      })
+    );
+
+    expectRefused(await rerunDeploy(), 409, "deploy_in_progress");
+  });
+});
+
+describe("POST /rest/v1/pipelineruns/{name}/reruns of a Deploy run or a Clean run: a run with no guard", () => {
+  const UNLABELLED = [
+    ["no Deployment label", { deployment: null }],
+    ["no Environment label", { environment: null }],
+    ["neither label", { deployment: null, environment: null }],
+    ["empty labels", { deployment: "", environment: "" }],
+  ] as const;
+
+  it.each(
+    UNLABELLED.flatMap(([title, labels]) =>
+      (["deploy", "clean"] as const).map(
+        (type) => [type, title, labels] as const
+      )
+    )
+  )(
+    "passes for a %s run with %s, beside a newer run in progress",
+    async (type, _, labels) => {
+      addRuns(
+        environmentRun(DEPLOY_SOURCE, type, {
+          labels: environmentLabels(type, labels),
+        }),
+        deployRun(DEPLOY_NEWER, {
+          creationTimestamp: "2026-12-10T11:00:00Z",
+          ...RUNNING_RUN,
+        })
+      );
+
+      expectCreated(await rerunDeploy(), DEPLOY_SOURCE);
+      expectNoGuardReads();
+    }
+  );
+});
+
+describe("POST /rest/v1/pipelineruns/{name}/reruns: a run of another type with the Environment labels", () => {
+  it.each(["build", "review", "security", "release", "tests", undefined])(
+    "passes for a run of the type %s, beside a newer Deploy run in progress",
+    async (type) => {
+      addRuns(
+        environmentRun(DEPLOY_SOURCE, type),
+        deployRun(DEPLOY_NEWER, {
+          creationTimestamp: "2026-12-10T11:00:00Z",
+          ...RUNNING_RUN,
+        })
+      );
+
+      expectCreated(await rerunDeploy(), DEPLOY_SOURCE);
+      expectNoGuardReads();
+    }
+  );
+
+  it.each([
+    ["a name that holds a quote", 'my"pipe'],
+    [
+      "a name that adds a selector term",
+      "my-pipe,app.edp.epam.com/cdstage=other",
+    ],
+    ["a name that holds a space", "my pipe"],
+  ])(
+    "passes for an archived Deploy run with %s in a label, with no read of the guard",
+    async (_, value) => {
+      records.archive(
+        deployRun(DEPLOY_SOURCE, {
+          labels: environmentLabels("deploy", { deployment: value }),
+        })
+      );
+      addRuns(
+        deployRun(DEPLOY_NEWER, {
+          creationTimestamp: "2026-12-10T11:00:00Z",
+          ...RUNNING_RUN,
+        })
+      );
+
+      expectCreated(await rerunDeploy(), DEPLOY_SOURCE);
+      expectNoGuardReads();
+    }
+  );
+});
+
+describe("POST /rest/v1/pipelineruns/{name}/reruns of a Deploy run or a Clean run: the refusal in the log", () => {
+  it("answers deploy_in_progress with the exact message and logs the internal text under the request id", async () => {
+    addRuns(
+      deployRun(DEPLOY_SOURCE),
+      cleanRun("clean-my-pipe-dev-bbbbb", {
+        creationTimestamp: "2026-12-10T09:00:00Z",
+        ...RUNNING_RUN,
+      })
+    );
+
+    const res = await rerunDeploy();
+
+    expect(res.statusCode).toBe(409);
+    expect(res.json<RestErrorBody>().error).toEqual({
+      code: "CONFLICT",
+      reason: "deploy_in_progress",
+      message:
+        "A Deploy run or a Clean run of this Environment is in progress: the PipelineRun clean-my-pipe-dev-bbbbb in the namespace edp. " +
+        "Call again after this PipelineRun ends.",
+    });
+    expect(
+      logLineOf(
+        logLines,
+        res,
+        "a Deploy run or a Clean run is already in progress for Environment 'my-pipe-dev' of Deployment 'my-pipe'"
+      )
+    ).toBeDefined();
+  });
+
+  it("answers rerun_superseded with the exact message and logs the internal text under the request id", async () => {
+    addRuns(
+      deployRun(DEPLOY_SOURCE),
+      cleanRun(DEPLOY_NEWER, { creationTimestamp: "2026-12-10T11:00:00Z" })
+    );
+
+    const res = await rerunDeploy();
+
+    expect(res.statusCode).toBe(409);
+    expect(res.json<RestErrorBody>().error).toEqual({
+      code: "CONFLICT",
+      reason: "rerun_superseded",
+      message:
+        "A newer Deploy run or Clean run of this Environment exists: the PipelineRun deploy-my-pipe-dev-zzzzz in the namespace edp. " +
+        "A Rerun of the PipelineRun deploy-my-pipe-dev-aaaaa repeats an old request and can undo the newer run. " +
+        "Start a new deploy of the Environment, or Rerun the newer PipelineRun.",
+    });
+    expect(
+      logLineOf(
+        logLines,
+        res,
+        "Run 'deploy-my-pipe-dev-zzzzz' of Environment 'my-pipe-dev' of Deployment 'my-pipe' is newer than Source run 'deploy-my-pipe-dev-aaaaa'"
+      )
+    ).toBeDefined();
+  });
+});
+
+describe("POST /rest/v1/pipelineruns/{name}/reruns of a Deploy run or a Clean run: the guards and the other answers", () => {
+  it.each([
+    [
+      "a run in progress",
+      () => addRuns(deployRun("deploy-my-pipe-dev-bbbbb", RUNNING_RUN)),
+    ],
+    [
+      "a newer run",
+      () =>
+        addRuns(
+          deployRun(DEPLOY_NEWER, { creationTimestamp: "2026-12-10T11:00:00Z" })
+        ),
+    ],
+  ])("a dry run answers the manifest for %s", async (_, arrange) => {
+    addRuns(deployRun(DEPLOY_SOURCE));
+    arrange();
+
+    const res = await rerunDeploy({ dryRun: true });
+
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toMatchObject({ kind: "dryRun" });
+    expect(k8s.createResource).not.toHaveBeenCalled();
+  });
+
+  it("gives permission_denied with the verb list when the Caller can read a PipelineRun but not list them", async () => {
+    addRuns(deployRun(DEPLOY_SOURCE));
+    failList("PipelineRun", 403, "listResource", "listAllResources");
+
+    const error = expectRefused(await rerunDeploy(), 403, "permission_denied");
+    expect(error.message).toContain("permission to list PipelineRuns");
+  });
+
+  it("needs no right on Projects or Branches", async () => {
+    cluster.forbiddenKinds.add("Codebase");
+    cluster.forbiddenKinds.add("CodebaseBranch");
+    addRuns(deployRun(DEPLOY_SOURCE));
+
+    expectCreated(await rerunDeploy(), DEPLOY_SOURCE);
+  });
+});
+
+describe("POST /rest/v1/pipelineruns/{name}/reruns of a Deploy run or a Clean run: the newest run in the stores", () => {
+  const archivedDeployCopies = (count: number) =>
+    archivedCopies(
+      count,
+      deployRun,
+      archiveEnvironmentRun,
+      "deploy-my-pipe-dev"
+    );
+
+  it("passes for an archived run that has the time of the Source run", async () => {
+    addRuns(deployRun(DEPLOY_SOURCE));
+    archiveEnvironmentRun("deploy-my-pipe-dev-bbbbb", "2026-12-10T10:00:00Z");
+
+    expectCreated(await rerunDeploy(), DEPLOY_SOURCE);
+  });
+
+  it("finds a newer archived run on the second page of the run history", async () => {
+    addRuns(deployRun(DEPLOY_SOURCE));
+    archivedDeployCopies(PAGE);
+    archiveEnvironmentRun(DEPLOY_NEWER, "2026-12-10T11:00:00Z");
+
+    const error = expectRefused(await rerunDeploy(), 409, "rerun_superseded");
+
+    expect(error.message).toContain(DEPLOY_NEWER);
+    expect(results.pageSizes.length).toBeGreaterThan(1);
+  });
+
+  it("follows the cursor of a read in which each row is dropped", async () => {
+    addRuns(deployRun(DEPLOY_SOURCE));
+    archivedDeployCopies(MAX_RUN_HISTORY_PAGES * PAGE + PAGE);
+    archiveEnvironmentRun(DEPLOY_NEWER, "2026-12-10T11:00:00Z");
+
+    const error = expectRefused(await rerunDeploy(), 409, "rerun_superseded");
+
+    expect(error.message).toContain(DEPLOY_NEWER);
+    expect(results.pageSizes.length).toBeGreaterThan(MAX_RUN_HISTORY_PAGES);
+  });
+
+  it("gives up with no refusal when the list gives no other run in the reads of the limit, and logs it", async () => {
+    addRuns(deployRun(DEPLOY_SOURCE));
+    archivedDeployCopies(
+      MAX_NEWER_RUN_READS * MAX_RUN_HISTORY_PAGES * PAGE + PAGE
+    );
+
+    const res = await rerunDeploy();
+
+    expectCreated(res, DEPLOY_SOURCE);
+    expect(logLineOf(logLines, res, "gave up")).toBeDefined();
+  });
+
+  it("skips the archived copy of the Source run when it is the newest", async () => {
+    records.archive(deployRun(DEPLOY_SOURCE));
+    archiveEnvironmentRun(DEPLOY_SOURCE, "2026-12-10T10:30:00Z", {
+      creationTimestamp: "2026-12-10T10:00:00Z",
+    });
+
+    expectCreated(await rerunDeploy(), DEPLOY_SOURCE);
+  });
+
+  it("refuses an archived Source run for a live run created after it, below its archived copy in the list", async () => {
+    records.archive(deployRun(DEPLOY_SOURCE));
+    archiveEnvironmentRun(DEPLOY_SOURCE, "2026-12-10T10:30:00Z", {
+      creationTimestamp: "2026-12-10T10:00:00Z",
+    });
+    addRuns(
+      deployRun(DEPLOY_NEWER, { creationTimestamp: "2026-12-10T10:15:00Z" })
+    );
+
+    const error = expectRefused(await rerunDeploy(), 409, "rerun_superseded");
+
+    expect(error.message).toContain(DEPLOY_NEWER);
+  });
+
+  it("refuses a second Rerun of the Source run for the first Rerun, while it runs and once it has ended", async () => {
+    addRuns(deployRun(DEPLOY_SOURCE));
+    const first = await rerunDeploy();
+    expectCreated(first, DEPLOY_SOURCE);
+    const firstName = first.json<{ pipelineRun: { name: string } }>()
+      .pipelineRun.name;
+    k8s.createResource.mockClear();
+
+    const running = await rerunDeploy();
+    expect(running.json<RestErrorBody>().error).toMatchObject({
+      reason: "deploy_in_progress",
+      message: expect.stringContaining(firstName),
+    });
+
+    cluster.remove("PipelineRun", firstName);
+    addRuns(
+      deployRun(firstName, { creationTimestamp: "2026-12-10T10:05:00Z" })
+    );
+    const error = expectRefused(await rerunDeploy(), 409, "rerun_superseded");
+    expect(error.message).toContain(firstName);
+  });
+
+  it.each(["live", "archived"] as const)(
+    "names the newer %s run in full for the longest names",
+    async (store) => {
+      const deployment = "d".repeat(63);
+      const environment = "e".repeat(63);
+      const source = "s".repeat(253);
+      const newer = "n".repeat(253);
+      const labels = environmentLabels("deploy", { deployment, environment });
+      addRuns(deployRun(source, { labels }));
+      if (store === "live") {
+        addRuns(
+          deployRun(newer, {
+            labels,
+            creationTimestamp: "2026-12-10T11:00:00Z",
+          })
+        );
+      } else {
+        archiveEnvironmentRun(newer, "2026-12-10T11:00:00Z", {
+          deployment,
+          environment,
+        });
+      }
+
+      const res = await rerun({}, source);
+
+      const error = expectRefused(res, 409, "rerun_superseded");
+      expect(error.message).toContain(`PipelineRun ${newer} in the namespace`);
+      expect(error.message).toContain(source);
+    }
+  );
+});
+
+describe("POST /rest/v1/pipelineruns/{name}/reruns of a Deploy run or a Clean run: faults of the stores", () => {
+  it.each([
+    ["the list of the newer run", 503, "listAllResources"],
+    ["the list of the run in progress", 500, "listResource"],
+  ] as const)(
+    "gives the status phrase and creates nothing when %s fails with %i",
+    async (_, status, which) => {
+      addRuns(deployRun(DEPLOY_SOURCE));
+      failList("PipelineRun", status, which);
+
+      const res = await rerunDeploy();
+
+      expect(res.statusCode).toBe(500);
+      expect(res.json<RestErrorBody>().error).toEqual({
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Internal Server Error",
+      });
+      expectNoInternalText(res.body);
+      expect(res.body).not.toContain("forbidden");
+      expect(k8s.createResource).not.toHaveBeenCalled();
+      expect(logLinesOf(logLines, res)).not.toEqual([]);
+    }
+  );
+
+  it("gives 500 and creates nothing when the list of the run in progress is partial", async () => {
+    addRuns(deployRun(DEPLOY_SOURCE));
+    cluster.truncatedKinds.add("PipelineRun");
+
+    const res = await rerunDeploy();
+
+    expect(res.statusCode).toBe(500);
+    expect(k8s.createResource).not.toHaveBeenCalled();
+  });
+
+  it.each(["unreachable", "faulty"] as const)(
+    "creates the Rerun from the live runs when the run history is %s, and logs the fault under the request id",
+    async (state) => {
+      addRuns(deployRun(DEPLOY_SOURCE));
+      results.state = state;
+
+      const res = await rerunDeploy();
+
+      expectCreated(res, DEPLOY_SOURCE);
+      expectNoInternalText(res.body);
+      expect(logLinesOf(logLines, res)).not.toEqual([]);
+    }
+  );
+
+  it("refuses for a live newer run when the run history is down", async () => {
+    addRuns(
+      deployRun(DEPLOY_SOURCE),
+      deployRun(DEPLOY_NEWER, { creationTimestamp: "2026-12-10T11:00:00Z" })
+    );
+    results.state = "unreachable";
+
+    expectRefused(await rerunDeploy(), 409, "rerun_superseded");
+  });
+
+  it("creates the Rerun with no log line when the run history is not configured", async () => {
+    addRuns(deployRun(DEPLOY_SOURCE));
+    results.state = "notConfigured";
+    records.state = "notConfigured";
+
+    const res = await rerunDeploy();
+
+    expectCreated(res, DEPLOY_SOURCE);
+    expect(logLinesOf(logLines, res)).toEqual([]);
+  });
+
+  it("gives 503 archive_unreachable for an archived Source run when the run history is down", async () => {
+    records.state = "unreachable";
+
+    expectRefused(await rerunDeploy(), 503, "archive_unreachable");
   });
 });

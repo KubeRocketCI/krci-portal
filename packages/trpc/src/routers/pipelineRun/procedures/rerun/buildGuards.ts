@@ -2,11 +2,10 @@ import { pipelineRunLabels, pipelineType, type PipelineRun } from "@my-project/s
 import { TRPCError } from "@trpc/server";
 import type { K8sClient } from "../../../../clients/k8s/index.js";
 import type { PipelineRunFacade } from "../../../../facades/pipelineRun/index.js";
-import { tektonInputSchemas } from "../../../../schemas/tektonInput.js";
 import { validationCause } from "../../../../utils/restErrorReason/index.js";
 import { withAccess } from "../../apiErrors.js";
 import { assertBranchAcceptsBuild } from "../../branchGuard.js";
-import { getCodebase, getProjectBranch } from "../../lookup.js";
+import { getCodebase, getProjectBranch, isLabelValue } from "../../lookup.js";
 
 interface BuildRerunScope {
   k8sClient: K8sClient;
@@ -49,11 +48,8 @@ export async function assertBuildRerunAllowed({
         pipelineRun: source.metadata.name,
         newerPipelineRun: newer.metadata.name,
         namespace,
+        scope: "branch",
       }),
     });
   }
-}
-
-function isLabelValue(value: string): boolean {
-  return tektonInputSchemas.k8sLabelValue.safeParse(value).success;
 }

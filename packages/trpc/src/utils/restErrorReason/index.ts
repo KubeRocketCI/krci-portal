@@ -20,6 +20,7 @@ export const REST_ERROR_REASONS = [
   "build_in_progress",
   "build_pipeline_not_configured",
   "build_template_misconfigured",
+  "deploy_in_progress",
   "deployment_not_found",
   "environment_not_found",
   "git_server_not_found",
@@ -94,6 +95,7 @@ const REST_ERROR_PARAMS = {
   build_in_progress: z.object({ pipelineRun: publicName, namespace: publicName }).strict(),
   build_pipeline_not_configured: z.object({ project: publicName, branch: publicName }).strict(),
   build_template_misconfigured: z.object({ triggerTemplate: publicName }).strict(),
+  deploy_in_progress: z.object({ pipelineRun: publicName, namespace: publicName }).strict(),
   deployment_not_found: z.object({ deployment: publicName, namespace: publicName }).strict(),
   environment_not_found: z.object({ deployment: publicName, environment: publicName }).strict(),
   /** No `gitServer`: the reference is not a Kubernetes name. */
@@ -110,7 +112,14 @@ const REST_ERROR_PARAMS = {
   pipeline_not_found: z.object({ pipeline: publicName, namespace: publicName }).strict(),
   pipelinerun_not_found: z.object({ pipelineRun: publicName, namespace: publicName }).strict(),
   project_not_found: z.object({ project: publicName, namespace: publicName }).strict(),
-  rerun_superseded: z.object({ pipelineRun: publicName, newerPipelineRun: publicName, namespace: publicName }).strict(),
+  rerun_superseded: z
+    .object({
+      pipelineRun: publicName,
+      newerPipelineRun: publicName,
+      namespace: publicName,
+      scope: z.enum(["branch", "environment"]),
+    })
+    .strict(),
   task_not_found: z.object({ task: publicName, pipelineRun: publicName }).strict(),
   trigger_template_not_found: z.object({ triggerTemplate: publicName, namespace: publicName }).strict(),
   unauthenticated: z.object({ token: z.enum(TOKEN_FAULTS) }).strict(),
@@ -151,6 +160,9 @@ const REST_ERROR_MESSAGES: { [R in RestErrorReason]: (params: RestErrorParams<R>
   build_template_misconfigured: ({ triggerTemplate }) =>
     `The build TriggerTemplate ${triggerTemplate} has no resource template. ` +
     "A platform administrator corrects the TriggerTemplate.",
+  deploy_in_progress: ({ pipelineRun, namespace }) =>
+    `A Deploy run or a Clean run of this Environment is in progress: the PipelineRun ${pipelineRun} in the namespace ${namespace}. ` +
+    "Call again after this PipelineRun ends.",
   deployment_not_found: ({ deployment, namespace }) => `The namespace ${namespace} has no Deployment ${deployment}.`,
   environment_not_found: ({ deployment, environment }) =>
     `The Deployment ${deployment} has no Environment ${environment}.`,
@@ -184,10 +196,14 @@ const REST_ERROR_MESSAGES: { [R in RestErrorReason]: (params: RestErrorParams<R>
   pipelinerun_not_found: ({ pipelineRun, namespace }) =>
     `The namespace ${namespace} has no PipelineRun ${pipelineRun}. The list call gives the PipelineRun names.`,
   project_not_found: ({ project, namespace }) => `The namespace ${namespace} has no Project ${project}.`,
-  rerun_superseded: ({ pipelineRun, newerPipelineRun, namespace }) =>
-    `A newer Build run of this Branch exists: the PipelineRun ${newerPipelineRun} in the namespace ${namespace}. ` +
-    `A Rerun of the PipelineRun ${pipelineRun} can build an old commit again. ` +
-    "Start a new build of the Branch, or Rerun the newer PipelineRun.",
+  rerun_superseded: ({ pipelineRun, newerPipelineRun, namespace, scope }) =>
+    scope === "branch"
+      ? `A newer Build run of this Branch exists: the PipelineRun ${newerPipelineRun} in the namespace ${namespace}. ` +
+        `A Rerun of the PipelineRun ${pipelineRun} can build an old commit again. ` +
+        "Start a new build of the Branch, or Rerun the newer PipelineRun."
+      : `A newer Deploy run or Clean run of this Environment exists: the PipelineRun ${newerPipelineRun} in the namespace ${namespace}. ` +
+        `A Rerun of the PipelineRun ${pipelineRun} repeats an old request and can undo the newer run. ` +
+        "Start a new deploy of the Environment, or Rerun the newer PipelineRun.",
   task_not_found: ({ task, pipelineRun }) =>
     `The PipelineRun ${pipelineRun} has no Task ${task}. The read call of the PipelineRun gives the Task names.`,
   trigger_template_not_found: ({ triggerTemplate, namespace }) =>
@@ -272,6 +288,8 @@ export function toRestErrorReason(value: unknown): RestErrorReason | undefined {
       return "build_pipeline_not_configured";
     case "build_template_misconfigured":
       return "build_template_misconfigured";
+    case "deploy_in_progress":
+      return "deploy_in_progress";
     case "deployment_not_found":
       return "deployment_not_found";
     case "environment_not_found":
