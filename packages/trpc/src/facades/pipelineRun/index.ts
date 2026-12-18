@@ -1,4 +1,5 @@
 import {
+  pipelineRunLabels,
   pipelineType,
   tektonResultAnnotations,
   type PipelineRun,
@@ -20,7 +21,7 @@ import {
 } from "../../schemas/pipelineRunLogs.js";
 import { causeReasonOf, publicCause } from "../../utils/restErrorReason/index.js";
 import { listRuns, readRunPage, type ListStores, type PipelineRunListRequest } from "./list.js";
-import { getLiveRun, listLiveTaskRuns, type LiveStoreClient } from "./liveStore.js";
+import { getLiveRun, isEnvironmentRunType, listLiveTaskRuns, type LiveStoreClient } from "./liveStore.js";
 import { findNewerRun } from "./newerRun.js";
 import { toPipelineRunObject, toResults, toTasks, type Origin, type TaskEntry } from "./object.js";
 import { RunHistory, type ArchivedRun, type ReadLog } from "./runHistory.js";
@@ -207,11 +208,31 @@ export class PipelineRunFacade {
     source: PipelineRun,
     { namespace, project, branchResource }: { namespace: string; project: string; branchResource: string }
   ): Promise<PipelineRun | undefined> {
+    return this.findNewerRunOf(source, { namespace, project, type: pipelineType.build }, { branch: branchResource });
+  }
+
+  findNewerEnvironmentRun(
+    source: PipelineRun,
+    { namespace, cdPipeline, cdStage }: { namespace: string; cdPipeline: string; cdStage: string }
+  ): Promise<PipelineRun | undefined> {
+    return this.findNewerRunOf(source, { namespace, deployment: cdPipeline }, { environment: cdStage }, (run) =>
+      isEnvironmentRunType(run.metadata.labels?.[pipelineRunLabels.pipelineType])
+    );
+  }
+
+  private findNewerRunOf(
+    source: PipelineRun,
+    filters: Omit<PipelineRunListRequest, "limit" | "cursor">,
+    resolved: { branch?: string; environment?: string },
+    keep: (run: PipelineRun) => boolean = () => true
+  ): Promise<PipelineRun | undefined> {
     const stores = this.listStores();
     return findNewerRun(
-      // A page of 2 holds `source` and one other run.
-      (cursor) =>
-        readRunPage(stores, { namespace, project, type: pipelineType.build, limit: 2, cursor }, branchResource),
+      async (cursor) => {
+        // A page of 2 holds `source` and one other run.
+        const page = await readRunPage(stores, { ...filters, limit: 2, cursor }, resolved);
+        return { ...page, runs: page.runs.filter(keep) };
+      },
       source,
       this.logFault
     );

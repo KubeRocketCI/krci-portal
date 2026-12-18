@@ -43,6 +43,20 @@ export function getLiveRun(
   );
 }
 
+export function isEnvironmentRunType(type: string | undefined): boolean {
+  return type === pipelineType.deploy || type === pipelineType.clean;
+}
+
+function listCompleteRuns(
+  k8sClient: Pick<K8sClient, "listResource">,
+  namespace: string,
+  labelSelector: string
+): Promise<PipelineRun[]> {
+  return withAccess("PipelineRuns", "list", namespace, () =>
+    listCompleteOrThrow<PipelineRun>(k8sClient, k8sPipelineRunConfig, namespace, labelSelector)
+  );
+}
+
 /**
  * A Build run of the Branch resource `codebaseBranchName` that is in progress or cancelling, else `undefined`.
  * List-then-create: two concurrent callers can both pass. Nothing in the platform serialises builds per Branch.
@@ -52,15 +66,28 @@ export async function findBuildInProgress(
   namespace: string,
   codebaseBranchName: string
 ): Promise<PipelineRun | undefined> {
-  const runs = await withAccess("PipelineRuns", "list", namespace, () =>
-    listCompleteOrThrow<PipelineRun>(
-      k8sClient,
-      k8sPipelineRunConfig,
-      namespace,
-      `${pipelineRunLabels.pipelineType}=${pipelineType.build},${pipelineRunLabels.codebaseBranch}=${codebaseBranchName}`
-    )
+  const runs = await listCompleteRuns(
+    k8sClient,
+    namespace,
+    `${pipelineRunLabels.pipelineType}=${pipelineType.build},${pipelineRunLabels.codebaseBranch}=${codebaseBranchName}`
   );
   return runs.find((run) => isPipelineRunBlocking(run));
+}
+
+/** A run that is queued, just created or cancelling has no completion time. */
+export async function findEnvironmentRunInProgress(
+  k8sClient: Pick<K8sClient, "listResource">,
+  namespace: string,
+  { cdPipeline, cdStage }: { cdPipeline: string; cdStage: string }
+): Promise<PipelineRun | undefined> {
+  const runs = await listCompleteRuns(
+    k8sClient,
+    namespace,
+    `${pipelineRunLabels.cdPipeline}=${cdPipeline},${pipelineRunLabels.cdStage}=${cdStage}`
+  );
+  return runs.find(
+    (run) => isEnvironmentRunType(run.metadata.labels?.[pipelineRunLabels.pipelineType]) && !run.status?.completionTime
+  );
 }
 
 /** A 403 here is not a missing permission: ResourceQuota and admission webhooks also answer 403. */

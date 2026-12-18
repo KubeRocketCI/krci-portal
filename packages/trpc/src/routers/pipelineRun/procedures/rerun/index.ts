@@ -12,7 +12,7 @@ import { TRPCError } from "@trpc/server";
 import type { K8sClient } from "../../../../clients/k8s/index.js";
 import type { TRPCContext } from "../../../../context/types.js";
 import { PipelineRunFacade, requestFaultLog } from "../../../../facades/pipelineRun/index.js";
-import { createLiveRun } from "../../../../facades/pipelineRun/liveStore.js";
+import { createLiveRun, isEnvironmentRunType } from "../../../../facades/pipelineRun/liveStore.js";
 import { toPipelineRunObject } from "../../../../facades/pipelineRun/object.js";
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
 import { optionalNamespaceSchema } from "../../../../schemas/pipelineRunNamespace.js";
@@ -25,6 +25,7 @@ import { defaultNamespace } from "../../defaultNamespace.js";
 import { mergeDraftParams } from "../../helpers.js";
 import { getResourceOrThrowNotFound } from "../../lookup.js";
 import { assertBuildRerunAllowed } from "./buildGuards.js";
+import { assertEnvironmentRerunAllowed } from "./environmentGuards.js";
 
 const rerunInputSchema = z
   .object({
@@ -60,7 +61,10 @@ export const pipelineRunRerunProcedure = protectedProcedure
         "A Rerun of a Build run with a Project label and a Branch label answers 409 when the Branch is not ready or " +
         "stale (`branch_not_ready`, `branch_stale`), when a Build run of the Branch is in progress " +
         "(`build_in_progress`), and when a Build run of the Branch is newer (`rerun_superseded`); " +
-        "404 `branch_not_found` when the Branch does not exist. A dry run is not refused.",
+        "404 `branch_not_found` when the Branch does not exist. A Rerun of a Deploy run or a Clean run with the " +
+        "labels `cdpipeline` and `cdstage` answers 409 when a Deploy run or a Clean run of the Environment has no " +
+        "completion time (`deploy_in_progress`), and when one of them is newer (`rerun_superseded`). " +
+        "A dry run is not refused.",
       errorResponses: [400, 401, 403, 404, 409, 500, 503],
     },
     successStatus: 201,
@@ -93,6 +97,7 @@ async function rerun(input: RerunInput, ctx: TRPCContext): Promise<StartRunOutpu
   if (input.dryRun) return { kind: "dryRun", manifest: draft as Record<string, unknown> };
 
   await assertBuildRerunAllowed({ k8sClient, facade, namespace, source });
+  await assertEnvironmentRerunAllowed({ k8sClient, facade, namespace, source });
   const created = await createLiveRun(k8sClient, namespace, draft);
   return { kind: "created", pipelineRun: toPipelineRunObject(created, "live", ctx.portalUrl) };
 }
@@ -101,7 +106,7 @@ function assertNoManagedParam(type: string | undefined, names: string[]): void {
   let managed: ReadonlySet<string> | undefined;
   if (type === pipelineType.build || type === pipelineType.review) {
     managed = MANAGED_BUILD_PARAMS;
-  } else if (type === pipelineType.deploy || type === pipelineType.clean) {
+  } else if (isEnvironmentRunType(type)) {
     managed = MANAGED_DEPLOY_PARAMS;
   }
   const managedParam = names.find((name) => managed?.has(name));

@@ -40,6 +40,10 @@ const SAMPLE_PARAMS: { [R in RestErrorReason]: RestErrorParams<R> } = {
   build_in_progress: { pipelineRun: "build-main-x1", namespace: "edp" },
   build_pipeline_not_configured: { project: "my-app", branch: "main" },
   build_template_misconfigured: { triggerTemplate: "github-build-template" },
+  deploy_in_progress: {
+    pipelineRun: "deploy-my-pipe-dev-x1",
+    namespace: "edp",
+  },
   deployment_not_found: { deployment: "my-pipe", namespace: "edp" },
   environment_not_found: { deployment: "my-pipe", environment: "dev" },
   git_server_not_found: { project: "my-app", gitServer: "github" },
@@ -68,6 +72,7 @@ const SAMPLE_PARAMS: { [R in RestErrorReason]: RestErrorParams<R> } = {
     pipelineRun: "build-main-x1",
     newerPipelineRun: "build-main-x2",
     namespace: "edp",
+    scope: "branch",
   },
   task_not_found: { task: "compile", pipelineRun: "build-main-x1" },
   trigger_template_not_found: {

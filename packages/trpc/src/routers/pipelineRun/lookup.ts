@@ -81,6 +81,10 @@ export function getCodebase(
   );
 }
 
+export function isLabelValue(value: string): boolean {
+  return tektonInputSchemas.k8sLabelValue.safeParse(value).success;
+}
+
 /** Undefined for a name that is not a Kubernetes name (no read) and for a Git server that does not exist. */
 export function findGitServer(
   k8sClient: Pick<K8sClient, "getResource">,

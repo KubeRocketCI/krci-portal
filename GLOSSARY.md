@@ -178,6 +178,13 @@ Terms shared with `krci-mcp-server/GLOSSARY.md`.
 A PipelineRun that builds a Branch and records a Git tag for the result.
 _Avoid_: build (alone, for the run), CI run, release
 
+**Deploy run**:
+A PipelineRun that deploys one Version of every Project of a Deployment to one Environment. Its labels `cdpipeline` (the name of the Deployment) and `cdstage` (the resource name of the Environment) identify the Environment.
+_Avoid_: deployment (for the run), release, rollout
+
+**Clean run**:
+A PipelineRun that deletes the Argo CD applications of one Environment. It carries the Environment labels of a Deploy run.
+
 **Rerun**:
 A PipelineRun that a Caller creates from an earlier PipelineRun, its Source run, with the same Pipeline, params, labels and workspaces. The Caller can change params.
 _Avoid_: retry, re-trigger, Run again (the Portal button label only)

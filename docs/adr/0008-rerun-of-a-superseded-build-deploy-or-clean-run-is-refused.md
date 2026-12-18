@@ -7,7 +7,7 @@ A Rerun copies its Source run: the same Pipeline, params, labels and workspaces.
 
 The Rerun route of the REST API refuses a Rerun of a superseded run. The way out is a new run: the build route of the Branch (`POST /rest/v1/projects/{project}/branches/{branch}/builds`), the deploy route of the Environment, or a Rerun of the newest run. The Portal browser is not guarded: "Run again" and "Run with params" create the run with the shared builder, and the run list shows the newer runs to the user.
 
-Only Build runs are guarded. A superseded run is a Build run with a newer Build run of the same Branch.
+Only Build runs, Deploy runs and Clean runs are guarded. A superseded Build run has a newer Build run of the same Branch. A superseded Deploy run or Clean run has a newer Deploy run or Clean run of the same Environment. The Environment of a run is its labels `cdpipeline` and `cdstage`.
 
 | Source run | Refused when | Tag, status |
 |---|---|---|
@@ -16,9 +16,11 @@ Only Build runs are guarded. A superseded run is a Build run with a newer Build 
 | | The Branch is stale | `branch_stale`, 409 |
 | | A Build run of the Branch is in progress or cancelling, the Source run included | `build_in_progress`, 409 |
 | | A Build run of the Branch has a later creation time, live or archived | `rerun_superseded`, 409 |
-| Build run with no Project label or no Branch label; Review, Security, Release and Tests run; run with no type label | Never | |
+| Deploy run or Clean run with a `cdpipeline` label and a `cdstage` label | A Deploy run or a Clean run of the Environment has no completion time, the Source run included | `deploy_in_progress`, 409 |
+| | A Deploy run or a Clean run of the Environment has a later creation time, live or archived | `rerun_superseded`, 409 |
+| Build run with no Project label or no Branch label; Deploy run or Clean run with no `cdpipeline` label or no `cdstage` label, or with a label that is not a label value; Review, Security, Release and Tests run; run with no type label | Never | |
 
-The guards run in this order, after the dry run answer. A dry run is not refused. The first four rules are those of the build route; the ready, stale and in-progress rules are one function for both routes. A Caller without the `get` right on Projects or the `list` right on Branches or PipelineRuns gets 403 `permission_denied`.
+The guards run in this order, after the dry run answer. A dry run is not refused. The first four rules are those of the build route; the ready, stale and in-progress rules are one function for both routes. For a Deploy run or a Clean run the in-progress rule is the function `assertEnvironmentAcceptsRun`. The deploy route of the Environment must call the same function. A Caller without the `get` right on Projects or the `list` right on Branches or PipelineRuns gets 403 `permission_denied`; a Rerun of a Deploy run or a Clean run needs the `list` right on PipelineRuns only.
 
 ## Considered Options
 
@@ -38,5 +40,10 @@ The guards run in this order, after the dry run answer. A dry run is not refused
 - The archived Build runs of the Branch need the Project, the type and the Branch labels in the watcher flag `-summary_labels` (ADR 0005). Without the Branch label the check sees the live runs only.
 - A Rerun of a Build run with both labels reads the Project (`get`), the Branches (`list`) and the PipelineRuns (`list`) with the token of the Caller. A Rerun of another run type reads none of them.
 - The list and the create are two calls: two Reruns at once can both pass, as two builds can with the build route.
-- A second Rerun of one Source run is refused after the first Rerun exists: `build_in_progress` while the first runs, then `rerun_superseded`. A Rerun of the newest Rerun passes.
+- A second Rerun of one Source run is refused after the first Rerun exists: `build_in_progress` (`deploy_in_progress` for a Deploy run or a Clean run) while the first runs, then `rerun_superseded`. A Rerun of the newest Rerun passes.
 - A Build run with a Branch label and no Project label has no guard. The builder of the Portal and the build TriggerTemplates of edp-tekton set both labels.
+- A Deploy run or a Clean run is in progress when it has no completion time: a run that is queued, just created or cancelling counts. A queued CDStageDeploy is not read and does not count. The Source run counts: a Rerun of a run in progress is `deploy_in_progress` and names the Source run.
+- The Environment of a run is the labels `cdpipeline` and `cdstage`, both as the run holds them. `cdstage` is the resource name of the Environment, the Deployment name and the Environment name joined by a dash. The check does not read the CDPipeline or the Stage: an Environment that was deleted still has its runs. A label that is not a label value gives no guard, because the value goes into a label selector.
+- The check of a newer Deploy run or Clean run reads the list of the runs of the Environment, newest first, and drops the rows of other types. The read and time limits, the archived copy of the Source run and the fault of the run history are as for a Build run.
+- The archived Deploy runs and Clean runs of an Environment need the labels `pipelinetype`, `cdpipeline` and `cdstage` in the watcher flag `-summary_labels` (ADR 0005). Without them the check sees the live runs only.
+- The tag `deploy_in_progress`, its rule and its message are one for this route and for the deploy route of the Environment: the function `assertEnvironmentAcceptsRun` and the text of `restErrorReason`.
