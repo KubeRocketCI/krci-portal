@@ -7,7 +7,7 @@ export const manifestSchema = z.record(z.string(), z.unknown());
 const dryRunSchema = z.object({ kind: z.literal("dryRun"), manifest: manifestSchema });
 
 /**
- * Output of `pipelineRun.start` and `pipelineRun.build`, discriminated by `kind`:
+ * Output of `pipelineRun.start`, `pipelineRun.build` and `pipelineRun.deploy`, discriminated by `kind`:
  *   - `created`: `pipelineRun` is the created run.
  *   - `dryRun`: nothing was created; `manifest` is the rendered resource.
  *

@@ -530,6 +530,77 @@ export function triggerTemplateObject(template: TriggerTemplateFixture): Json {
   };
 }
 
+export interface DeployTriggerTemplateFixture {
+  name: string;
+  namespace?: string;
+  resourceTemplate?: false | Json;
+}
+
+/** The edp-tekton TriggerTemplate `deploy` (`charts/pipelines-library/templates/triggers/cd/deploy.yaml`). */
+export function deployTriggerTemplateObject(
+  template: DeployTriggerTemplateFixture
+): Json {
+  return {
+    apiVersion: "triggers.tekton.dev/v1beta1",
+    kind: "TriggerTemplate",
+    metadata: {
+      name: template.name,
+      namespace: template.namespace ?? "edp",
+      uid: `uid-${template.name}`,
+      labels: { "app.edp.epam.com/pipelinetype": "deploy" },
+    },
+    spec: {
+      params: [
+        { name: "CDPIPELINE" },
+        { name: "CDSTAGE" },
+        { name: "APPLICATIONS_PAYLOAD" },
+        { name: "KUBECONFIG_SECRET_NAME" },
+      ],
+      resourcetemplates:
+        template.resourceTemplate === false
+          ? []
+          : typeof template.resourceTemplate === "object"
+            ? [template.resourceTemplate]
+            : [
+                {
+                  apiVersion: "tekton.dev/v1",
+                  kind: "PipelineRun",
+                  metadata: {
+                    generateName:
+                      "deploy-$(tt.params.CDPIPELINE)-$(tt.params.CDSTAGE)-",
+                    labels: {
+                      "app.edp.epam.com/cdpipeline": "$(tt.params.CDPIPELINE)",
+                      "app.edp.epam.com/cdstage":
+                        "$(tt.params.CDPIPELINE)-$(tt.params.CDSTAGE)",
+                      "app.edp.epam.com/pipelinetype": "deploy",
+                    },
+                    annotations: {
+                      "argocd.argoproj.io/compare-options": "IgnoreExtraneous",
+                    },
+                  },
+                  spec: {
+                    taskRunTemplate: { serviceAccountName: "tekton-cd" },
+                    pipelineRef: { name: template.name },
+                    params: [
+                      {
+                        name: "APPLICATIONS_PAYLOAD",
+                        value: "$(tt.params.APPLICATIONS_PAYLOAD)",
+                      },
+                      { name: "CDSTAGE", value: "$(tt.params.CDSTAGE)" },
+                      { name: "CDPIPELINE", value: "$(tt.params.CDPIPELINE)" },
+                      {
+                        name: "KUBECONFIG_SECRET_NAME",
+                        value: "$(tt.params.KUBECONFIG_SECRET_NAME)",
+                      },
+                    ],
+                    timeouts: { pipeline: "1h00m0s" },
+                  },
+                },
+              ],
+    },
+  };
+}
+
 export interface CodebaseBranchFixture {
   /** `metadata.name`, not the Git branch name. */
   name: string;

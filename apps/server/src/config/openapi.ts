@@ -33,6 +33,7 @@ const PROCEDURE_ROUTES = [
   "config.get",
   "pipelineRun.start",
   "pipelineRun.build",
+  "pipelineRun.deploy",
   "pipelineRun.update",
   "pipelineRun.get",
   "pipelineRun.list",
