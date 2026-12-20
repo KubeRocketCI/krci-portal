@@ -35,3 +35,4 @@ The contract document `packages/trpc/api/openapi.json` has two clients outside t
 - Contract version 4.4.0 adds the error tag `deploy_in_progress` (409) and the 409 answers of the Rerun route for a Deploy run and a Clean run (ADR 0008).
 - Contract version 4.5.0 adds the route `GET /deployments/{deployment}/environments/{environment}/projects`: the deployed state of an Environment. The permission_denied resources gain `Applications`, `QuickLinks` and `Versions`.
 - Contract version 4.6.0 adds the PipelineRun fields `autoDeploy` and `versions`. No released client reads them.
+- Contract version 4.7.0 adds the PipelineRun field `gitTag`. The `commitSha` of a Build run gains the `fetch-repository` result as a second source. No released client reads them.

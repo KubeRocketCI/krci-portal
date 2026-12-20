@@ -202,6 +202,10 @@ Terms shared with `krci-mcp-server/GLOSSARY.md`.
 A PipelineRun that builds a Branch and records a Git tag for the result.
 _Avoid_: build (alone, for the run), CI run, release
 
+**Git tag**:
+The tag that a Build run records for its result: the run result `VCS_TAG`. A run that is not a Build run has none.
+_Avoid_: VCS tag, release tag
+
 **Deploy run**:
 A PipelineRun that deploys one Version of every Project of a Deployment to one Environment. Its labels `cdpipeline` (the name of the Deployment) and `cdstage` (the resource name of the Environment) identify the Environment.
 _Avoid_: deployment (for the run), release, rollout

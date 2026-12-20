@@ -15,6 +15,9 @@ export const k8sTaskRunConfig = {
   pluralName: "taskruns",
 } as const satisfies K8sResourceConfig;
 
+/** Defined by the edp-tekton pipelines library. */
+export const fetchRepositoryTask = { name: "fetch-repository", commitResult: "commit" } as const;
+
 export const taskRunStatusReason = reasonSchema.enum;
 export const taskRunPhase = taskRunPhaseEnum.enum;
 

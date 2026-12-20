@@ -5,10 +5,14 @@ import {
   type TektonResultStatus,
 } from "@my-project/shared";
 import { k8sApiError } from "@my-project/trpc/__mocks__/k8sApiError.js";
+import { NAMES_PER_FILTER } from "@my-project/trpc/facades/pipelineRun/runHistory.js";
 import { matchesSelector } from "./__fixtures__/labelSelector.js";
 import {
+  FakeRunHistory,
+  fetchRepositoryTaskRun,
   INTERNAL,
   RESULT_ANNOTATIONS,
+  taskRunObject,
   type Json,
 } from "./__fixtures__/pipelineRunStores.js";
 import {
@@ -19,6 +23,8 @@ import {
 } from "./__fixtures__/runResults.js";
 import {
   createRestTestApp,
+  expectNoInternalText,
+  logLineOf,
   type RestErrorBody,
 } from "./__fixtures__/restTestApp.js";
 
@@ -57,6 +63,8 @@ vi.mock(
 const SHA_OLD = "1111111111111111111111111111111111111111";
 const SHA_NEW = "2222222222222222222222222222222222222222";
 
+const runUidOf = (run: LabelledRunFixture) => `uid-${run.name}`;
+
 function pipelineRunObject(run: LabelledRunFixture): Json {
   return {
     apiVersion: "tekton.dev/v1",
@@ -64,7 +72,7 @@ function pipelineRunObject(run: LabelledRunFixture): Json {
     metadata: {
       name: run.name,
       namespace: run.namespace ?? "edp",
-      uid: `uid-${run.name}`,
+      uid: runUidOf(run),
       creationTimestamp: run.creationTimestamp,
       labels: labelsOf(run),
       annotations: run.git
@@ -87,8 +95,18 @@ function pipelineRunObject(run: LabelledRunFixture): Json {
         : {}),
       ...(run.startTime ? { startTime: run.startTime } : {}),
       ...(run.completionTime ? { completionTime: run.completionTime } : {}),
+      ...(run.results ? { results: run.results } : {}),
     },
   };
+}
+
+function taskRunObjectsOf(run: LabelledRunFixture): Json[] {
+  return (run.taskRuns ?? []).map((taskRun) =>
+    taskRunObject(
+      { name: run.name, namespace: run.namespace },
+      { ownerUid: runUidOf(run), ...taskRun }
+    )
+  );
 }
 
 interface BranchFixture {
@@ -108,6 +126,8 @@ class FakeCluster {
   /** `false`: Kubernetes answers 403 to each read, as for a Caller with no RoleBinding. */
   callerHasRbac = true;
   readonly selectors: string[] = [];
+  readonly taskRunSelectors: string[] = [];
+  taskRunListStatus: number | undefined;
 
   add(...runs: LabelledRunFixture[]): void {
     this.runs.push(...runs);
@@ -166,6 +186,22 @@ class FakeCluster {
         selector?: string
       ) => {
         if (!this.callerHasRbac) throw k8sApiError(403, INTERNAL.k8sBody);
+        if (config.kind === "TaskRun") {
+          this.taskRunSelectors.push(selector ?? "");
+          if (this.taskRunListStatus !== undefined) {
+            throw k8sApiError(this.taskRunListStatus, INTERNAL.k8sBody);
+          }
+          const items = this.runs
+            .filter((run) => (run.namespace ?? "edp") === namespace)
+            .flatMap(taskRunObjectsOf)
+            .filter((taskRun) =>
+              matchesSelector(
+                (taskRun.metadata as { labels: Record<string, string> }).labels,
+                selector
+              )
+            );
+          return { items, metadata: {} };
+        }
         if (config.kind !== "PipelineRun") {
           throw k8sApiError(404, INTERNAL.k8sBody);
         }
@@ -194,6 +230,7 @@ interface ListBody {
 let app: FastifyInstance;
 let cluster: FakeCluster;
 let history: FakeRunResults;
+let records: FakeRunHistory;
 let logLines: string[];
 
 beforeEach(async () => {
@@ -206,7 +243,11 @@ beforeEach(async () => {
   cluster = new FakeCluster();
   cluster.install();
   history = new FakeRunResults();
-  runHistoryPort.clientOf = (namespace) => history.client(namespace);
+  records = new FakeRunHistory();
+  runHistoryPort.clientOf = (namespace) => ({
+    ...(history.client(namespace) as object),
+    ...(records.client(namespace) as object),
+  });
 
   ({ app, logLines } = await createRestTestApp("info"));
 });
@@ -230,12 +271,6 @@ async function names(query: Record<string, string | number> = {}) {
   const response = await list(query);
   expect(response.statusCode).toBe(200);
   return (response.json() as ListBody).items.map((item) => item.name);
-}
-
-function expectNoInternalText(text: string) {
-  expect(text).not.toContain("system:serviceaccount");
-  expect(text).not.toContain(INTERNAL.runHistoryUrl);
-  expect(text).not.toContain("ECONNREFUSED");
 }
 
 const GIT_REVIEW = {
@@ -299,6 +334,7 @@ describe("GET /rest/v1/pipelineruns", () => {
           startTime: "2026-12-10T11:00:02Z",
           completionTime: null,
           commitSha: SHA_NEW,
+          gitTag: null,
           rerunOf: null,
           autoDeploy: false,
           versions: null,
@@ -324,6 +360,7 @@ describe("GET /rest/v1/pipelineruns", () => {
           startTime: "2026-12-10T09:00:02Z",
           completionTime: "2026-12-10T09:05:00Z",
           commitSha: SHA_OLD,
+          gitTag: null,
           rerunOf: null,
           autoDeploy: false,
           versions: null,
@@ -1766,6 +1803,333 @@ describe("GET /rest/v1/pipelineruns: the run history state", () => {
     expectNoInternalText(response.body);
     expect(logLines.join("\n")).toContain("ECONNREFUSED");
   });
+});
+
+describe("GET /rest/v1/pipelineruns: gitTag and commitSha of a Build run", () => {
+  const TAG = "my-app-0.1.0-SNAPSHOT.7";
+  const FETCHED = "3333333333333333333333333333333333333333";
+
+  function withFacts(
+    name: string,
+    created: string,
+    fields: Partial<ArchivedRunFixture> = {}
+  ): ArchivedRunFixture {
+    return {
+      ...portalBuildOf(name, "main", created),
+      status: "SUCCESS",
+      results: [{ name: "VCS_TAG", value: TAG }],
+      taskRuns: [fetchRepositoryTaskRun(name, FETCHED)],
+      ...fields,
+    };
+  }
+
+  function archive(...runs: ArchivedRunFixture[]): void {
+    history.archive(...runs);
+    for (const run of runs) {
+      records.archive({
+        name: run.name,
+        namespace: run.namespace,
+        creationTimestamp: run.creationTimestamp,
+        labels: labelsOf(run),
+        git: run.git,
+        results: run.results,
+        taskRuns: run.taskRuns,
+      });
+    }
+  }
+
+  const factsOf = (items: Json[]) =>
+    items.map(({ name, origin, gitTag, commitSha }) => ({
+      name,
+      origin,
+      gitTag,
+      commitSha,
+    }));
+
+  it("gives a live Build run that the Portal started its Git tag and the commit that fetch-repository cloned", async () => {
+    cluster.add(withFacts("build-live", "2026-12-10T09:00:00Z"));
+
+    const response = await list();
+
+    expect(response.statusCode).toBe(200);
+    expect(factsOf(response.json<ListBody>().items)).toEqual([
+      { name: "build-live", origin: "live", gitTag: TAG, commitSha: FETCHED },
+    ]);
+  });
+
+  it("gives an archived Build run that the Portal started its Git tag and the commit that fetch-repository cloned", async () => {
+    archive(withFacts("build-old", "2026-12-10T09:00:00Z"));
+
+    const response = await list();
+
+    expect(response.statusCode).toBe(200);
+    expect(factsOf(response.json<ListBody>().items)).toEqual([
+      {
+        name: "build-old",
+        origin: "archived",
+        gitTag: TAG,
+        commitSha: FETCHED,
+      },
+    ]);
+    expect(response.json<ListBody>().archive).toBe("ready");
+  });
+
+  it("gives a Review run gitTag null and keeps its SHA, live and archived", async () => {
+    const review = (name: string, created: string) => ({
+      ...reviewRun(name, { sha: SHA_NEW, created }),
+      results: [{ name: "VCS_TAG", value: TAG }],
+      taskRuns: [fetchRepositoryTaskRun(name, FETCHED)],
+    });
+    cluster.add(review("review-live", "2026-12-10T11:00:00Z"));
+    archive({
+      ...review("review-old", "2026-12-10T09:00:00Z"),
+      status: "SUCCESS",
+    });
+
+    const response = await list();
+
+    expect(factsOf(response.json<ListBody>().items)).toEqual([
+      { name: "review-live", origin: "live", gitTag: null, commitSha: SHA_NEW },
+      {
+        name: "review-old",
+        origin: "archived",
+        gitTag: null,
+        commitSha: SHA_NEW,
+      },
+    ]);
+    expect(cluster.taskRunSelectors).toEqual([]);
+    expect(records.recordFilters).toEqual([]);
+  });
+
+  it("keeps the SHA of the result annotation and reads no TaskRun for it", async () => {
+    const withSha = (name: string, created: string) =>
+      withFacts(name, created, {
+        git: {
+          ...createResultAnnotations("main", "team/my-app"),
+          "app.edp.epam.com/git-commit-sha": SHA_OLD,
+        },
+      });
+    cluster.add(withSha("build-live", "2026-12-10T11:00:00Z"));
+    archive(withSha("build-old", "2026-12-10T09:00:00Z"));
+
+    const response = await list();
+
+    expect(factsOf(response.json<ListBody>().items)).toEqual([
+      { name: "build-live", origin: "live", gitTag: TAG, commitSha: SHA_OLD },
+      {
+        name: "build-old",
+        origin: "archived",
+        gitTag: TAG,
+        commitSha: SHA_OLD,
+      },
+    ]);
+    expect(cluster.taskRunSelectors).toEqual([]);
+    expect(records.recordFilters).toHaveLength(1);
+    expect(records.recordFilters[0]).toContain("tekton.dev/v1.PipelineRun");
+  });
+
+  it("gives a live Build run in progress the cloned commit and no Git tag", async () => {
+    cluster.add(
+      withFacts("build-live", "2026-12-10T09:00:00Z", {
+        condition: { status: "Unknown", reason: "Running" },
+        completionTime: undefined,
+        results: undefined,
+      })
+    );
+
+    const [item] = (await list()).json<ListBody>().items;
+
+    expect(item).toMatchObject({
+      status: "Running",
+      gitTag: null,
+      commitSha: FETCHED,
+    });
+  });
+
+  it("reads the fetch-repository TaskRuns of the live Build runs of a page in one request", async () => {
+    cluster.add(
+      withFacts("build-a", "2026-12-10T09:00:00Z"),
+      withFacts("build-b", "2026-12-10T10:00:00Z"),
+      withFacts("build-c", "2026-12-10T11:00:00Z"),
+      reviewRun("review-a", { sha: SHA_NEW, created: "2026-12-10T12:00:00Z" })
+    );
+
+    const response = await list();
+
+    expect(
+      factsOf(response.json<ListBody>().items).map((item) => item.commitSha)
+    ).toEqual([SHA_NEW, FETCHED, FETCHED, FETCHED]);
+    expect(cluster.taskRunSelectors).toHaveLength(1);
+    const [selector] = cluster.taskRunSelectors;
+    expect(selector).toContain("tekton.dev/pipelineTask=fetch-repository");
+    for (const name of ["build-a", "build-b", "build-c"]) {
+      expect(selector).toContain(name);
+    }
+    expect(selector).not.toContain("review-a");
+  });
+
+  it("ignores the TaskRun of an older run with the same name", async () => {
+    cluster.add(
+      withFacts("build-live", "2026-12-10T09:00:00Z", {
+        taskRuns: [
+          {
+            ...fetchRepositoryTaskRun("build-live", FETCHED),
+            ownerUid: "uid-an-older-build-live",
+          },
+        ],
+      })
+    );
+
+    const [item] = (await list()).json<ListBody>().items;
+
+    expect(item).toMatchObject({ gitTag: TAG, commitSha: null });
+  });
+
+  it("takes the Git tag and the commit from the newest copy of an archived run", async () => {
+    const older = withFacts("build-old", "2026-12-10T08:00:00Z", {
+      createTime: "2026-12-10T08:01:00Z",
+      results: [{ name: "VCS_TAG", value: "older-tag" }],
+      taskRuns: [fetchRepositoryTaskRun("build-old", SHA_OLD)],
+    });
+    const newer = withFacts("build-old", "2026-12-10T09:00:00Z", {
+      createTime: "2026-12-10T09:01:00Z",
+    });
+    archive(older, newer);
+
+    const response = await list();
+
+    expect(factsOf(response.json<ListBody>().items)).toEqual([
+      {
+        name: "build-old",
+        origin: "archived",
+        gitTag: TAG,
+        commitSha: FETCHED,
+      },
+    ]);
+  });
+
+  it("gives null for an archived Build run whose records the run history does not hold", async () => {
+    history.archive(withFacts("build-old", "2026-12-10T09:00:00Z"));
+
+    const response = await list();
+
+    expect(response.statusCode).toBe(200);
+    expect(factsOf(response.json<ListBody>().items)).toEqual([
+      { name: "build-old", origin: "archived", gitTag: null, commitSha: null },
+    ]);
+  });
+
+  const COUNT = NAMES_PER_FILTER + 1;
+
+  function archivedBuilds(): ArchivedRunFixture[] {
+    return Array.from({ length: COUNT }, (_, i) => {
+      const suffix = String(i).padStart(2, "0");
+      return withFacts(`build-${suffix}`, `2026-12-10T09:${suffix}:00Z`, {
+        results: [{ name: "VCS_TAG", value: `tag-${suffix}` }],
+        taskRuns: [
+          fetchRepositoryTaskRun(`build-${suffix}`, String(i % 10).repeat(40)),
+        ],
+      });
+    });
+  }
+
+  const ownFactsOf = (name: unknown) => {
+    const suffix = String(name).slice("build-".length);
+    return {
+      gitTag: `tag-${suffix}`,
+      commitSha: String(Number(suffix) % 10).repeat(40),
+    };
+  };
+
+  it("gives each archived Build run of a page the facts of its own records, with more runs than one filter holds", async () => {
+    archive(...archivedBuilds());
+
+    const response = await list({ limit: COUNT });
+
+    const items = response.json<ListBody>().items;
+    expect(items).toHaveLength(COUNT);
+    for (const item of items) expect(item).toMatchObject(ownFactsOf(item.name));
+    expect(records.recordFilters).toHaveLength(4);
+  });
+
+  it("reads the record groups of a page at the same time", async () => {
+    archive(...archivedBuilds());
+    records.latencyMs = 5;
+
+    await list({ limit: COUNT });
+
+    expect(records.maxInFlight).toBeGreaterThan(1);
+  });
+
+  it("keeps the facts of the groups that were read when the records read of another group fails", async () => {
+    archive(...archivedBuilds());
+    records.failWhen = (filter) => filter.includes("'build-00'");
+
+    const response = await list({ limit: COUNT });
+
+    expect(response.statusCode).toBe(200);
+    const items = response.json<ListBody>().items;
+    expect(items).toHaveLength(COUNT);
+    for (const item of items) {
+      expect(item).toMatchObject(
+        item.name === "build-00"
+          ? { gitTag: null, commitSha: null }
+          : ownFactsOf(item.name)
+      );
+    }
+    expect(logLineOf(logLines, response, "decode failed")).toBeDefined();
+    expectNoInternalText(response.body);
+  });
+
+  it.each([
+    ["state faulty", "faulty", "decode failed"],
+    ["state unreachable", "unreachable", "ECONNREFUSED"],
+  ] as const)(
+    "gives the archived Build run with null facts when the records read fails (%s), with no internal text",
+    async (_, state, logged) => {
+      archive(withFacts("build-old", "2026-12-10T09:00:00Z"));
+      records.state = state;
+
+      const response = await list();
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json<ListBody>()).toMatchObject({
+        items: [
+          {
+            name: "build-old",
+            origin: "archived",
+            gitTag: null,
+            commitSha: null,
+          },
+        ],
+        archive: "ready",
+      });
+      expectNoInternalText(response.body);
+      expect(logLineOf(logLines, response, logged)).toBeDefined();
+    }
+  );
+
+  it.each([
+    [403, false],
+    [500, true],
+  ])(
+    "gives a live Build run its Git tag and no commit when the TaskRun list answers %i, with no internal text",
+    async (status, logged) => {
+      cluster.add(withFacts("build-live", "2026-12-10T09:00:00Z"));
+      cluster.taskRunListStatus = status;
+
+      const response = await list();
+
+      expect(response.statusCode).toBe(200);
+      expect(factsOf(response.json<ListBody>().items)).toEqual([
+        { name: "build-live", origin: "live", gitTag: TAG, commitSha: null },
+      ]);
+      expectNoInternalText(response.body);
+      const line = logLineOf(logLines, response, "TaskRun");
+      expect(line !== undefined).toBe(logged);
+      if (line) expect(line).toContain('"level":40');
+    }
+  );
 });
 
 describe("GET /rest/v1/pipelineruns: errors", () => {

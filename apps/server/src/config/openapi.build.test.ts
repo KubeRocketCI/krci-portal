@@ -560,6 +560,7 @@ describe("POST /rest/v1/projects/{project}/branches/{branch}/builds: the new Bui
         startTime: null,
         completionTime: null,
         commitSha: null,
+        gitTag: null,
         rerunOf: null,
         autoDeploy: false,
         versions: null,

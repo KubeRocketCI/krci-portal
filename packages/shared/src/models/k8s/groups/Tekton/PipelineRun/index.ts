@@ -2,6 +2,7 @@ export * from "./utils/index.js";
 // Explicit list. pipelineRunStatus (raw condition status) stays internal to this folder.
 export {
   k8sPipelineRunConfig,
+  pipelineRunResultName,
   pipelineRunReason,
   pipelineRunSpecStatus,
   pipelineRunPhase,

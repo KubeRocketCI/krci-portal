@@ -18,6 +18,8 @@ export const k8sPipelineRunConfig = {
   pluralName: "pipelineruns",
 } as const satisfies K8sResourceConfig<typeof pipelineRunLabels>;
 
+export const pipelineRunResultName = { vcsTag: "VCS_TAG" } as const;
+
 export const pipelineRunReason = pipelineRunReasonEnum.enum;
 /**
  * Raw condition status. Internal to this folder; not exported from the package

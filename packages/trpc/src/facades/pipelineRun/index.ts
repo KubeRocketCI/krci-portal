@@ -20,6 +20,7 @@ import {
   type PipelineRunLogsInput,
 } from "../../schemas/pipelineRunLogs.js";
 import { causeReasonOf, publicCause } from "../../utils/restErrorReason/index.js";
+import { gitFactsOf } from "./gitFacts.js";
 import { listRuns, readRunPage, type ListStores, type PipelineRunListRequest } from "./list.js";
 import { getLiveRun, isEnvironmentRunType, listLiveTaskRuns, type LiveStoreClient } from "./liveStore.js";
 import { findNewerRun } from "./newerRun.js";
@@ -84,7 +85,12 @@ export class PipelineRunFacade {
   async read(ref: PipelineRunRef): Promise<PipelineRunRead> {
     const loaded = await this.load(ref, "optional");
     const tasks = toTasks(loaded.run, loaded.taskRuns);
-    const object = toPipelineRunObject(loaded.run, loaded.origin, loaded.portalLink ? this.portalUrl : "");
+    const object = toPipelineRunObject(
+      loaded.run,
+      loaded.origin,
+      loaded.portalLink ? this.portalUrl : "",
+      gitFactsOf(loaded.run, loaded.taskRuns)
+    );
 
     return {
       ...object,

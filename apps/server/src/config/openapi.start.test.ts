@@ -117,6 +117,7 @@ describe("POST /rest/v1/pipelineruns: the new run", () => {
         startTime: null,
         completionTime: null,
         commitSha: null,
+        gitTag: null,
         rerunOf: null,
         autoDeploy: false,
         versions: null,

@@ -1,4 +1,10 @@
-import { compareNames, isHistoryPipelineRun, pipelineRunTimeMs, type PipelineRun } from "@my-project/shared";
+import {
+  compareNames,
+  isHistoryPipelineRun,
+  pipelineRunTimeMs,
+  taskRunLabels,
+  type PipelineRun,
+} from "@my-project/shared";
 import { findHttpError, HttpCancelledError } from "../../clients/http/index.js";
 import { withAccess } from "../../routers/pipelineRun/apiErrors.js";
 import { findCodebaseBranch, getCodebase } from "../../routers/pipelineRun/lookup.js";
@@ -15,9 +21,10 @@ import {
   runQueryOf,
   type RunQuery,
 } from "./listQuery.js";
-import { listLiveRuns, type LiveStoreClient } from "./liveStore.js";
+import { annotationCommitOf, gitFactsOf, isBuildRun, type GitFacts } from "./gitFacts.js";
+import { isOwnedByRun, listLiveCloneTaskRuns, listLiveRuns, type LiveStoreClient } from "./liveStore.js";
 import { mergeRuns } from "./merge.js";
-import { toPipelineRunObject } from "./object.js";
+import { toPipelineRunObject, type Origin } from "./object.js";
 import { historyTimeUs } from "./runTime.js";
 import { MIN_RUN_HISTORY_PAGE_SIZE, type RunHistory, type RunHistoryPlace } from "./runHistory.js";
 
@@ -56,6 +63,7 @@ export interface RunPage {
   runs: PipelineRun[];
   nextCursor: string | null;
   archive: RunHistoryState;
+  history: RunHistory | undefined;
   objectOf: (run: PipelineRun) => PipelineRunObject;
 }
 
@@ -65,8 +73,94 @@ export interface RunPage {
  * A run history that is not configured or that fails gives the live runs and its state.
  */
 export async function listRuns(stores: ListStores, request: PipelineRunListRequest): Promise<PipelineRunList> {
-  const { runs, nextCursor, archive, objectOf } = await readRunPage(stores, request);
-  return { items: runs.map(objectOf), nextCursor, archive };
+  const { runs, nextCursor, archive, history, objectOf } = await readRunPage(stores, request);
+  const facts = await readGitFacts(stores, request.namespace, history, runs);
+  const items = runs.map((run) => {
+    const own = facts.get(run);
+    return own ? toPipelineRunObject(run, originOf(run), stores.portalUrl, own) : objectOf(run);
+  });
+  return { items, nextCursor, archive };
+}
+
+function originOf(run: PipelineRun): Origin {
+  return isHistoryPipelineRun(run) ? "archived" : "live";
+}
+
+/** An archived item is a Result summary: it holds neither the tag nor the cloned commit. */
+async function readGitFacts(
+  stores: ListStores,
+  namespace: string,
+  history: RunHistory | undefined,
+  runs: PipelineRun[]
+): Promise<Map<PipelineRun, GitFacts>> {
+  const builds = runs.filter(isBuildRun);
+  const facts = new Map<PipelineRun, GitFacts>();
+  await Promise.all([
+    readLiveCommits(
+      stores,
+      namespace,
+      builds.filter((run) => !isHistoryPipelineRun(run) && annotationCommitOf(run) === null),
+      facts
+    ),
+    readArchivedFacts(stores, namespace, history, builds.filter(isHistoryPipelineRun), facts),
+  ]);
+  return facts;
+}
+
+async function readLiveCommits(
+  stores: ListStores,
+  namespace: string,
+  runs: PipelineRun[],
+  facts: Map<PipelineRun, GitFacts>
+): Promise<void> {
+  if (runs.length === 0) return;
+  try {
+    const taskRuns = await withAccess("TaskRuns", "list", namespace, () =>
+      listLiveCloneTaskRuns(
+        stores.k8sClient,
+        namespace,
+        runs.map((run) => run.metadata.name)
+      )
+    );
+    for (const run of runs) {
+      facts.set(
+        run,
+        gitFactsOf(
+          run,
+          taskRuns.filter(
+            (taskRun) =>
+              taskRun.metadata.labels?.[taskRunLabels.parentPipelineRun] === run.metadata.name &&
+              isOwnedByRun(taskRun, run)
+          )
+        )
+      );
+    }
+  } catch (error) {
+    if (causeReasonOf(error) !== "permission_denied") {
+      stores.logFault(error, `TaskRun list of namespace '${namespace}' failed; no commit from fetch-repository`);
+    }
+  }
+}
+
+async function readArchivedFacts(
+  stores: ListStores,
+  namespace: string,
+  history: RunHistory | undefined,
+  runs: PipelineRun[],
+  facts: Map<PipelineRun, GitFacts>
+): Promise<void> {
+  if (!history || runs.length === 0) return;
+  const { sources, faults } = await history.readGitSources(
+    runs.map((run) => run.metadata.name),
+    new Set(runs.filter((run) => annotationCommitOf(run) === null).map((run) => run.metadata.name))
+  );
+  for (const run of runs) {
+    const source = sources.get(run.metadata.name);
+    if (source) facts.set(run, gitFactsOf(source.run, source.taskRuns));
+  }
+  for (const fault of faults) {
+    handleRunHistoryFault(stores, fault, `run history records of namespace '${namespace}' failed; no Git facts`);
+  }
 }
 
 /** `resolved.branch`: a Branch that the Caller has read; its lookups and access checks are skipped. */
@@ -107,8 +201,7 @@ export async function readRunPage(
 
   const objects = new Map<PipelineRun, PipelineRunObject>();
   const objectOf = (run: PipelineRun) => {
-    const object =
-      objects.get(run) ?? toPipelineRunObject(run, isHistoryPipelineRun(run) ? "archived" : "live", stores.portalUrl);
+    const object = objects.get(run) ?? toPipelineRunObject(run, originOf(run), stores.portalUrl);
     objects.set(run, object);
     return object;
   };
@@ -134,6 +227,7 @@ export async function readRunPage(
     runs,
     nextCursor: page.next ? encodeCursor(page.next, cursorScope) : null,
     archive: history.state,
+    history: runHistory,
     objectOf,
   };
 }

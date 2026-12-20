@@ -36,6 +36,7 @@ export interface TaskRunFixture {
   completionTime?: string;
   steps?: Json[];
   retries?: number;
+  results?: { name: string; value: unknown }[];
   /** The stored log. `""`: the Log record that the watcher leaves for a log of zero bytes. */
   log?: string;
   /** A Log record whose upload failed; the run history stores no content. */
@@ -65,6 +66,24 @@ export interface RunFixture {
   pipelineTasks?: { tasks: string[]; finally?: string[] };
   /** Set by the Tekton Results watcher on a live run it has stored. */
   stored?: { resultUid: string; recordUid: string };
+}
+
+export function fetchRepositoryTaskRun(
+  runName: string,
+  commit: unknown,
+  pipelineTask = "fetch-repository"
+): TaskRunFixture {
+  return {
+    name: `${runName}-${pipelineTask}`,
+    pipelineTask,
+    condition: { type: "Succeeded", status: "True", reason: "Succeeded" },
+    startTime: "2026-12-10T09:00:01Z",
+    completionTime: "2026-12-10T09:00:20Z",
+    results: [
+      { name: "commit", value: commit },
+      { name: "url", value: "git@git.example.com:team/my-app.git" },
+    ],
+  };
 }
 
 export function pipelineRunObject(run: RunFixture): Json {
@@ -165,6 +184,7 @@ export function taskRunObject(run: RunFixture, taskRun: TaskRunFixture): Json {
         ? { completionTime: taskRun.completionTime }
         : {}),
       steps: taskRun.steps ?? [],
+      ...(taskRun.results ? { results: taskRun.results } : {}),
       ...(taskRun.retries
         ? {
             retriesStatus: Array.from({ length: taskRun.retries }, () => ({
@@ -338,7 +358,12 @@ export class FakeRunHistory {
   state: "ready" | "notConfigured" | "unreachable" | "wrongUrl" | "faulty" =
     "ready";
   logsUnreachable = false;
+  failWhen: ((filter: string) => boolean) | undefined;
+  latencyMs = 0;
+  maxInFlight = 0;
   readonly logReads: string[] = [];
+  readonly recordFilters: string[] = [];
+  private inFlight = 0;
   private records = new Map<string, FakeRecord[]>();
   private readonly logs = new Map<string, string>();
 
@@ -389,9 +414,17 @@ export class FakeRunHistory {
       throw notConfiguredError("Tekton Results", "TEKTON_RESULTS_URL");
     }
     const reach = async <T>(answer: () => T): Promise<T> => {
-      if (this.state === "unreachable") throw runHistoryNetworkError();
-      if (this.state === "faulty") throw new Error(INTERNAL.fault);
-      return answer();
+      this.maxInFlight = Math.max(this.maxInFlight, ++this.inFlight);
+      try {
+        if (this.latencyMs > 0) {
+          await new Promise((resolve) => setTimeout(resolve, this.latencyMs));
+        }
+        if (this.state === "unreachable") throw runHistoryNetworkError();
+        if (this.state === "faulty") throw new Error(INTERNAL.fault);
+        return answer();
+      } finally {
+        this.inFlight--;
+      }
     };
     const all = () => this.records.get(namespace) ?? [];
     return {
@@ -412,6 +445,10 @@ export class FakeRunHistory {
         reach(() => {
           if (this.state === "wrongUrl") {
             throw runHistoryStatusError(404, "Not Found");
+          }
+          this.recordFilters.push(filter ?? "");
+          if (filter !== undefined && this.failWhen?.(filter)) {
+            throw new Error(INTERNAL.fault);
           }
           const records = ordered(
             all().filter(
@@ -461,17 +498,51 @@ export function refuseUnsafeFilter(filter: string | undefined): void {
   }
 }
 
+function splitTop(expr: string, separator: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let quoted = false;
+  let start = 0;
+  for (let at = 0; at < expr.length; at++) {
+    const char = expr[at];
+    if (char === "'") quoted = !quoted;
+    if (quoted) continue;
+    if (char === "(") depth++;
+    if (char === ")") depth--;
+    if (depth === 0 && expr.startsWith(separator, at)) {
+      parts.push(expr.slice(start, at));
+      start = at + separator.length;
+    }
+  }
+  return [...parts, expr.slice(start)];
+}
+
 function matchesFilter(record: FakeRecord, filter: string | undefined) {
   refuseUnsafeFilter(filter);
   if (!filter) return true;
   const data = JSON.parse(
     Buffer.from(record.data.value, "base64").toString()
   ) as Json;
-  return filter.split(" && ").every((clause) => {
+  return evaluateCel(filter, (clause) => {
     const match = /^(.+) == '([^']*)'$/.exec(clause);
     if (!match) throw new Error(`fake run history: clause ${clause}`);
     return fieldOf(record, data, match[1]) === match[2];
   });
+}
+
+/** CEL precedence: `&&` binds tighter than `||`. */
+export function evaluateCel(
+  expr: string,
+  leaf: (clause: string) => boolean
+): boolean {
+  const or = splitTop(expr, " || ");
+  if (or.length > 1) return or.some((part) => evaluateCel(part, leaf));
+  const and = splitTop(expr, " && ");
+  if (and.length > 1) return and.every((part) => evaluateCel(part, leaf));
+  if (expr.startsWith("(") && expr.endsWith(")")) {
+    return evaluateCel(expr.slice(1, -1), leaf);
+  }
+  return leaf(expr);
 }
 
 function fieldOf(record: FakeRecord, data: Json, path: string): unknown {
