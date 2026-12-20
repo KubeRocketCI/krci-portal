@@ -1,4 +1,5 @@
 import {
+  fetchRepositoryTask,
   pipelineRunLabels,
   pipelineType,
   tektonResultAnnotations,
@@ -11,7 +12,10 @@ import type { TRPCContext } from "../../context/types.js";
 import {
   FAILURE_EXCERPT_LINES,
   FAILURE_EXCERPT_LINE_WIDTH,
+  pipelineRunBasicSchema,
+  type PipelineRunBasic,
   type PipelineRunRead,
+  type PipelineRunView,
 } from "../../schemas/pipelineRunObject.js";
 import type { PipelineRunList } from "../../schemas/pipelineRunList.js";
 import {
@@ -20,7 +24,7 @@ import {
   type PipelineRunLogsInput,
 } from "../../schemas/pipelineRunLogs.js";
 import { causeReasonOf, publicCause } from "../../utils/restErrorReason/index.js";
-import { gitFactsOf } from "./gitFacts.js";
+import { gitFactsOf, needsFetchedCommit } from "./gitFacts.js";
 import { listRuns, readRunPage, type ListStores, type PipelineRunListRequest } from "./list.js";
 import { getLiveRun, isEnvironmentRunType, listLiveTaskRuns, type LiveStoreClient } from "./liveStore.js";
 import { findNewerRun } from "./newerRun.js";
@@ -82,8 +86,11 @@ export class PipelineRunFacade {
     private readonly logFault: FaultLog
   ) {}
 
-  async read(ref: PipelineRunRef): Promise<PipelineRunRead> {
-    const loaded = await this.load(ref, "optional");
+  async read(ref: PipelineRunRef, view?: "full"): Promise<PipelineRunRead>;
+  async read(ref: PipelineRunRef, view: "basic"): Promise<PipelineRunBasic>;
+  async read(ref: PipelineRunRef, view: PipelineRunView): Promise<PipelineRunRead | PipelineRunBasic>;
+  async read(ref: PipelineRunRef, view: PipelineRunView = "full"): Promise<PipelineRunRead | PipelineRunBasic> {
+    const loaded = await this.load(ref, "optional", view);
     const tasks = toTasks(loaded.run, loaded.taskRuns);
     const object = toPipelineRunObject(
       loaded.run,
@@ -92,12 +99,13 @@ export class PipelineRunFacade {
       gitFactsOf(loaded.run, loaded.taskRuns)
     );
 
-    return {
+    const full: PipelineRunRead = {
       ...object,
       results: toResults(loaded.run),
       tasks: tasks.map(({ task }) => task),
       failureCause: isFailure(object.status) ? await failureCauseOf(object.status, tasks, loaded.readLog) : null,
     };
+    return view === "basic" ? toBasic(full) : full;
   }
 
   async manifest(ref: PipelineRunRef): Promise<PipelineRun> {
@@ -274,7 +282,7 @@ export class PipelineRunFacade {
    * Selection by run state. In progress: live. Ended: the run history copy that the watcher named
    * on the live run, else the live copy. Not live: the run history.
    */
-  private async load(ref: PipelineRunRef, historyUse: HistoryUse): Promise<LoadedRun> {
+  private async load(ref: PipelineRunRef, historyUse: HistoryUse, view: PipelineRunView = "full"): Promise<LoadedRun> {
     let live: PipelineRun | undefined;
     try {
       live = await getLiveRun(this.k8sClient, ref.namespace, ref.name);
@@ -289,7 +297,7 @@ export class PipelineRunFacade {
       return (
         archived ?? {
           run: live,
-          taskRuns: await listLiveTaskRuns(this.k8sClient, live),
+          taskRuns: await this.liveTaskRunsOf(live, view),
           origin: "live",
           portalLink: true,
         }
@@ -310,6 +318,12 @@ export class PipelineRunFacade {
       });
     }
     return asLoaded(archived, true);
+  }
+
+  private liveTaskRunsOf(run: PipelineRun, view: PipelineRunView): Promise<TaskRun[]> {
+    if (view === "full" || isFailure(pipelineRunStatusOf(run))) return listLiveTaskRuns(this.k8sClient, run);
+    if (!needsFetchedCommit(run)) return Promise.resolve([]);
+    return listLiveTaskRuns(this.k8sClient, run, fetchRepositoryTask.name);
   }
 
   /**
@@ -399,6 +413,12 @@ async function failureCauseOf(
   });
   const hasLines = presence === "stored" && result.totalLines > 0;
   return { task: failed.task.name, step, excerpt: hasLines ? result.text : null };
+}
+
+const BASIC_KEYS = Object.keys(pipelineRunBasicSchema.shape) as (keyof PipelineRunBasic)[];
+
+function toBasic(run: PipelineRunRead): PipelineRunBasic {
+  return Object.fromEntries(BASIC_KEYS.map((key) => [key, run[key]])) as PipelineRunBasic;
 }
 
 function firstEnded(tasks: TaskEntry[]): TaskEntry | undefined {

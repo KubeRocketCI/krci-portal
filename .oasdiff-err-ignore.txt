@@ -1,10 +1,29 @@
 POST /v1/pipelineruns added `subschema #1, subschema #2` to the response body `oneOf` list for the response status `201`
-GET /v1/pipelineruns/{name} added `subschema #1, subschema #2` to the `failureCause` response property `anyOf` list for the response status `200`
-GET /v1/pipelineruns/{name} the `failureCause` response's property `type` changed from `object` to `any` for status `200`
-GET /v1/pipelineruns/{name} removed the required property `failureCause/excerpt` from the response with the `200` status
-GET /v1/pipelineruns/{name} removed the required property `failureCause/step` from the response with the `200` status
-GET /v1/pipelineruns/{name} removed the required property `failureCause/task` from the response with the `200` status
 PATCH /v1/pipelineruns/{name} the `state` request property const value `stopped` was added
 PATCH /v1/pipelineruns/{name} removed the enum value `stopped` of the request property `state`
 GET /v1/pipelineruns/{name}/logs added `subschema #1, subschema #2, subschema #3, subschema #4, subschema #5` to the response body `oneOf` list for the response status `200`
 POST /v1/projects/{project}/branches/{branch}/builds added `subschema #1, subschema #2` to the response body `oneOf` list for the response status `201`
+GET /v1/pipelineruns/{name} added `#/components/schemas/PipelineRunBasic, subschema #1` to the response body `anyOf` list for the response status `200`
+GET /v1/pipelineruns/{name} the response's body `type` changed from `object` to `any` for status `200`
+GET /v1/pipelineruns/{name} removed the required property `author` from the response with the `200` status
+GET /v1/pipelineruns/{name} removed the required property `branch` from the response with the `200` status
+GET /v1/pipelineruns/{name} removed the required property `changeNumber` from the response with the `200` status
+GET /v1/pipelineruns/{name} removed the required property `changeUrl` from the response with the `200` status
+GET /v1/pipelineruns/{name} removed the required property `commitSha` from the response with the `200` status
+GET /v1/pipelineruns/{name} removed the required property `completionTime` from the response with the `200` status
+GET /v1/pipelineruns/{name} removed the required property `deployment` from the response with the `200` status
+GET /v1/pipelineruns/{name} removed the required property `environment` from the response with the `200` status
+GET /v1/pipelineruns/{name} removed the required property `failureCause` from the response with the `200` status
+GET /v1/pipelineruns/{name} removed the required property `message` from the response with the `200` status
+GET /v1/pipelineruns/{name} removed the required property `name` from the response with the `200` status
+GET /v1/pipelineruns/{name} removed the required property `namespace` from the response with the `200` status
+GET /v1/pipelineruns/{name} removed the required property `origin` from the response with the `200` status
+GET /v1/pipelineruns/{name} removed the required property `pipeline` from the response with the `200` status
+GET /v1/pipelineruns/{name} removed the required property `portalUrl` from the response with the `200` status
+GET /v1/pipelineruns/{name} removed the required property `project` from the response with the `200` status
+GET /v1/pipelineruns/{name} removed the required property `results` from the response with the `200` status
+GET /v1/pipelineruns/{name} removed the required property `sourceBranch` from the response with the `200` status
+GET /v1/pipelineruns/{name} removed the required property `startTime` from the response with the `200` status
+GET /v1/pipelineruns/{name} removed the required property `status` from the response with the `200` status
+GET /v1/pipelineruns/{name} removed the required property `tasks` from the response with the `200` status
+GET /v1/pipelineruns/{name} removed the required property `type` from the response with the `200` status

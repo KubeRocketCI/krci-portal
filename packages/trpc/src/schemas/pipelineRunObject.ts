@@ -171,7 +171,46 @@ export const pipelineRunReadSchema = pipelineRunObjectSchema.extend({
   failureCause: pipelineRunFailureCauseSchema.nullable(),
 });
 
+export const PIPELINE_RUN_VIEWS = ["basic", "full"] as const;
+
+export type PipelineRunView = (typeof PIPELINE_RUN_VIEWS)[number];
+
+export const pipelineRunViewSchema = z
+  .enum(PIPELINE_RUN_VIEWS)
+  .optional()
+  .default("full")
+  .describe(
+    "`full`: the whole PipelineRun. `basic`: the fields of `PipelineRunBasic`; a later minor version can add " +
+      "fields to it, never remove one."
+  );
+
+export const pipelineRunBasicSchema = pipelineRunReadSchema
+  .pick({
+    name: true,
+    namespace: true,
+    project: true,
+    branch: true,
+    changeNumber: true,
+    type: true,
+    deployment: true,
+    environment: true,
+    status: true,
+    message: true,
+    startTime: true,
+    completionTime: true,
+    commitSha: true,
+    gitTag: true,
+    rerunOf: true,
+    portalUrl: true,
+    failureCause: true,
+  })
+  .meta({ id: "PipelineRunBasic" });
+
+/** Full first: a full answer also passes the basic schema, and a union keeps the first match. */
+export const pipelineRunGetOutputSchema = z.union([pipelineRunReadSchema, pipelineRunBasicSchema]);
+
 export type PipelineRunObject = z.infer<typeof pipelineRunObjectSchema>;
 export type PipelineRunTaskObject = z.infer<typeof pipelineRunTaskSchema>;
 export type PipelineRunStepObject = z.infer<typeof pipelineRunStepSchema>;
 export type PipelineRunRead = z.infer<typeof pipelineRunReadSchema>;
+export type PipelineRunBasic = z.infer<typeof pipelineRunBasicSchema>;

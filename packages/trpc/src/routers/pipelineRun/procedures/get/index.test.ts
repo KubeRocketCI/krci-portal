@@ -1,4 +1,4 @@
-import { K8sApiError } from "@my-project/shared";
+import { createMockPipelineRun, K8sApiError } from "@my-project/shared";
 import { TRPCError } from "@trpc/server";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { K8sClient } from "../../../../clients/k8s/index.js";
@@ -32,6 +32,61 @@ describe("pipelineRun.get through tRPC", () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  describe("view", () => {
+    const RUN = createMockPipelineRun({
+      name: "review-my-app-x1",
+      pipelineType: "review",
+      status: "running",
+      codebase: "my-app",
+      namespace: "edp",
+    });
+
+    beforeEach(() => {
+      getResource.mockResolvedValue(RUN);
+      (K8sClient as unknown as Mock).mockImplementation(function () {
+        return { KubeConfig: {}, getResource, listResource: vi.fn().mockResolvedValue({ items: [], metadata: {} }) };
+      });
+    });
+
+    it("gives the full read with no view", async () => {
+      const run = await createCaller(createMockedContext()).pipelineRun.get({
+        name: "review-my-app-x1",
+        namespace: "edp",
+      });
+
+      expect(run).toMatchObject({ tasks: [], results: [], origin: "live", failureCause: null });
+    });
+
+    it("gives only the fields of the basic view", async () => {
+      const run = await createCaller(createMockedContext()).pipelineRun.get({
+        name: "review-my-app-x1",
+        namespace: "edp",
+        view: "basic",
+      });
+
+      expect(Object.keys(run)).toEqual([
+        "name",
+        "namespace",
+        "project",
+        "branch",
+        "changeNumber",
+        "type",
+        "deployment",
+        "environment",
+        "status",
+        "message",
+        "startTime",
+        "completionTime",
+        "commitSha",
+        "gitTag",
+        "rerunOf",
+        "portalUrl",
+        "failureCause",
+      ]);
+      expect(run).toMatchObject({ name: "review-my-app-x1", project: "my-app", status: "Running" });
+    });
   });
 
   it("sends the public text of permission_denied, not the Kubernetes response body", async () => {

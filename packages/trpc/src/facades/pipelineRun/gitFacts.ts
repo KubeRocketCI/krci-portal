@@ -49,6 +49,10 @@ export function annotationCommitOf(run: PipelineRun): string | null {
   return fullShaOf(getPipelineRunAnnotation(run, tektonResultAnnotations.gitCommitSha));
 }
 
+export function needsFetchedCommit(run: PipelineRun): boolean {
+  return isBuildRun(run) && annotationCommitOf(run) === null;
+}
+
 export function commitShaOf(run: PipelineRun, { fetchedCommit }: GitFacts): string | null {
   return annotationCommitOf(run) ?? fetchedCommit;
 }
