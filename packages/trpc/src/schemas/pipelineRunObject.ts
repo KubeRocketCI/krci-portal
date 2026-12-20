@@ -54,7 +54,25 @@ export const pipelineRunObjectSchema = z.object({
   message: z.string().nullable(),
   startTime: time,
   completionTime: time,
-  commitSha: z.string().nullable().describe("A full commit SHA of 40 hexadecimal characters, or null."),
+  commitSha: z
+    .string()
+    .nullable()
+    .describe(
+      "A full commit SHA of 40 hexadecimal characters, or null. The Result annotation `app.edp.epam.com/git-commit-sha` " +
+        "when it holds one; for a Build run, else the `commit` result of the Task `fetch-repository`. " +
+        "A Build run that the Portal starts has no SHA in the annotation. A list item has the annotation SHA only " +
+        "when the Portal could not read its TaskRuns or run records, and for an archived item whose Tekton Result " +
+        "does not carry the label `app.edp.epam.com/pipelinetype`."
+    ),
+  gitTag: z
+    .string()
+    .nullable()
+    .describe(
+      "The Git tag that a Build run recorded: its `VCS_TAG` result. Null for a run that is not a Build run, for a " +
+        "Build run with no `VCS_TAG` result, for an archived list item whose Tekton Result does not carry the " +
+        "label `app.edp.epam.com/pipelinetype`, and for a list item whose run records the Portal could not read: " +
+        "read the run by name."
+    ),
   rerunOf: z
     .string()
     .nullable()

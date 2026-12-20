@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
+import { createResultAnnotations } from "@my-project/shared";
 import {
   FakeCluster,
   FakeRunHistory,
+  fetchRepositoryTaskRun,
   INTERNAL_TEXTS,
   type Json,
   type RunFixture,
@@ -275,6 +277,7 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
       startTime: "2026-12-10T10:00:05Z",
       completionTime: null,
       commitSha: SHA,
+      gitTag: null,
       rerunOf: null,
       autoDeploy: false,
       versions: null,
@@ -357,6 +360,7 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
       type: "build",
       branch: "main",
       sourceBranch: null,
+      gitTag: "my-app-0.1.0-SNAPSHOT.7",
       commitSha: null,
       changeNumber: null,
       changeUrl: null,
@@ -595,6 +599,228 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
       expect((live.versions as { project: string }[])[0].project).toBe(
         "app-000"
       );
+    });
+  });
+
+  describe("gitTag and commitSha", () => {
+    const TAG = "my-app-0.1.0-SNAPSHOT.7";
+    const OTHER_SHA = "fedcba9876543210fedcba9876543210fedcba98";
+
+    const fetchRepository = (commit: unknown, pipelineTask?: string) =>
+      fetchRepositoryTaskRun(PORTAL_BUILD.name, commit, pipelineTask);
+
+    function portalBuild(
+      commit: unknown,
+      overrides: Partial<RunFixture> = {}
+    ): RunFixture {
+      return {
+        ...PORTAL_BUILD,
+        git: { ...createResultAnnotations("main", "team/my-app") },
+        taskRuns: [fetchRepository(commit), ...(PORTAL_BUILD.taskRuns ?? [])],
+        ...overrides,
+      };
+    }
+
+    it("gives a Build run that the Portal started the Git tag and the commit that fetch-repository cloned, live and archived", async () => {
+      const stores = await readOnEachStore(portalBuild(SHA));
+
+      for (const run of stores) {
+        expect(run).toMatchObject({
+          type: "build",
+          status: "Succeeded",
+          gitTag: TAG,
+          commitSha: SHA,
+        });
+      }
+    });
+
+    it("keeps the SHA of the result annotation when fetch-repository cloned another commit", async () => {
+      const stores = await readOnEachStore(
+        portalBuild(OTHER_SHA, {
+          git: { ...PORTAL_BUILD.git, "app.edp.epam.com/git-commit-sha": SHA },
+        })
+      );
+
+      for (const run of stores) {
+        expect(run).toMatchObject({ commitSha: SHA });
+      }
+    });
+
+    it("takes the fetch-repository commit when the annotation holds a branch name", async () => {
+      const stores = await readOnEachStore(
+        portalBuild(SHA, {
+          git: {
+            ...PORTAL_BUILD.git,
+            "app.edp.epam.com/git-commit-sha": "main",
+          },
+        })
+      );
+
+      for (const run of stores) {
+        expect(run).toMatchObject({ commitSha: SHA });
+      }
+    });
+
+    it("lowercases the fetch-repository commit", async () => {
+      const stores = await readOnEachStore(portalBuild(SHA.toUpperCase()));
+
+      for (const run of stores) {
+        expect(run).toMatchObject({ commitSha: SHA });
+      }
+    });
+
+    it.each([
+      ["an empty commit", ""],
+      ["a short commit", "0123456"],
+      ["a commit with non-hexadecimal characters", `${SHA.slice(0, 39)}g`],
+      ["a commit that is not text", 123],
+    ])("gives commitSha null for %s", async (_, commit) => {
+      const stores = await readOnEachStore(portalBuild(commit));
+
+      for (const run of stores) {
+        expect(run).toMatchObject({ commitSha: null, gitTag: TAG });
+      }
+    });
+
+    it("gives commitSha null when the run has no fetch-repository Task", async () => {
+      const stores = await readOnEachStore(
+        portalBuild(SHA, { taskRuns: PORTAL_BUILD.taskRuns })
+      );
+
+      for (const run of stores) {
+        expect(run).toMatchObject({ commitSha: null });
+      }
+    });
+
+    it("gives commitSha null when fetch-repository has no commit result yet", async () => {
+      const stores = await readOnEachStore(
+        portalBuild(SHA, {
+          taskRuns: [
+            {
+              name: "build-my-app-main-q8w4e-fetch-repository",
+              pipelineTask: "fetch-repository",
+              condition: {
+                type: "Succeeded",
+                status: "Unknown",
+                reason: "Running",
+              },
+              startTime: "2026-12-10T09:00:01Z",
+            },
+          ],
+        })
+      );
+
+      for (const run of stores) {
+        expect(run).toMatchObject({ commitSha: null });
+      }
+    });
+
+    it("matches the Task by its pipeline task name, not by the TaskRun name", async () => {
+      const renamedTaskRun = await readOnEachStore(
+        portalBuild(SHA, {
+          taskRuns: [
+            {
+              ...fetchRepository(SHA),
+              name: "build-my-app-main-q8w4e-clone-step-1",
+            },
+          ],
+        })
+      );
+      const otherTask = await readOnEachStore(
+        portalBuild(SHA, {
+          name: "build-my-app-main-other",
+          taskRuns: [fetchRepository(SHA, "fetch-repository-2")],
+        })
+      );
+
+      expect(renamedTaskRun.map((run) => run.commitSha)).toEqual([SHA, SHA]);
+      expect(otherTask.map((run) => run.commitSha)).toEqual([null, null]);
+    });
+
+    it("gives a Build run in progress the commit that fetch-repository has cloned and no Git tag", async () => {
+      cluster.add(
+        portalBuild(SHA, {
+          condition: {
+            type: "Succeeded",
+            status: "Unknown",
+            reason: "Running",
+          },
+          completionTime: undefined,
+          results: undefined,
+        })
+      );
+
+      const res = await read("build-my-app-main-q8w4e");
+
+      expect(res.json()).toMatchObject({
+        status: "Running",
+        commitSha: SHA,
+        gitTag: null,
+      });
+    });
+
+    it("keeps the Git tag of a failed Build run that ran get-version", async () => {
+      const stores = await readOnEachStore(
+        portalBuild(SHA, {
+          condition: { type: "Succeeded", status: "False", reason: "Failed" },
+        })
+      );
+
+      for (const run of stores) {
+        expect(run).toMatchObject({ status: "Failed", gitTag: TAG });
+      }
+    });
+
+    it.each([
+      ["no results", undefined],
+      ["no VCS_TAG result", [{ name: "IMAGE_TAGS", value: ["1.0.0"] }]],
+      ["an empty VCS_TAG", [{ name: "VCS_TAG", value: "" }]],
+      ["a blank VCS_TAG", [{ name: "VCS_TAG", value: "  " }]],
+      ["a VCS_TAG that is not text", [{ name: "VCS_TAG", value: ["a", "b"] }]],
+    ])("gives gitTag null for a Build run with %s", async (_, results) => {
+      const stores = await readOnEachStore(portalBuild(SHA, { results }));
+
+      for (const run of stores) {
+        expect(run).toMatchObject({ gitTag: null, commitSha: SHA });
+      }
+    });
+
+    it("trims the Git tag", async () => {
+      const stores = await readOnEachStore(
+        portalBuild(SHA, { results: [{ name: "VCS_TAG", value: ` ${TAG}\n` }] })
+      );
+
+      for (const run of stores) {
+        expect(run).toMatchObject({ gitTag: TAG });
+      }
+    });
+
+    it("gives a Review run gitTag null, also when it records a VCS_TAG", async () => {
+      const stores = await readOnEachStore({
+        ...FAILED_REVIEW,
+        results: [{ name: "VCS_TAG", value: TAG }],
+        taskRuns: [fetchRepository(OTHER_SHA)],
+      });
+
+      for (const run of stores) {
+        expect(run).toMatchObject({
+          type: "review",
+          gitTag: null,
+          commitSha: SHA,
+        });
+      }
+    });
+
+    it("gives a Review run with no SHA in the annotation no commit from fetch-repository", async () => {
+      const stores = await readOnEachStore({
+        ...FAILED_REVIEW,
+        git: { ...FAILED_REVIEW.git, "app.edp.epam.com/git-commit-sha": "" },
+        taskRuns: [fetchRepository(OTHER_SHA)],
+      });
+
+      for (const run of stores) {
+        expect(run).toMatchObject({ commitSha: null });
+      }
     });
   });
 

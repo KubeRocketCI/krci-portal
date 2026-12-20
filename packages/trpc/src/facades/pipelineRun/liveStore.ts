@@ -1,4 +1,5 @@
 import {
+  fetchRepositoryTask,
   isPipelineRunBlocking,
   k8sPipelineRunConfig,
   k8sTaskRunConfig,
@@ -101,6 +102,24 @@ export async function createLiveRun(
     .catch(rethrowOrHandleK8sError)) as PipelineRun;
 }
 
+export function isOwnedByRun(taskRun: TaskRun, run: PipelineRun): boolean {
+  return (taskRun.metadata.ownerReferences ?? []).some((owner) => owner.uid === run.metadata.uid);
+}
+
+/** Includes TaskRuns of a deleted run with the same name: the caller filters them with `isOwnedByRun`. */
+export async function listLiveCloneTaskRuns(
+  k8sClient: Pick<K8sClient, "listAllResources">,
+  namespace: string,
+  runNames: readonly string[]
+): Promise<TaskRun[]> {
+  const list = (await k8sClient.listAllResources(
+    k8sTaskRunConfig,
+    namespace,
+    `${taskRunLabels.pipelineTask}=${fetchRepositoryTask.name},${taskRunLabels.parentPipelineRun} in (${runNames.join(",")})`
+  )) as KubeObjectListBase<TaskRun>;
+  return list.items ?? [];
+}
+
 /**
  * The TaskRuns that `run` owns. The label matches a name, and a TaskRun of a deleted run with the same name
  * stays until garbage collection removes it.
@@ -115,7 +134,5 @@ export async function listLiveTaskRuns(k8sClient: LiveStoreClient, run: Pipeline
       `${taskRunLabels.parentPipelineRun}=${run.metadata.name}`
     )
   );
-  return taskRuns.filter((taskRun) =>
-    (taskRun.metadata.ownerReferences ?? []).some((owner) => owner.uid === run.metadata.uid)
-  );
+  return taskRuns.filter((taskRun) => isOwnedByRun(taskRun, run));
 }

@@ -18,18 +18,11 @@ import type {
 } from "../../schemas/pipelineRunObject.js";
 import { httpUrlOf } from "../../utils/httpUrl/index.js";
 import { portalPageUrl } from "../../utils/portalUrl/index.js";
+import { commitShaOf, gitFactsOf, type GitFacts } from "./gitFacts.js";
 import { pipelineRunStatusOf, stepStatusOf, taskRunStatusOf } from "./status.js";
 import { autoDeployOf, versionsOf } from "./versions.js";
 
-const FULL_COMMIT_SHA = /^[0-9a-f]{40}$/;
-
 export type Origin = PipelineRunObject["origin"];
-
-/** A value that is not a full commit SHA, such as a branch name, is null. */
-function commitShaOf(run: PipelineRun): string | null {
-  const value = getPipelineRunAnnotation(run, tektonResultAnnotations.gitCommitSha)?.toLowerCase();
-  return value !== undefined && FULL_COMMIT_SHA.test(value) ? value : null;
-}
 
 /**
  * With no change number, the Git branch is the Branch that the run builds: the Portal writes it there.
@@ -47,7 +40,12 @@ export function sourceBranchOf(run: PipelineRun): string | null {
  * Git facts come from the annotation `results.tekton.dev/resultAnnotations`, on the two stores.
  * `branch`: the target branch of the run (the Branch that a Build run builds), else the Git branch.
  */
-export function toPipelineRunObject(run: PipelineRun, origin: Origin, portalUrl: string): PipelineRunObject {
+export function toPipelineRunObject(
+  run: PipelineRun,
+  origin: Origin,
+  portalUrl: string,
+  facts: GitFacts = gitFactsOf(run, [])
+): PipelineRunObject {
   const annotation = (key: string) => getPipelineRunAnnotation(run, key) ?? null;
   const labels = run.metadata.labels ?? {};
   const { message } = getPipelineRunStatus(run);
@@ -74,7 +72,8 @@ export function toPipelineRunObject(run: PipelineRun, origin: Origin, portalUrl:
     message: message === PIPELINE_RUN_NO_MESSAGE ? null : message,
     startTime: run.status?.startTime ?? null,
     completionTime: run.status?.completionTime ?? null,
-    commitSha: commitShaOf(run),
+    commitSha: commitShaOf(run, facts),
+    gitTag: facts.gitTag,
     rerunOf: labels[pipelineRunLabels.rerunOf] || null,
     autoDeploy: autoDeployOf(run),
     versions: versionsOf(run),

@@ -1,11 +1,14 @@
 import type { TektonResultStatus } from "@my-project/shared";
 import { notConfiguredError } from "@my-project/trpc";
 import {
+  evaluateCel,
   INTERNAL,
   pageOf,
   refuseUnsafeFilter,
   runHistoryNetworkError,
   type Json,
+  type RunFixture,
+  type TaskRunFixture,
 } from "./pipelineRunStores.js";
 
 export interface LabelledRunFixture {
@@ -26,6 +29,8 @@ export interface LabelledRunFixture {
   condition?: { status: string; reason?: string; message?: string };
   startTime?: string;
   completionTime?: string;
+  results?: RunFixture["results"];
+  taskRuns?: TaskRunFixture[];
 }
 
 export interface ArchivedRunFixture extends LabelledRunFixture {
@@ -167,25 +172,6 @@ function usOf(time: string): bigint {
   );
 }
 
-function splitTop(expr: string, separator: string): string[] {
-  const parts: string[] = [];
-  let depth = 0;
-  let quoted = false;
-  let start = 0;
-  for (let at = 0; at < expr.length; at++) {
-    const char = expr[at];
-    if (char === "'") quoted = !quoted;
-    if (quoted) continue;
-    if (char === "(") depth++;
-    if (char === ")") depth--;
-    if (depth === 0 && expr.startsWith(separator, at)) {
-      parts.push(expr.slice(start, at));
-      start = at + separator.length;
-    }
-  }
-  return [...parts, expr.slice(start)];
-}
-
 /** Tekton Results CEL compares `summary.status` as the number of the proto enum. */
 const RESULT_STATUS_NUMBER: Record<TektonResultStatus, number> = {
   UNKNOWN: 0,
@@ -196,13 +182,10 @@ const RESULT_STATUS_NUMBER: Record<TektonResultStatus, number> = {
 };
 
 function matchesExpr(result: FakeResult, expr: string): boolean {
-  const or = splitTop(expr, " || ");
-  if (or.length > 1) return or.some((part) => matchesExpr(result, part));
-  const and = splitTop(expr, " && ");
-  if (and.length > 1) return and.every((part) => matchesExpr(result, part));
-  if (expr.startsWith("(") && expr.endsWith(")")) {
-    return matchesExpr(result, expr.slice(1, -1));
-  }
+  return evaluateCel(expr, (clause) => matchesClause(result, clause));
+}
+
+function matchesClause(result: FakeResult, expr: string): boolean {
   const annotation = /^annotations\["(.+)"\] == '([^']*)'$/.exec(expr);
   if (annotation) return result.annotations[annotation[1]] === annotation[2];
   const type = /^summary\.type == '([^']*)'$/.exec(expr);

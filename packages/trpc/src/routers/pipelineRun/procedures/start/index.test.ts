@@ -178,6 +178,7 @@ describe("pipelineRun.start", () => {
         startTime: null,
         completionTime: null,
         commitSha: null,
+        gitTag: null,
         rerunOf: null,
         autoDeploy: false,
         versions: null,

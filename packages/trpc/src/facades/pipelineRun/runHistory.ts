@@ -2,6 +2,8 @@ import {
   buildAnnotationClause,
   buildTaskRunLogFilter,
   decodeTektonRecordData,
+  fetchRepositoryTask,
+  isSafeCELStringContent,
   normalizeHistoryPipelineRun,
   normalizeHistoryTaskRun,
   normalizeResultToPipelineRun,
@@ -36,7 +38,7 @@ const RECORD_PAGE_SIZE = 100;
 const MAX_RECORD_PAGES = 10;
 
 /** Names in one filter: the filter stays below `CEL_FILTER_MAX_LENGTH` with names of 253 characters. */
-const NAMES_PER_FILTER = 12;
+export const NAMES_PER_FILTER = 12;
 
 /**
  * What the run history holds for the log of one TaskRun.
@@ -55,6 +57,8 @@ export interface ArchivedRun {
   taskRuns: TaskRun[];
   readLog: ReadLog;
 }
+
+type GitSource = Pick<ArchivedRun, "run" | "taskRuns">;
 
 export type RunHistoryClientOf = (namespace: string, options: { timeoutMs?: number }) => TektonResultsClient;
 
@@ -143,6 +147,81 @@ export class RunHistory {
     };
   }
 
+  /**
+   * A name can have several Results: the TaskRun records count only in the Result of the newest PipelineRun record.
+   * A name that is not CEL-safe has no source.
+   */
+  async readGitSources(
+    names: readonly string[],
+    withCommit: ReadonlySet<string>
+  ): Promise<{ sources: Map<string, GitSource>; faults: unknown[] }> {
+    const safe = names.filter(isSafeCELStringContent);
+    const groups: string[][] = [];
+    for (let start = 0; start < safe.length; start += NAMES_PER_FILTER) {
+      groups.push(safe.slice(start, start + NAMES_PER_FILTER));
+    }
+    const settled = await Promise.allSettled(groups.map((group) => this.readGitGroup(group, withCommit)));
+    const sources = new Map<string, GitSource>();
+    const faults: unknown[] = [];
+    for (const outcome of settled) {
+      if (outcome.status === "rejected") {
+        faults.push(outcome.reason);
+        continue;
+      }
+      for (const [name, source] of outcome.value) sources.set(name, source);
+    }
+    return { sources, faults };
+  }
+
+  private async readGitGroup(group: string[], withCommit: ReadonlySet<string>): Promise<Map<string, GitSource>> {
+    const cloned = group.filter((name) => withCommit.has(name));
+    const [runRecords, taskRunRecords] = await Promise.all([
+      this.listAll(
+        "-",
+        "create_time asc",
+        `data_type == ${toCELStringLiteral(RECORD_TYPES.PIPELINE_RUN)} && ` +
+          `(${group.map((name) => `data.metadata.name == ${toCELStringLiteral(name)}`).join(" || ")})`
+      ),
+      cloned.length === 0
+        ? []
+        : this.listAll(
+            "-",
+            "create_time asc",
+            `data_type == ${toCELStringLiteral(RECORD_TYPES.TASK_RUN)} && ` +
+              `data.metadata.labels[${toCELStringLiteral(taskRunLabels.pipelineTask)}] == ${toCELStringLiteral(fetchRepositoryTask.name)} && ` +
+              `(${cloned.map(parentRunClause).join(" || ")})`
+          ),
+    ]);
+
+    const newest = new Map<string, { record: TektonResultRecord; data: DecodedPipelineRun }>();
+    for (const found of decodeAll<DecodedPipelineRun>(runRecords, RECORD_TYPES.PIPELINE_RUN)) {
+      const name = found.data.metadata?.name;
+      const current = name === undefined ? undefined : newest.get(name);
+      if (
+        name !== undefined &&
+        group.includes(name) &&
+        (!current || creationTimeOf(found.data) >= creationTimeOf(current.data))
+      ) {
+        newest.set(name, found);
+      }
+    }
+    const sources = new Map<string, GitSource & { resultName: string | undefined }>();
+    for (const [name, { record, data }] of newest) {
+      sources.set(name, {
+        run: normalizeHistoryPipelineRun(data),
+        taskRuns: [],
+        resultName: parseRecordName(record.name)?.resultUid,
+      });
+    }
+    for (const { record, data } of decodeAll<DecodedTaskRun>(taskRunRecords, RECORD_TYPES.TASK_RUN)) {
+      const source = sources.get(data.metadata?.labels?.[taskRunLabels.parentPipelineRun] ?? "");
+      if (source && source.resultName === parseRecordName(record.name)?.resultUid) {
+        source.taskRuns.push(asTaskRun(data));
+      }
+    }
+    return sources;
+  }
+
   /** On a duplicate name, the run with the newest creation time. */
   async findByName(name: string): Promise<ArchivedRun | undefined> {
     const newest = await this.newestRecord(name);
@@ -229,8 +308,7 @@ export class RunHistory {
     const records = await this.listAll(
       resultUid,
       "create_time asc",
-      `data_type == ${toCELStringLiteral(RECORD_TYPES.TASK_RUN)} && ` +
-        `data.metadata.labels[${toCELStringLiteral(taskRunLabels.parentPipelineRun)}] == ${toCELStringLiteral(name)}`
+      `data_type == ${toCELStringLiteral(RECORD_TYPES.TASK_RUN)} && ${parentRunClause(name)}`
     );
     const taskRuns = decodeAll<DecodedTaskRun>(records, RECORD_TYPES.TASK_RUN)
       .filter(({ data: taskRun }) => taskRun.metadata?.labels?.[taskRunLabels.parentPipelineRun] === name)
@@ -341,6 +419,10 @@ function decodeAll<T>(records: TektonResultRecord[], type: string): { record: Te
       return [];
     }
   });
+}
+
+function parentRunClause(name: string): string {
+  return `data.metadata.labels[${toCELStringLiteral(taskRunLabels.parentPipelineRun)}] == ${toCELStringLiteral(name)}`;
 }
 
 function creationTimeOf(run: DecodedPipelineRun): number {
