@@ -1,6 +1,13 @@
-import { z } from "@my-project/shared";
-import { collectionInputShape, collectionSchema } from "../utils/collection/index.js";
+import { reviewRunHistorySchema, z } from "@my-project/shared";
+import {
+  collectionInputShape,
+  collectionSchema,
+  cursorInputSchema,
+  limitInputSchema,
+} from "../utils/collection/index.js";
 import { nullableTextSchema as text, statusMessageSchema, statusSchema } from "./nullableText.js";
+import { optionalNamespaceSchema } from "./pipelineRunNamespace.js";
+import { pipelineRunBasicSchema } from "./pipelineRunObject.js";
 import { projectRefShape } from "./project.js";
 import { tektonInputSchemas } from "./tektonInput.js";
 
@@ -40,6 +47,36 @@ export const branchListInputSchema = z.object({ ...projectRefShape, ...collectio
 export const branchListSchema = collectionSchema(branchObjectSchema);
 
 export type BranchList = z.infer<typeof branchListSchema>;
+
+export const BRANCH_FIND_DEFAULT_LIMIT = 20;
+export const BRANCH_FIND_MAX_LIMIT = 50;
+
+export const branchFindInputSchema = z
+  .object({
+    name: tektonInputSchemas.gitBranchName.describe("The Git branch name; an exact match."),
+    namespace: optionalNamespaceSchema,
+    limit: limitInputSchema(BRANCH_FIND_DEFAULT_LIMIT, BRANCH_FIND_MAX_LIMIT),
+    cursor: cursorInputSchema,
+  })
+  .strict();
+
+export const branchFindItemSchema = branchObjectSchema.extend({
+  lastBuildRun: pipelineRunBasicSchema
+    .nullable()
+    .describe(
+      "The newest Build run of the Branch, as `view=basic` of the PipelineRun read gives it. " +
+        "Null: no Build run, or a run that could not be read."
+    ),
+});
+
+export const branchFindSchema = collectionSchema(branchFindItemSchema).extend({
+  archive: reviewRunHistorySchema.describe(
+    "The state of the run history. With `notConfigured` or `unreachable`, `lastBuildRun` can miss an archived run: " +
+      "it is null, or an older live run."
+  ),
+});
+
+export type BranchFind = z.infer<typeof branchFindSchema>;
 
 export const branchPathSchema = tektonInputSchemas.gitBranchName.describe(
   "The Git branch name. Send each slash as `%2F`."

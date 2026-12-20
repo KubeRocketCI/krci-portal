@@ -25,7 +25,8 @@ import {
 } from "../../schemas/pipelineRunLogs.js";
 import { causeReasonOf, publicCause } from "../../utils/restErrorReason/index.js";
 import { gitFactsOf, needsFetchedCommit } from "./gitFacts.js";
-import { listRuns, readRunPage, type ListStores, type PipelineRunListRequest } from "./list.js";
+import { readLastBuildRuns, type LastBuildRuns } from "./lastBuildRuns.js";
+import { listRuns, readRunPage, type ListStores, type OpenHistory, type PipelineRunListRequest } from "./list.js";
 import { getLiveRun, isEnvironmentRunType, listLiveTaskRuns, type LiveStoreClient } from "./liveStore.js";
 import { findNewerRun } from "./newerRun.js";
 import { toPipelineRunObject, toResults, toTasks, type Origin, type TaskEntry } from "./object.js";
@@ -79,6 +80,8 @@ export class PipelineRunFacade {
   /** Namespaces whose run history failed in this request; no second lookup there. */
   private readonly failedHistory = new Set<string>();
 
+  private readonly historyOpener: OpenHistory = (namespace, timeoutMs) => this.openHistory(namespace, timeoutMs);
+
   /** `logFault` gets each fault that the facade answers with less data instead of an error. */
   constructor(
     private readonly k8sClient: LiveStoreClient,
@@ -90,7 +93,21 @@ export class PipelineRunFacade {
   async read(ref: PipelineRunRef, view: "basic"): Promise<PipelineRunBasic>;
   async read(ref: PipelineRunRef, view: PipelineRunView): Promise<PipelineRunRead | PipelineRunBasic>;
   async read(ref: PipelineRunRef, view: PipelineRunView = "full"): Promise<PipelineRunRead | PipelineRunBasic> {
-    const loaded = await this.load(ref, "optional", view);
+    return this.readWith(ref, view, this.historyOpener);
+  }
+
+  private async readWith(ref: PipelineRunRef, view: "basic", openHistory: OpenHistory): Promise<PipelineRunBasic>;
+  private async readWith(
+    ref: PipelineRunRef,
+    view: PipelineRunView,
+    openHistory: OpenHistory
+  ): Promise<PipelineRunRead | PipelineRunBasic>;
+  private async readWith(
+    ref: PipelineRunRef,
+    view: PipelineRunView,
+    openHistory: OpenHistory
+  ): Promise<PipelineRunRead | PipelineRunBasic> {
+    const loaded = await this.load(ref, "optional", view, openHistory);
     const tasks = toTasks(loaded.run, loaded.taskRuns);
     const object = toPipelineRunObject(
       loaded.run,
@@ -234,6 +251,16 @@ export class PipelineRunFacade {
     );
   }
 
+  /** `branchResources`: CodebaseBranch resource names, not Git branch names. */
+  readLastBuildRuns(namespace: string, branchResources: readonly string[]): Promise<LastBuildRuns> {
+    return readLastBuildRuns(
+      this.listStores(),
+      (name, openHistory) => this.readWith({ namespace, name }, "basic", openHistory),
+      namespace,
+      branchResources
+    );
+  }
+
   private findNewerRunOf(
     source: PipelineRun,
     filters: Omit<PipelineRunListRequest, "limit" | "cursor">,
@@ -256,7 +283,7 @@ export class PipelineRunFacade {
     return {
       k8sClient: this.k8sClient,
       portalUrl: this.portalUrl,
-      openHistory: (namespace, timeoutMs) => this.openHistory(namespace, timeoutMs),
+      openHistory: this.historyOpener,
       logFault: this.logFault,
     };
   }
@@ -282,18 +309,23 @@ export class PipelineRunFacade {
    * Selection by run state. In progress: live. Ended: the run history copy that the watcher named
    * on the live run, else the live copy. Not live: the run history.
    */
-  private async load(ref: PipelineRunRef, historyUse: HistoryUse, view: PipelineRunView = "full"): Promise<LoadedRun> {
+  private async load(
+    ref: PipelineRunRef,
+    historyUse: HistoryUse,
+    view: PipelineRunView = "full",
+    openHistory: OpenHistory = this.historyOpener
+  ): Promise<LoadedRun> {
     let live: PipelineRun | undefined;
     try {
       live = await getLiveRun(this.k8sClient, ref.namespace, ref.name);
     } catch (error) {
       if (!isPermissionDenied(error)) throw error;
-      return this.archivedForCallerWithoutLiveAccess(ref, error);
+      return this.archivedForCallerWithoutLiveAccess(ref, error, openHistory);
     }
     if (live) {
       const archived = isInProgress(pipelineRunStatusOf(live))
         ? undefined
-        : await this.archivedCopyOf(live, ref, historyUse);
+        : await this.archivedCopyOf(live, ref, historyUse, openHistory);
       return (
         archived ?? {
           run: live,
@@ -304,7 +336,7 @@ export class PipelineRunFacade {
       );
     }
 
-    const history = this.openHistory(ref.namespace);
+    const history = openHistory(ref.namespace);
     if (!history) throw archiveNotConfigured(ref);
     const archived = await history.findByName(ref.name);
     if (!archived) {
@@ -330,8 +362,12 @@ export class PipelineRunFacade {
    * Each authenticated Caller reads the run history. A run that the run history does not have can be
    * live, so the 403 of the live store stays.
    */
-  private async archivedForCallerWithoutLiveAccess(ref: PipelineRunRef, denied: TRPCError): Promise<LoadedRun> {
-    const archived = await this.openHistory(ref.namespace)?.findByName(ref.name);
+  private async archivedForCallerWithoutLiveAccess(
+    ref: PipelineRunRef,
+    denied: TRPCError,
+    openHistory: OpenHistory
+  ): Promise<LoadedRun> {
+    const archived = await openHistory(ref.namespace)?.findByName(ref.name);
     if (!archived) throw denied;
     return asLoaded(archived, false);
   }
@@ -339,16 +375,17 @@ export class PipelineRunFacade {
   private async archivedCopyOf(
     live: PipelineRun,
     ref: PipelineRunRef,
-    historyUse: HistoryUse
+    historyUse: HistoryUse,
+    openHistory: OpenHistory
   ): Promise<LoadedRun | undefined> {
     const recordName = live.metadata.annotations?.[tektonResultAnnotations.tektonRecordRef];
     if (!recordName) return undefined;
     if (historyUse === "required") {
-      const archived = await this.openHistory(ref.namespace)?.findByRecordName(recordName, live.metadata.uid);
+      const archived = await openHistory(ref.namespace)?.findByRecordName(recordName, live.metadata.uid);
       return archived && asLoaded(archived, true);
     }
     try {
-      const history = this.openHistory(ref.namespace, OPTIONAL_READ_TIMEOUT_MS);
+      const history = openHistory(ref.namespace, OPTIONAL_READ_TIMEOUT_MS);
       const archived = await history?.findByRecordName(recordName, live.metadata.uid);
       if (!archived) return undefined;
       const readLog: ReadLog = (taskRunName, onChunk) =>

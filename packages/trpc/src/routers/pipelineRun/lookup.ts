@@ -111,6 +111,16 @@ export async function listProjectBranches(
   return labelled.filter((item) => getBranchProject(item) === project);
 }
 
+/** A Branch counts only when its Project label equals `spec.codebaseName`, as in `listProjectBranches`. */
+export async function listBranchesByGitName(
+  k8sClient: ResourceLister,
+  namespace: string,
+  gitBranchName: string
+): Promise<CodebaseBranch[]> {
+  const all = await listCompleteOrThrow<CodebaseBranch>(k8sClient, k8sCodebaseBranchConfig, namespace, "");
+  return all.filter((item) => item.spec?.branchName === gitBranchName && getBranchProject(item) !== null);
+}
+
 function branchNotFound(project: string, branch: string): TRPCError {
   return new TRPCError({
     code: "NOT_FOUND",
