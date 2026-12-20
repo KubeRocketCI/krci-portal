@@ -14,7 +14,7 @@ import {
 } from "../../utils/restErrorReason/index.js";
 import { handleK8sError } from "../k8s/utils/handleK8sError/index.js";
 
-function k8sStatusOf(error: TRPCError): number | undefined {
+export function k8sStatusOf(error: TRPCError): number | undefined {
   const cause = error.cause as { source?: unknown; statusCode?: unknown } | undefined;
   return cause?.source === "k8s" && typeof cause.statusCode === "number" ? cause.statusCode : undefined;
 }

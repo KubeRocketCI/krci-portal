@@ -48,12 +48,30 @@ async function readByName<T>(
   );
 }
 
+export interface ProjectStreams {
+  versions: ProjectVersions;
+  sourceStream: CodebaseImageStream | undefined;
+  /** Undefined for a Project that takes the previous Environment, unless `inputStreams`. */
+  inputStream: CodebaseImageStream | undefined;
+}
+
 export async function readProjectVersions(
   k8sClient: Pick<K8sClient, "getResource">,
   namespace: string,
-  { cdPipeline, environment, environments }: EnvironmentScope,
+  scope: EnvironmentScope,
   projects: readonly string[]
 ): Promise<Map<string, ProjectVersions>> {
+  const streams = await readProjectStreams(k8sClient, namespace, scope, projects);
+  return new Map([...streams].map(([project, { versions }]) => [project, versions]));
+}
+
+export async function readProjectStreams(
+  k8sClient: Pick<K8sClient, "getResource">,
+  namespace: string,
+  { cdPipeline, environment, environments }: EnvironmentScope,
+  projects: readonly string[],
+  { inputStreams = false }: { inputStreams?: boolean } = {}
+): Promise<Map<string, ProjectStreams>> {
   const deployment = cdPipeline.metadata.name;
   const { order, name: environmentName } = environment.spec;
   const previous = findPreviousStage(environments, order, deployment);
@@ -64,8 +82,8 @@ export async function readProjectVersions(
   const names = new Set<string>();
   for (const project of projects) {
     names.add(verifiedStreamName(deployment, environmentName, project));
-    if (!fromPrevious(project)) inputDockerStreamsSet.forEach((name) => names.add(name));
-    else if (previous) names.add(verifiedStreamName(deployment, previous.spec.name, project));
+    if (!fromPrevious(project) || inputStreams) inputDockerStreamsSet.forEach((name) => names.add(name));
+    if (fromPrevious(project) && previous) names.add(verifiedStreamName(deployment, previous.spec.name, project));
   }
   const streamNames = [...names].filter(isKubernetesName).sort(compareNames);
   const streams = (
@@ -77,19 +95,16 @@ export async function readProjectVersions(
     )
   ).filter((stream): stream is CodebaseImageStream => stream !== undefined);
 
-  const sources = new Map(
-    projects.map((project) => [
-      project,
-      resolveInputImageStream({
-        imageStreams: streams.filter((stream) => stream.spec.codebase === project),
-        stageOrder: order,
-        inputDockerStreamsSet,
-        stages: environments,
-        cdPipelineName: deployment,
-        isPromote: promoted.has(project),
-      }),
-    ])
-  );
+  const sourceOf = (project: string, isPromote: boolean) =>
+    resolveInputImageStream({
+      imageStreams: streams.filter((stream) => stream.spec.codebase === project),
+      stageOrder: order,
+      inputDockerStreamsSet,
+      stages: environments,
+      cdPipelineName: deployment,
+      isPromote,
+    });
+  const sources = new Map(projects.map((project) => [project, sourceOf(project, promoted.has(project))]));
 
   const branchNames = [
     ...new Set(
@@ -122,9 +137,14 @@ export async function readProjectVersions(
       return [
         project,
         {
-          versionSource,
-          latestVersion: getLastTagName(source) ?? null,
-          stableVersion: getLastTagName(getVerifiedImageStream(streams, deployment, environmentName, project)) ?? null,
+          versions: {
+            versionSource,
+            latestVersion: getLastTagName(source) ?? null,
+            stableVersion:
+              getLastTagName(getVerifiedImageStream(streams, deployment, environmentName, project)) ?? null,
+          },
+          sourceStream: source,
+          inputStream: sourceOf(project, false),
         },
       ];
     })

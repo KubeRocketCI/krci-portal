@@ -44,6 +44,13 @@ const SAMPLE_PARAMS: { [R in RestErrorReason]: RestErrorParams<R> } = {
     pipelineRun: "deploy-my-pipe-dev-x1",
     namespace: "edp",
   },
+  deploy_template_misconfigured: { triggerTemplate: "deploy" },
+  deploy_template_not_found: {
+    deployment: "my-pipe",
+    environment: "dev",
+    namespace: "edp",
+    triggerTemplate: "deploy",
+  },
   deployment_not_found: { deployment: "my-pipe", namespace: "edp" },
   environment_not_found: { deployment: "my-pipe", environment: "dev" },
   git_server_not_found: { project: "my-app", gitServer: "github" },
@@ -68,6 +75,8 @@ const SAMPLE_PARAMS: { [R in RestErrorReason]: RestErrorParams<R> } = {
   pipeline_not_found: { pipeline: "build", namespace: "edp" },
   pipelinerun_not_found: { pipelineRun: "build-main-x1", namespace: "edp" },
   project_not_found: { project: "my-app", namespace: "edp" },
+  project_not_in_deployment: { deployment: "my-pipe", projects: ["my-lib"] },
+  project_version_missing: { deployment: "my-pipe", projects: ["my-app"] },
   rerun_superseded: {
     pipelineRun: "build-main-x1",
     newerPipelineRun: "build-main-x2",
@@ -80,6 +89,11 @@ const SAMPLE_PARAMS: { [R in RestErrorReason]: RestErrorParams<R> } = {
     namespace: "edp",
   },
   unauthenticated: { token: "expired" },
+  version_not_found: {
+    project: "my-app",
+    version: "1.0.0",
+    sourceBranch: "main",
+  },
 };
 
 /** Issues of a real parse: the missing-value rule reads the default message of Zod. */

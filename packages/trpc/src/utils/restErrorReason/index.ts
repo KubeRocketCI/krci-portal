@@ -21,6 +21,8 @@ export const REST_ERROR_REASONS = [
   "build_pipeline_not_configured",
   "build_template_misconfigured",
   "deploy_in_progress",
+  "deploy_template_misconfigured",
+  "deploy_template_not_found",
   "deployment_not_found",
   "environment_not_found",
   "git_server_not_found",
@@ -34,10 +36,13 @@ export const REST_ERROR_REASONS = [
   "pipeline_not_found",
   "pipelinerun_not_found",
   "project_not_found",
+  "project_not_in_deployment",
+  "project_version_missing",
   "rerun_superseded",
   "task_not_found",
   "trigger_template_not_found",
   "unauthenticated",
+  "version_not_found",
 ] as const;
 
 export type RestErrorReason = (typeof REST_ERROR_REASONS)[number];
@@ -99,6 +104,16 @@ const REST_ERROR_PARAMS = {
   build_pipeline_not_configured: z.object({ project: publicName, branch: publicName }).strict(),
   build_template_misconfigured: z.object({ triggerTemplate: publicName }).strict(),
   deploy_in_progress: z.object({ pipelineRun: publicName, namespace: publicName }).strict(),
+  deploy_template_misconfigured: z.object({ triggerTemplate: publicName }).strict(),
+  /** No `triggerTemplate`: the reference is not a Kubernetes name. */
+  deploy_template_not_found: z
+    .object({
+      deployment: publicName,
+      environment: publicName,
+      namespace: publicName,
+      triggerTemplate: publicName.optional(),
+    })
+    .strict(),
   deployment_not_found: z.object({ deployment: publicName, namespace: publicName }).strict(),
   environment_not_found: z.object({ deployment: publicName, environment: publicName }).strict(),
   /** No `gitServer`: the reference is not a Kubernetes name. */
@@ -115,6 +130,8 @@ const REST_ERROR_PARAMS = {
   pipeline_not_found: z.object({ pipeline: publicName, namespace: publicName }).strict(),
   pipelinerun_not_found: z.object({ pipelineRun: publicName, namespace: publicName }).strict(),
   project_not_found: z.object({ project: publicName, namespace: publicName }).strict(),
+  project_not_in_deployment: z.object({ deployment: publicName, projects: z.array(publicName).min(1) }).strict(),
+  project_version_missing: z.object({ deployment: publicName, projects: z.array(publicName).min(1) }).strict(),
   rerun_superseded: z
     .object({
       pipelineRun: publicName,
@@ -126,6 +143,15 @@ const REST_ERROR_PARAMS = {
   task_not_found: z.object({ task: publicName, pipelineRun: publicName }).strict(),
   trigger_template_not_found: z.object({ triggerTemplate: publicName, namespace: publicName }).strict(),
   unauthenticated: z.object({ token: z.enum(TOKEN_FAULTS) }).strict(),
+  /** No source: the Version source of the Project is not known. */
+  version_not_found: z
+    .object({
+      project: publicName,
+      version: publicName,
+      sourceBranch: publicName.optional(),
+      sourceEnvironment: publicName.optional(),
+    })
+    .strict(),
 } satisfies Record<RestErrorReason, z.ZodTypeAny>;
 
 export type RestErrorParams<R extends RestErrorReason> = z.infer<(typeof REST_ERROR_PARAMS)[R]>;
@@ -135,6 +161,9 @@ const TOKEN_FAULT_SENTENCES: Record<TokenFault, string> = {
   expired: "The token is expired.",
   invalid: "The token is not valid.",
 };
+
+const projectsText = (projects: readonly string[]) =>
+  `${projects.length === 1 ? "Project" : "Projects"} ${projects.join(", ")}`;
 
 const REST_ERROR_MESSAGES: { [R in RestErrorReason]: (params: RestErrorParams<R>) => string } = {
   archive_not_configured: () =>
@@ -166,6 +195,16 @@ const REST_ERROR_MESSAGES: { [R in RestErrorReason]: (params: RestErrorParams<R>
   deploy_in_progress: ({ pipelineRun, namespace }) =>
     `A Deploy run or a Clean run of this Environment is in progress: the PipelineRun ${pipelineRun} in the namespace ${namespace}. ` +
     "Call again after this PipelineRun ends.",
+  deploy_template_misconfigured: ({ triggerTemplate }) =>
+    `The deploy TriggerTemplate ${triggerTemplate} has no resource template with metadata and spec. ` +
+    "A platform administrator corrects the TriggerTemplate.",
+  deploy_template_not_found: ({ deployment, environment, namespace, triggerTemplate }) =>
+    triggerTemplate === undefined
+      ? `The TriggerTemplate reference of the Environment ${environment} of the Deployment ${deployment} is not a Kubernetes name. ` +
+        "A platform administrator corrects the Environment."
+      : `The Environment ${environment} of the Deployment ${deployment} names the TriggerTemplate ${triggerTemplate}, ` +
+        `and the namespace ${namespace} has no TriggerTemplate with this name. ` +
+        "A platform administrator adds the TriggerTemplate or corrects the Environment.",
   deployment_not_found: ({ deployment, namespace }) => `The namespace ${namespace} has no Deployment ${deployment}.`,
   environment_not_found: ({ deployment, environment }) =>
     `The Deployment ${deployment} has no Environment ${environment}.`,
@@ -199,6 +238,12 @@ const REST_ERROR_MESSAGES: { [R in RestErrorReason]: (params: RestErrorParams<R>
   pipelinerun_not_found: ({ pipelineRun, namespace }) =>
     `The namespace ${namespace} has no PipelineRun ${pipelineRun}. The list call gives the PipelineRun names.`,
   project_not_found: ({ project, namespace }) => `The namespace ${namespace} has no Project ${project}.`,
+  project_not_in_deployment: ({ deployment, projects }) =>
+    `The Deployment ${deployment} does not deploy the ${projectsText(projects)}. ` +
+    "Give one item in `versions` for each Project of the Deployment, and no other item.",
+  project_version_missing: ({ deployment, projects }) =>
+    `The request has no Version for the ${projectsText(projects)} of the Deployment ${deployment}. ` +
+    "Give one item in `versions` for each Project of the Deployment.",
   rerun_superseded: ({ pipelineRun, newerPipelineRun, namespace, scope }) =>
     scope === "branch"
       ? `A newer Build run of this Branch exists: the PipelineRun ${newerPipelineRun} in the namespace ${namespace}. ` +
@@ -215,6 +260,15 @@ const REST_ERROR_MESSAGES: { [R in RestErrorReason]: (params: RestErrorParams<R>
   unauthenticated: ({ token }) =>
     `${TOKEN_FAULT_SENTENCES[token]} Give the client a new token and call again. ` +
     "The Portal gives a user token with Copy Token. A call with the same token fails.",
+  version_not_found: ({ project, version, sourceBranch, sourceEnvironment }) => {
+    let source = "the Version source of the Project is not known";
+    if (sourceBranch !== undefined) source = `the Version source is the Branch ${sourceBranch}`;
+    else if (sourceEnvironment !== undefined) source = `the Version source is the Environment ${sourceEnvironment}`;
+    return (
+      `The Project ${project} has no Version ${version} in this Environment: ${source}. ` +
+      "The projects read of the Environment gives the Version source and the Latest version."
+    );
+  },
 };
 
 /** `params` is untrusted. */
@@ -293,6 +347,10 @@ export function toRestErrorReason(value: unknown): RestErrorReason | undefined {
       return "build_template_misconfigured";
     case "deploy_in_progress":
       return "deploy_in_progress";
+    case "deploy_template_misconfigured":
+      return "deploy_template_misconfigured";
+    case "deploy_template_not_found":
+      return "deploy_template_not_found";
     case "deployment_not_found":
       return "deployment_not_found";
     case "environment_not_found":
@@ -319,6 +377,10 @@ export function toRestErrorReason(value: unknown): RestErrorReason | undefined {
       return "pipelinerun_not_found";
     case "project_not_found":
       return "project_not_found";
+    case "project_not_in_deployment":
+      return "project_not_in_deployment";
+    case "project_version_missing":
+      return "project_version_missing";
     case "rerun_superseded":
       return "rerun_superseded";
     case "task_not_found":
@@ -327,6 +389,8 @@ export function toRestErrorReason(value: unknown): RestErrorReason | undefined {
       return "trigger_template_not_found";
     case "unauthenticated":
       return "unauthenticated";
+    case "version_not_found":
+      return "version_not_found";
     default:
       return undefined;
   }

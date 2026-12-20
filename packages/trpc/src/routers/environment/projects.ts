@@ -19,7 +19,7 @@ import { readDeployedState } from "./deployedState.js";
 import { readProjectVersions, type EnvironmentScope } from "./versions.js";
 
 /** Two Applications for one Project: the first by name, as the Portal page. */
-async function readApplications(
+export async function readApplications(
   k8sClient: Pick<K8sClient, "listResource">,
   namespace: string,
   deployment: string,

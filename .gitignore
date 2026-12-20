@@ -28,7 +28,7 @@ dist-ssr
 !.env*.example
 
 #dev artifacts
-deploy
+/deploy
 bin
 coverage
 .scannerwork
