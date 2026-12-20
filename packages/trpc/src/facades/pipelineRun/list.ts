@@ -36,11 +36,13 @@ const RUN_HISTORY_READ_BUDGET_MS = 10_000;
 
 export type PipelineRunListRequest = PipelineRunListInput & { namespace: string };
 
+/** `undefined`: no run history address. */
+export type OpenHistory = (namespace: string, timeoutMs?: number) => RunHistory | undefined;
+
 export interface ListStores {
   k8sClient: LiveStoreClient;
   portalUrl: string;
-  /** `undefined`: no run history address. */
-  openHistory: (namespace: string, timeoutMs: number) => RunHistory | undefined;
+  openHistory: OpenHistory;
   logFault: (error: unknown, message: string) => void;
 }
 

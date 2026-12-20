@@ -41,6 +41,7 @@ const PROCEDURE_ROUTES = [
   "project.list",
   "project.get",
   "branch.list",
+  "branch.find",
   "branch.get",
   "branch.create",
   "deployment.list",

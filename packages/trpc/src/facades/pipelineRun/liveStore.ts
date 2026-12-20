@@ -17,6 +17,24 @@ import { getResourceOrUndefined, listCompleteOrThrow } from "../../routers/pipel
 
 export type LiveStoreClient = Pick<K8sClient, "getResource" | "listResource" | "listAllResources">;
 
+/**
+ * Caches each `listAllResources` answer or error by resource, namespace, selector and options.
+ * Never evicts: one wrapper for each call.
+ */
+export function withSharedLists(client: LiveStoreClient): LiveStoreClient {
+  const lists = new Map<string, ReturnType<LiveStoreClient["listAllResources"]>>();
+  return {
+    getResource: (...args) => client.getResource(...args),
+    listResource: (...args) => client.listResource(...args),
+    listAllResources: (config, namespace, labelSelector, options) => {
+      const key = JSON.stringify([config.group, config.version, config.pluralName, namespace, labelSelector, options]);
+      const shared = lists.get(key) ?? client.listAllResources(config, namespace, labelSelector, options);
+      lists.set(key, shared);
+      return shared;
+    },
+  };
+}
+
 /** Each caller maps the Kubernetes error. */
 export async function listLiveRuns(
   k8sClient: Pick<K8sClient, "listAllResources">,

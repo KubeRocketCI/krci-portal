@@ -202,6 +202,10 @@ Terms shared with `krci-mcp-server/GLOSSARY.md`.
 A PipelineRun that builds a Branch and records a Git tag for the result.
 _Avoid_: build (alone, for the run), CI run, release
 
+**Last Build run**:
+The newest Build run of a Branch, live or archived, in the order of the PipelineRun list.
+_Avoid_: latest build, current build, last build
+
 **Git tag**:
 The tag that a Build run records for its result: the run result `VCS_TAG`. A run that is not a Build run has none.
 _Avoid_: VCS tag, release tag

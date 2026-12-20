@@ -308,6 +308,7 @@ describe("generated document", () => {
     };
 
     expect(errorSchemas("/v1/projects")).toEqual(listErrors);
+    expect(errorSchemas("/v1/branches")).toEqual(listErrors);
     const itemErrors = { ...listErrors, "404": "#/components/schemas/error.NOT_FOUND" };
     expect(errorSchemas("/v1/projects/{project}")).toEqual(itemErrors);
     expect(errorSchemas("/v1/projects/{project}/branches")).toEqual(itemErrors);
@@ -370,6 +371,42 @@ describe("generated document", () => {
       "path branch required",
       "path project required",
       "query namespace",
+    ]);
+  });
+
+  it("states the inputs of the Branch find route: the Git branch name required, limit with default 20 and range 1 to 50", () => {
+    const limit = parametersOf("/v1/branches").find(({ name }) => name === "limit");
+    const name = parametersOf("/v1/branches").find(({ name: parameter }) => parameter === "name");
+
+    expect(inputsOf("/v1/branches")).toEqual(["query cursor", "query limit", "query name required", "query namespace"]);
+    expect(limit?.schema).toMatchObject({ type: "integer", minimum: 1, maximum: 50, default: 20 });
+    expect(name?.schema).toMatchObject({ type: "string", minLength: 1, maxLength: 253 });
+  });
+
+  it("answers the Branch find route with the Branch object, `lastBuildRun` as PipelineRunBasic or null, and the archive state", () => {
+    const doc = generate();
+    const response = doc.paths?.["/v1/branches"]?.get?.responses?.["200"] as {
+      content: Record<
+        string,
+        { schema: { required: string[]; properties: { items: { items: { required: string[]; properties: Schema } } } } }
+      >;
+    };
+    const answer = response.content["application/json"].schema;
+    const branchItem = doc.paths?.["/v1/projects/{project}/branches"]?.get?.responses?.["200"] as {
+      content: Record<string, { schema: { properties: { items: { items: { properties: Schema } } } } }>;
+    };
+    const branchFields = Object.keys(branchItem.content["application/json"].schema.properties.items.items.properties);
+
+    expect(answer.required).toEqual(["items", "nextCursor", "archive"]);
+    expect(Object.keys(answer.properties.items.items.properties)).toEqual([...branchFields, "lastBuildRun"]);
+    expect(answer.properties.items.items.required).toContain("lastBuildRun");
+    expect(answer.properties.items.items.properties.lastBuildRun).toMatchObject({
+      anyOf: [{ $ref: "#/components/schemas/PipelineRunBasic" }, { type: "null" }],
+    });
+    expect((answer.properties as unknown as Record<string, Schema>).archive.enum).toEqual([
+      "ready",
+      "notConfigured",
+      "unreachable",
     ]);
   });
 

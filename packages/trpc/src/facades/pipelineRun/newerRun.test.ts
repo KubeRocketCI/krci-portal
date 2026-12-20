@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PipelineRun } from "@my-project/shared";
-import { findNewerRun, MAX_NEWER_RUN_READS, NEWER_RUN_BUDGET_MS, type NewerRunPage } from "./newerRun.js";
+import {
+  findNewerRun,
+  findNewestRun,
+  MAX_NEWER_RUN_READS,
+  NEWER_RUN_BUDGET_MS,
+  type NewerRunPage,
+} from "./newerRun.js";
 
 function run(name: string, creationTimestamp?: string, startTime?: string): PipelineRun {
   return {
@@ -117,5 +123,50 @@ describe("findNewerRun", () => {
     });
 
     await expect(findNewerRun(read, SOURCE, vi.fn())).rejects.toThrow("read failed");
+  });
+});
+
+const SUBJECT = "Build runs of Branch edp/api-server-main";
+
+describe("findNewestRun", () => {
+  it("gives the first run of the first page and reads no more", async () => {
+    const newest = run("build-main-bbbbb", "2026-12-10T11:00:00Z");
+    const read = pagesOf({ runs: [newest, SOURCE], nextCursor: "next" });
+
+    expect(await findNewestRun(read, vi.fn(), SUBJECT)).toBe(newest);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("follows the cursor over a page with no run", async () => {
+    const newest = run("build-main-bbbbb", "2026-12-10T11:00:00Z");
+    const read = pagesOf({ runs: [], nextCursor: "one" }, { runs: [newest], nextCursor: null });
+
+    expect(await findNewestRun(read, vi.fn(), SUBJECT)).toBe(newest);
+    expect(read.mock.calls.map(([cursor]) => cursor)).toEqual([undefined, "one"]);
+  });
+
+  it("gives nothing, and logs no fault, at the end of a list with no run", async () => {
+    const logFault = vi.fn();
+
+    expect(await findNewestRun(pagesOf({ runs: [], nextCursor: null }), logFault, SUBJECT)).toBeUndefined();
+    expect(logFault).not.toHaveBeenCalled();
+  });
+
+  it("gives nothing and logs a fault when the pages never give a run", async () => {
+    const logFault = vi.fn();
+    const read = vi.fn(async () => ({ runs: [], nextCursor: "again" }));
+
+    expect(await findNewestRun(read, logFault, SUBJECT)).toBeUndefined();
+    expect(read).toHaveBeenCalledTimes(MAX_NEWER_RUN_READS);
+    expect(logFault).toHaveBeenCalledOnce();
+    expect(logFault.mock.calls[0][1]).toContain(SUBJECT);
+  });
+
+  it("passes a fault of the read on", async () => {
+    const read = vi.fn(async () => {
+      throw new Error("read failed");
+    });
+
+    await expect(findNewestRun(read, vi.fn(), SUBJECT)).rejects.toThrow("read failed");
   });
 });
