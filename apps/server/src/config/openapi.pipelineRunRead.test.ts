@@ -12,6 +12,8 @@ import {
 } from "./__fixtures__/pipelineRunStores.js";
 import {
   createRestTestApp,
+  expectInvalidInput,
+  logLineOf,
   type RestErrorBody,
 } from "./__fixtures__/restTestApp.js";
 
@@ -258,78 +260,80 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
     const res = await read("review-my-app-x7k2p", "?namespace=team-a");
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({
-      name: "review-my-app-x7k2p",
-      namespace: "team-a",
-      project: "my-app",
-      branch: "main",
-      sourceBranch: "feature/login",
-      changeNumber: "42",
-      changeUrl: "https://git.example.com/team/my-app/-/merge_requests/42",
-      author: "jdoe",
-      type: "review",
-      pipeline: "gitlab-npm-react-app-review",
-      deployment: null,
-      environment: null,
-      status: "Running",
-      message:
-        "Tasks Completed: 1 (Failed: 0, Cancelled 0), Incomplete: 1, Skipped: 0",
-      startTime: "2026-12-10T10:00:05Z",
-      completionTime: null,
-      commitSha: SHA,
-      gitTag: null,
-      rerunOf: null,
-      autoDeploy: false,
-      versions: null,
-      origin: "live",
-      portalUrl:
-        "http://localhost:8000/c/main/cicd/pipelineruns/team-a/review-my-app-x7k2p",
-      results: [],
-      tasks: [
-        {
-          name: "fetch-repository",
-          status: "Succeeded",
-          message: null,
-          startTime: "2026-12-10T10:00:05Z",
-          completionTime: "2026-12-10T10:00:20Z",
-          retries: 0,
-          steps: [
-            {
-              name: "clone",
-              status: "Succeeded",
-              exitCode: 0,
-              startTime: "2026-12-10T10:00:08Z",
-              completionTime: "2026-12-10T10:00:19Z",
-            },
-          ],
-        },
-        {
-          name: "build",
-          status: "Running",
-          message: null,
-          startTime: "2026-12-10T10:00:21Z",
-          completionTime: null,
-          retries: 0,
-          steps: [
-            {
-              name: "compile",
-              status: "Running",
-              exitCode: null,
-              startTime: "2026-12-10T10:00:25Z",
-              completionTime: null,
-            },
-            {
-              name: "test",
-              status: "Pending",
-              exitCode: null,
-              startTime: null,
-              completionTime: null,
-            },
-          ],
-        },
-      ],
-      failureCause: null,
-    });
+    expect(res.body).toBe(
+      JSON.stringify({
+        name: "review-my-app-x7k2p",
+        namespace: "team-a",
+        project: "my-app",
+        branch: "main",
+        sourceBranch: "feature/login",
+        changeNumber: "42",
+        changeUrl: "https://git.example.com/team/my-app/-/merge_requests/42",
+        author: "jdoe",
+        type: "review",
+        pipeline: "gitlab-npm-react-app-review",
+        deployment: null,
+        environment: null,
+        status: "Running",
+        message:
+          "Tasks Completed: 1 (Failed: 0, Cancelled 0), Incomplete: 1, Skipped: 0",
+        startTime: "2026-12-10T10:00:05Z",
+        completionTime: null,
+        commitSha: SHA,
+        gitTag: null,
+        rerunOf: null,
+        autoDeploy: false,
+        versions: null,
+        origin: "live",
+        portalUrl:
+          "http://localhost:8000/c/main/cicd/pipelineruns/team-a/review-my-app-x7k2p",
+        results: [],
+        tasks: [
+          {
+            name: "fetch-repository",
+            status: "Succeeded",
+            message: null,
+            startTime: "2026-12-10T10:00:05Z",
+            completionTime: "2026-12-10T10:00:20Z",
+            retries: 0,
+            steps: [
+              {
+                name: "clone",
+                status: "Succeeded",
+                exitCode: 0,
+                startTime: "2026-12-10T10:00:08Z",
+                completionTime: "2026-12-10T10:00:19Z",
+              },
+            ],
+          },
+          {
+            name: "build",
+            status: "Running",
+            message: null,
+            startTime: "2026-12-10T10:00:21Z",
+            completionTime: null,
+            retries: 0,
+            steps: [
+              {
+                name: "compile",
+                status: "Running",
+                exitCode: null,
+                startTime: "2026-12-10T10:00:25Z",
+                completionTime: null,
+              },
+              {
+                name: "test",
+                status: "Pending",
+                exitCode: null,
+                startTime: null,
+                completionTime: null,
+              },
+            ],
+          },
+        ],
+        failureCause: null,
+      })
+    );
   });
 
   it("reads the run of the default namespace when the request has no namespace", async () => {
@@ -375,15 +379,22 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
     });
   });
 
-  async function readOnEachStore(run: RunFixture): Promise<[Json, Json]> {
+  async function readOnEachStore(
+    run: RunFixture,
+    query = ""
+  ): Promise<[Json, Json]> {
+    const readWithOrigin = async () => [
+      (await read(run.name, query)).json<Json>(),
+      (await read(run.name)).json<Json>().origin,
+    ];
     cluster.add(run);
-    const live = (await read(run.name)).json<Json>();
+    const [live, liveOrigin] = await readWithOrigin();
     cluster = new FakeCluster(k8s);
     cluster.install();
     history.archive(run);
-    const archived = (await read(run.name)).json<Json>();
-    expect([live.origin, archived.origin]).toEqual(["live", "archived"]);
-    return [live, archived];
+    const [archived, archivedOrigin] = await readWithOrigin();
+    expect([liveOrigin, archivedOrigin]).toEqual(["live", "archived"]);
+    return [live as Json, archived as Json];
   }
 
   it("returns the immediate Source run of a live and an archived Rerun", async () => {
@@ -1457,6 +1468,354 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
     const res = await read("review-my-app-x7k2p", "?namespace=team-a");
 
     expect(res.json()).toMatchObject({ status });
+  });
+
+  describe("view", () => {
+    const BASIC_KEYS = [
+      "name",
+      "namespace",
+      "project",
+      "branch",
+      "changeNumber",
+      "type",
+      "deployment",
+      "environment",
+      "status",
+      "message",
+      "startTime",
+      "completionTime",
+      "commitSha",
+      "gitTag",
+      "rerunOf",
+      "portalUrl",
+      "failureCause",
+    ];
+
+    function pick(run: Json, keys: string[]): Json {
+      return Object.fromEntries(keys.map((key) => [key, run[key]]));
+    }
+
+    it("gives the same bytes with no view and with view full", async () => {
+      cluster.add(REVIEW_RUN_IN_PROGRESS);
+      history.archive(FAILED_REVIEW);
+
+      for (const [name, query] of [
+        ["review-my-app-x7k2p", "?namespace=team-a"],
+        ["review-my-app-f4il1", ""],
+      ]) {
+        const byDefault = await read(name, query);
+        const full = await read(name, `${query}${query ? "&" : "?"}view=full`);
+
+        expect(full.statusCode).toBe(200);
+        expect(full.body).toBe(byDefault.body);
+      }
+    });
+
+    const PORTAL_BUILD_WITH_CLONE: RunFixture = {
+      ...PORTAL_BUILD,
+      taskRuns: [
+        ...(PORTAL_BUILD.taskRuns ?? []),
+        fetchRepositoryTaskRun(PORTAL_BUILD.name, SHA),
+      ],
+    };
+
+    function taskRunSelectors(): unknown[] {
+      return k8s.listResource.mock.calls.map(([, , selector]) => selector);
+    }
+
+    it("gives a succeeded Build run its identity, status, Git facts and link, with no Tasks and no results", async () => {
+      cluster.add(PORTAL_BUILD_WITH_CLONE);
+
+      const res = await read("build-my-app-main-q8w4e", "?view=basic");
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toStrictEqual({
+        name: "build-my-app-main-q8w4e",
+        namespace: "edp",
+        project: "my-app",
+        branch: "main",
+        changeNumber: null,
+        type: "build",
+        deployment: null,
+        environment: null,
+        status: "Succeeded",
+        message: "Tasks Completed: 1 (Failed: 0, Cancelled 0), Skipped: 0",
+        startTime: "2026-12-10T09:00:01Z",
+        completionTime: "2026-12-10T09:03:00Z",
+        commitSha: SHA,
+        gitTag: "my-app-0.1.0-SNAPSHOT.7",
+        rerunOf: null,
+        portalUrl:
+          "http://localhost:8000/c/main/cicd/pipelineruns/edp/build-my-app-main-q8w4e",
+        failureCause: null,
+      });
+    });
+
+    it("gives a failed run its failure cause, live and archived", async () => {
+      const [live, archived] = await readOnEachStore(
+        FAILED_REVIEW,
+        "?view=basic"
+      );
+
+      expect(live).toMatchObject({
+        status: "Failed",
+        failureCause: { task: "test", step: "unit", excerpt: null },
+      });
+      expect(archived).toMatchObject({
+        status: "Failed",
+        failureCause: { task: "test", step: "unit" },
+      });
+      expect(
+        (archived.failureCause as { excerpt: string }).excerpt
+          .split("\n")
+          .at(-1)
+      ).toBe("npm ERR! Test failed.");
+    });
+
+    it("gives the immediate Source run of a live and an archived Rerun", async () => {
+      const sourceName = "r-build-my-app-main-q8w4e";
+      const stores = await readOnEachStore(
+        {
+          ...PORTAL_BUILD,
+          name: `${sourceName}-a2b3`,
+          labels: {
+            ...PORTAL_BUILD.labels,
+            "dashboard.tekton.dev/rerunOf": sourceName,
+          },
+        },
+        "?view=basic"
+      );
+
+      expect(stores.map((run) => run.rerunOf)).toEqual([
+        sourceName,
+        sourceName,
+      ]);
+    });
+
+    it("lists no TaskRun for a live run that is not a Build run and did not fail", async () => {
+      cluster.add(REVIEW_RUN_IN_PROGRESS);
+
+      const res = await read(
+        "review-my-app-x7k2p",
+        "?namespace=team-a&view=basic"
+      );
+
+      expect(res.statusCode).toBe(200);
+      expect(taskRunSelectors()).toEqual([]);
+    });
+
+    it("lists only the fetch-repository TaskRun of a live Build run with no commit SHA in the annotation", async () => {
+      cluster.add(PORTAL_BUILD_WITH_CLONE);
+
+      const res = await read("build-my-app-main-q8w4e", "?view=basic");
+
+      expect(res.json()).toMatchObject({ commitSha: SHA });
+      expect(taskRunSelectors()).toEqual([
+        "tekton.dev/pipelineRun=build-my-app-main-q8w4e,tekton.dev/pipelineTask=fetch-repository",
+      ]);
+    });
+
+    it("gives commitSha null for a fetch-repository TaskRun of a deleted run with the same name", async () => {
+      cluster.add({
+        ...PORTAL_BUILD,
+        taskRuns: [
+          {
+            ...fetchRepositoryTaskRun(PORTAL_BUILD.name, SHA),
+            ownerUid: "uid-of-a-deleted-run",
+          },
+        ],
+      });
+
+      const res = await read("build-my-app-main-q8w4e", "?view=basic");
+
+      expect(res.json()).toMatchObject({ commitSha: null });
+    });
+
+    it("answers a live run that is not a Build run and did not fail when the Caller cannot list TaskRuns", async () => {
+      cluster.add(REVIEW_RUN_IN_PROGRESS);
+      cluster.taskRunListStatus = 403;
+
+      const res = await read(
+        "review-my-app-x7k2p",
+        "?namespace=team-a&view=basic"
+      );
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({ status: "Running" });
+    });
+
+    it.each([
+      [
+        "a live Build run with no commit SHA in the annotation",
+        PORTAL_BUILD_WITH_CLONE,
+      ],
+      ["a failed live run", FAILED_REVIEW],
+    ])(
+      "gives 403 permission_denied that names TaskRuns for %s when the Caller cannot list TaskRuns",
+      async (_, run) => {
+        cluster.add(run);
+        cluster.taskRunListStatus = 403;
+
+        const res = await read(run.name, "?view=basic");
+
+        expect(res.statusCode).toBe(403);
+        expect(res.json<RestErrorBody>().error).toMatchObject({
+          reason: "permission_denied",
+          message: expect.stringContaining(
+            "list TaskRuns in the namespace edp"
+          ),
+        });
+      }
+    );
+
+    it.each([
+      ["a live run in progress", REVIEW_RUN_IN_PROGRESS, "live"],
+      ["a succeeded Build run", PORTAL_BUILD, "live"],
+      ["a Build run with a clone result", PORTAL_BUILD_WITH_CLONE, "live"],
+      ["a succeeded Build run", PORTAL_BUILD, "archived"],
+      ["a failed run", FAILED_REVIEW, "live"],
+      ["a failed run", FAILED_REVIEW, "archived"],
+    ] as const)(
+      "gives %s (%s) the fields of the full read that basic lists, and no other",
+      async (_, run, store) => {
+        if (store === "live") cluster.add(run);
+        else history.archive(run);
+        const query = `?namespace=${run.namespace ?? "edp"}`;
+
+        const full = (await read(run.name, query)).json<Json>();
+        const basic = (
+          await read(run.name, `${query}&view=basic`)
+        ).json<Json>();
+
+        expect(basic).toStrictEqual(pick(full, BASIC_KEYS));
+      }
+    );
+
+    it("gives 500, not the basic fields, when the full answer fails the full schema", async () => {
+      cluster.add({
+        ...PORTAL_BUILD,
+        taskRuns: [
+          {
+            ...PORTAL_BUILD.taskRuns![0],
+            steps: [{ name: "compile", terminated: { exitCode: 1.5 } }],
+          },
+        ],
+      });
+
+      const full = await read("build-my-app-main-q8w4e");
+      const basic = await read("build-my-app-main-q8w4e", "?view=basic");
+
+      expect(full.statusCode).toBe(500);
+      expect(full.json<RestErrorBody>().error).toEqual({
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Internal Server Error",
+      });
+      expect(basic.statusCode).toBe(200);
+    });
+
+    it("gives a Build run just after its create, with no status, as Pending with empty fields", async () => {
+      const name = "build-my-app-main-n3w1x";
+      cluster.add({
+        ...PORTAL_BUILD,
+        name,
+        condition: undefined,
+        startTime: undefined,
+        completionTime: undefined,
+        results: undefined,
+        taskRuns: [],
+      });
+
+      const full = (await read(name)).json<Json>();
+      const basic = (await read(name, "?view=basic")).json<Json>();
+
+      expect(basic).toMatchObject({
+        status: "Pending",
+        message: null,
+        startTime: null,
+        completionTime: null,
+        commitSha: null,
+        gitTag: null,
+        failureCause: null,
+      });
+      expect(basic).toStrictEqual(pick(full, BASIC_KEYS));
+    });
+
+    it.each([
+      [
+        "the run history is not configured",
+        () => {
+          history.state = "notConfigured";
+        },
+      ],
+      [
+        "the run history does not answer",
+        () => {
+          history.state = "unreachable";
+        },
+      ],
+      [
+        "the log of an archived failed run cannot be read",
+        () => {
+          history.archive(FAILED_REVIEW);
+          history.logsUnreachable = true;
+        },
+      ],
+    ])("gives the error of the full read when %s", async (_, arrange) => {
+      arrange();
+
+      const full = await read("review-my-app-f4il1");
+      const basic = await read("review-my-app-f4il1", "?view=basic");
+
+      expect(full.statusCode).toBeGreaterThanOrEqual(400);
+      expect(basic.statusCode).toBe(full.statusCode);
+      expect(basic.json()).toStrictEqual(full.json());
+    });
+
+    it("logs the cause of archive_unreachable under the request id of a basic read", async () => {
+      history.state = "unreachable";
+
+      const res = await read("review-my-app-f4il1", "?view=basic");
+
+      expect(logLineOf(logLines, res, "ECONNREFUSED")).toBeDefined();
+    });
+
+    it("gives the live copy of an ended Build run when the run history does not answer, and logs the fault", async () => {
+      cluster.add({
+        ...PORTAL_BUILD_WITH_CLONE,
+        stored: { resultUid: randomUUID(), recordUid: randomUUID() },
+      });
+      history.state = "unreachable";
+
+      const res = await read("build-my-app-main-q8w4e", "?view=basic");
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({ status: "Succeeded", commitSha: SHA });
+      expect(logLineOf(logLines, res, "failed; live copy used")).toBeDefined();
+    });
+
+    it("gives the full read for an empty view", async () => {
+      cluster.add(PORTAL_BUILD);
+
+      const byDefault = await read("build-my-app-main-q8w4e");
+      const empty = await read("build-my-app-main-q8w4e", "?view=");
+
+      expect(empty.statusCode).toBe(200);
+      expect(empty.body).toBe(byDefault.body);
+    });
+
+    it.each(["BASIC", "summary"])(
+      "gives 400 invalid_input for the view %j",
+      async (view) => {
+        cluster.add(PORTAL_BUILD);
+
+        const res = await read("build-my-app-main-q8w4e", `?view=${view}`);
+
+        expectInvalidInput(
+          res,
+          "The input is not valid. `view` must be one of: basic, full."
+        );
+      }
+    );
   });
 
   it("gives message null for a run with no condition message", async () => {

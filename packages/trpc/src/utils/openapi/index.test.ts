@@ -487,6 +487,53 @@ describe("generated document", () => {
     expect(run.properties.versions.anyOf).toEqual([expect.objectContaining({ type: "array" }), { type: "null" }]);
   });
 
+  it("states the view of the PipelineRun read: basic or full, default full", () => {
+    const view = parametersOf("/v1/pipelineruns/{name}").find(({ name }) => name === "view");
+
+    expect(view).toMatchObject({ in: "query", schema: { type: "string", enum: ["basic", "full"], default: "full" } });
+    expect(view?.required).toBeFalsy();
+  });
+
+  it("answers the PipelineRun read with the full object or PipelineRunBasic, each basic field required", () => {
+    const doc = generate();
+    const response = doc.paths?.["/v1/pipelineruns/{name}"]?.get?.responses?.["200"] as {
+      content: Record<string, { schema: { anyOf: Schema[] } }>;
+    };
+    const [full, basic] = response.content["application/json"].schema.anyOf;
+    const basicSchema = doc.components?.schemas?.PipelineRunBasic as {
+      properties: Record<string, Schema>;
+      required: string[];
+    };
+    const basicFields = [
+      "name",
+      "namespace",
+      "project",
+      "branch",
+      "changeNumber",
+      "type",
+      "deployment",
+      "environment",
+      "status",
+      "message",
+      "startTime",
+      "completionTime",
+      "commitSha",
+      "gitTag",
+      "rerunOf",
+      "portalUrl",
+      "failureCause",
+    ];
+
+    expect(Object.keys(full.properties as Schema)).toEqual(expect.arrayContaining(["tasks", "results", "origin"]));
+    expect(basic).toEqual({ $ref: "#/components/schemas/PipelineRunBasic" });
+    expect(Object.keys(basicSchema.properties)).toEqual(basicFields);
+    expect(basicSchema.required).toEqual(basicFields);
+    expect(basicSchema.properties.failureCause.anyOf).toEqual([
+      expect.objectContaining({ type: "object" }),
+      { type: "null" },
+    ]);
+  });
+
   it("requires contractVersion, a string, in the config answer", () => {
     const response = generate().paths?.["/v1/config"]?.get?.responses?.["200"] as {
       content: Record<string, { schema: { properties: Record<string, Schema>; required: string[] } }>;

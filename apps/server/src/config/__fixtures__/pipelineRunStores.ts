@@ -7,6 +7,7 @@ import {
   notConfiguredError,
 } from "@my-project/trpc";
 import { k8sApiError } from "@my-project/trpc/__mocks__/k8sApiError.js";
+import { matchesSelector } from "./labelSelector.js";
 
 /** Text that the fakes put into each error; no response may hold it. */
 export const INTERNAL = {
@@ -261,13 +262,15 @@ export class FakeCluster {
           throw k8sApiError(this.taskRunListStatus, INTERNAL.k8sBody);
         }
         const items = this.runs
-          .filter(
-            (run) =>
-              (run.namespace ?? "edp") === namespace &&
-              selector === `tekton.dev/pipelineRun=${run.name}`
-          )
+          .filter((run) => (run.namespace ?? "edp") === namespace)
           .flatMap((run) =>
             (run.taskRuns ?? []).map((taskRun) => taskRunObject(run, taskRun))
+          )
+          .filter((taskRun) =>
+            matchesSelector(
+              (taskRun.metadata as { labels: Record<string, string> }).labels,
+              selector
+            )
           );
         return { items, metadata: {} };
       }

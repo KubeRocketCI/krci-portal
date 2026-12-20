@@ -124,14 +124,19 @@ export async function listLiveCloneTaskRuns(
  * The TaskRuns that `run` owns. The label matches a name, and a TaskRun of a deleted run with the same name
  * stays until garbage collection removes it.
  */
-export async function listLiveTaskRuns(k8sClient: LiveStoreClient, run: PipelineRun): Promise<TaskRun[]> {
+export async function listLiveTaskRuns(
+  k8sClient: LiveStoreClient,
+  run: PipelineRun,
+  pipelineTask?: string
+): Promise<TaskRun[]> {
   const namespace = run.metadata.namespace ?? "";
+  const runSelector = `${taskRunLabels.parentPipelineRun}=${run.metadata.name}`;
   const taskRuns = await withAccess("TaskRuns", "list", namespace, () =>
     listCompleteOrThrow<TaskRun>(
       k8sClient,
       k8sTaskRunConfig,
       namespace,
-      `${taskRunLabels.parentPipelineRun}=${run.metadata.name}`
+      pipelineTask ? `${runSelector},${taskRunLabels.pipelineTask}=${pipelineTask}` : runSelector
     )
   );
   return taskRuns.filter((taskRun) => isOwnedByRun(taskRun, run));

@@ -241,6 +241,10 @@ _Avoid_: client, MCP client, IDE
 The namespace and the name that identify one PipelineRun.
 _Avoid_: run ID, run reference, result ID
 
+**Run view**:
+The detail level of a PipelineRun read: `full` (default) with Tasks, Steps and results, or `basic` with the identity, the status, the Git facts, the link and the failure cause of the run.
+_Avoid_: compact read, summary, projection, field mask
+
 **Change number**:
 The number that the Git server gives to a proposed change of a Project: a pull request number or a merge request number.
 _Avoid_: PR number, MR number, pull request ID, merge request IID

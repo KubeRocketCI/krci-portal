@@ -21,7 +21,7 @@ import {
   runQueryOf,
   type RunQuery,
 } from "./listQuery.js";
-import { annotationCommitOf, gitFactsOf, isBuildRun, type GitFacts } from "./gitFacts.js";
+import { gitFactsOf, isBuildRun, needsFetchedCommit, type GitFacts } from "./gitFacts.js";
 import { isOwnedByRun, listLiveCloneTaskRuns, listLiveRuns, type LiveStoreClient } from "./liveStore.js";
 import { mergeRuns } from "./merge.js";
 import { toPipelineRunObject, type Origin } from "./object.js";
@@ -99,7 +99,7 @@ async function readGitFacts(
     readLiveCommits(
       stores,
       namespace,
-      builds.filter((run) => !isHistoryPipelineRun(run) && annotationCommitOf(run) === null),
+      builds.filter((run) => !isHistoryPipelineRun(run) && needsFetchedCommit(run)),
       facts
     ),
     readArchivedFacts(stores, namespace, history, builds.filter(isHistoryPipelineRun), facts),
@@ -152,7 +152,7 @@ async function readArchivedFacts(
   if (!history || runs.length === 0) return;
   const { sources, faults } = await history.readGitSources(
     runs.map((run) => run.metadata.name),
-    new Set(runs.filter((run) => annotationCommitOf(run) === null).map((run) => run.metadata.name))
+    new Set(runs.filter(needsFetchedCommit).map((run) => run.metadata.name))
   );
   for (const run of runs) {
     const source = sources.get(run.metadata.name);
