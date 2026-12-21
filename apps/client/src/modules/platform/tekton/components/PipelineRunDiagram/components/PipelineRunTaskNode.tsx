@@ -5,7 +5,7 @@ import { Tooltip } from "@/core/components/ui/tooltip";
 import { StatusIcon } from "@/core/components/StatusIcon";
 import { getStepStatusIcon } from "@/k8s/api/groups/Tekton/TaskRun/utils/getStepStatusIcon";
 import { getPipelineTaskStatusDisplay } from "@/modules/platform/tekton/utils/getPipelineTaskStatusDisplay";
-import { humanize } from "@/core/utils/date-humanize";
+import { RunningDuration } from "@/core/components/RunningDuration";
 import { PipelineRunTaskNodeData } from "../hooks/usePipelineRunGraphData";
 import { getTaskRunStepStatus } from "@my-project/shared";
 import { getTaskDescription } from "../../../utils/getTaskDescription";
@@ -17,31 +17,12 @@ import { routePipelineRunDetails } from "@/modules/platform/tekton/pages/pipelin
 import { useClusterStore } from "@/k8s/store";
 import { useShallow } from "zustand/react/shallow";
 
-const getDuration = (data: PipelineRunTaskNodeData) => {
-  if (!data.taskRun?.status?.startTime) return null;
-
-  const startTime = new Date(data.taskRun.status.startTime).getTime();
-  const endTime = data.taskRun.status?.completionTime
-    ? new Date(data.taskRun.status.completionTime).getTime()
-    : new Date().getTime();
-
-  return humanize(endTime - startTime, {
-    language: "en-mini",
-    spacer: "",
-    delimiter: " ",
-    fallbacks: ["en"],
-    largest: 2,
-    round: true,
-    units: ["d", "h", "m", "s"],
-  });
-};
-
 /** Mounted only while the tooltip is open. A pending task reads its Task on mount. */
 const PipelineRunTaskNodeTooltipContent: React.FC<{ data: PipelineRunTaskNodeData }> = ({ data }) => {
   const { taskSpec } = usePipelineTaskSpec(data);
 
   const statusData = getPipelineTaskStatusDisplay(data);
-  const duration = getDuration(data);
+  const { startTime, completionTime } = data.taskRun?.status ?? {};
   const taskDescription = getTaskDescription(taskSpec, data.pipelineTask);
 
   return (
@@ -69,11 +50,13 @@ const PipelineRunTaskNodeTooltipContent: React.FC<{ data: PipelineRunTaskNodeDat
         </div>
       )}
 
-      {duration && (
+      {startTime && (
         <div className="flex items-center gap-2">
           <Timer className="text-muted-foreground size-3.5" />
           <span className="text-background/80 text-xs">Duration:</span>
-          <span className="text-xs font-medium">{duration}</span>
+          <span className="text-xs font-medium">
+            <RunningDuration startTime={startTime} endTime={completionTime} />
+          </span>
         </div>
       )}
 

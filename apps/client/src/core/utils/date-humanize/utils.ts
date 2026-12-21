@@ -76,7 +76,8 @@ export function formatDuration(startTime?: string, endTime?: string): string | n
 
   try {
     const start = new Date(startTime).getTime();
-    const end = endTime ? new Date(endTime).getTime() : Date.now();
+    // The browser clock can be behind the cluster clock.
+    const end = endTime ? new Date(endTime).getTime() : Math.max(Date.now(), start);
     const duration = end - start;
 
     return humanize(duration, HUMANIZE_DURATION_OPTIONS);

@@ -1,7 +1,7 @@
 import { useTabs } from "./hooks/useTabs";
 import { TaskRunProps } from "./types";
 import { taskRunLabels } from "@my-project/shared";
-import { humanize } from "@/core/utils/date-humanize";
+import { RunningDuration } from "@/core/components/RunningDuration";
 import { useTabsContext } from "@/core/providers/Tabs/hooks";
 import { Tabs } from "@/core/providers/Tabs/components/Tabs";
 import { Card } from "@/core/components/ui/card";
@@ -20,29 +20,6 @@ export const TaskRun = ({ pipelineRunTaskData }: TaskRunProps) => {
 
   const completionTime = run?.status?.completionTime || "";
   const startTime = run?.status?.startTime || "";
-
-  const duration =
-    startTime && completionTime
-      ? humanize(new Date(completionTime).getTime() - new Date(startTime).getTime(), {
-          language: "en-mini",
-          spacer: "",
-          delimiter: " ",
-          fallbacks: ["en"],
-          largest: 2,
-          round: true,
-          units: ["d", "h", "m", "s"],
-        })
-      : startTime
-        ? humanize(new Date().getTime() - new Date(startTime).getTime(), {
-            language: "en-mini",
-            spacer: "",
-            delimiter: " ",
-            fallbacks: ["en"],
-            largest: 2,
-            round: true,
-            units: ["d", "h", "m", "s"],
-          })
-        : null;
 
   const startedAt = startTime
     ? new Date(startTime).toLocaleString("en-US", {
@@ -85,10 +62,12 @@ export const TaskRun = ({ pipelineRunTaskData }: TaskRunProps) => {
               <span className="text-muted-foreground text-sm">Started: {startedAt}</span>
             </div>
           )}
-          {duration && (
+          {startTime && (
             <div className="flex items-center gap-2">
               <Timer className="text-muted-foreground size-3.5" />
-              <span className="text-muted-foreground text-sm">Duration: {duration}</span>
+              <span className="text-muted-foreground text-sm">
+                Duration: <RunningDuration startTime={startTime} endTime={completionTime} />
+              </span>
             </div>
           )}
         </div>
