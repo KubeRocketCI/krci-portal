@@ -1,10 +1,11 @@
 import CodeEditor from "@/core/components/CodeEditor";
 import { StatusIcon } from "@/core/components/StatusIcon";
 import { Badge } from "@/core/components/ui/badge";
-import { TaskRun, getTaskRunStepStatus } from "@my-project/shared";
+import { TaskRun, getTaskRunStepStartedAt, getTaskRunStepStatus } from "@my-project/shared";
 import { getStepStatusIcon } from "@/k8s/api/groups/Tekton/TaskRun/utils/getStepStatusIcon";
 import { capitalizeFirstLetter } from "@/core/utils/format/capitalizeFirstLetter";
-import { formatDuration, formatTimestamp } from "@/core/utils/date-humanize";
+import { RunningDuration } from "@/core/components/RunningDuration";
+import { formatTimestamp } from "@/core/utils/date-humanize";
 import React from "react";
 import { ScrollText, FileText, Clock, Timer, Terminal, Circle } from "lucide-react";
 import { TabContent } from "../../TabContent";
@@ -37,15 +38,14 @@ export function useUnifiedStepTabs({
   const namespace = pipelineRun?.metadata?.namespace || "";
   const taskRunName = taskRun?.metadata?.name || "";
   const completionTime = pipelineRun?.status?.completionTime;
+  const taskRunCompletionTime = taskRun?.status?.completionTime;
+  const startTime = getTaskRunStepStartedAt(taskRun?.status?.steps, stepName);
 
   return React.useMemo(() => {
     const taskRunStepStatus = getTaskRunStepStatus(step);
     const stepStatusIcon = step ? getStepStatusIcon(step) : { component: Circle, color: "#94a3b8", isSpinning: false };
 
-    const startTime = taskRunStepStatus.startedAt;
-    const finishedAt = taskRunStepStatus.finishedAt;
-    const startedAt = startTime ? formatTimestamp(startTime) : null;
-    const duration = startTime ? formatDuration(startTime, finishedAt || undefined) : null;
+    const endTime = taskRunStepStatus.finishedAt || taskRunCompletionTime;
     const exitCode =
       step && "terminated" in step ? (step as { terminated?: { exitCode?: number } }).terminated?.exitCode : undefined;
     const reason = capitalizeFirstLetter(taskRunStepStatus.reason || taskRunStepStatus.status || "unknown");
@@ -118,20 +118,18 @@ export function useUnifiedStepTabs({
                   {reason}
                 </Badge>
               </div>
-              {!isPending && (startedAt || duration || exitCode !== undefined) && (
+              {!isPending && (
                 <div className="flex items-center gap-6">
-                  {startedAt && (
-                    <div className="flex items-center gap-2">
-                      <Clock className="text-muted-foreground size-3.5" />
-                      <span className="text-muted-foreground text-sm">Started: {startedAt}</span>
-                    </div>
-                  )}
-                  {duration && (
-                    <div className="flex items-center gap-2">
-                      <Timer className="text-muted-foreground size-3.5" />
-                      <span className="text-muted-foreground text-sm">Duration: {duration}</span>
-                    </div>
-                  )}
+                  <div className="flex items-center gap-2">
+                    <Clock className="text-muted-foreground size-3.5" />
+                    <span className="text-muted-foreground text-sm">Started: {formatTimestamp(startTime)}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Timer className="text-muted-foreground size-3.5" />
+                    <span className="text-muted-foreground text-sm">
+                      Duration: <RunningDuration startTime={startTime} endTime={endTime} />
+                    </span>
+                  </div>
                   {exitCode !== undefined && (
                     <div className="flex items-center gap-2">
                       <Terminal className="text-muted-foreground size-3.5" />
@@ -146,5 +144,17 @@ export function useUnifiedStepTabs({
         ),
       },
     ];
-  }, [details, step, stepName, taskName, taskRunName, namespace, source, resultUid, completionTime]);
+  }, [
+    details,
+    step,
+    startTime,
+    stepName,
+    taskName,
+    taskRunName,
+    taskRunCompletionTime,
+    namespace,
+    source,
+    resultUid,
+    completionTime,
+  ]);
 }

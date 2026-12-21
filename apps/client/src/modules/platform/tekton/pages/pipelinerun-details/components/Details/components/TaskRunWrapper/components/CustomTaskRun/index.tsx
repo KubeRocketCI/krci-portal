@@ -2,7 +2,7 @@ import { useResourceCRUDMutation } from "@/k8s/api/hooks/useResourceCRUDMutation
 import { useDialogContext } from "@/core/providers/Dialog/hooks";
 import { Tabs } from "@/core/providers/Tabs/components/Tabs";
 import { useTabsContext } from "@/core/providers/Tabs/hooks";
-import { humanize } from "@/core/utils/date-humanize";
+import { RunningDuration } from "@/core/components/RunningDuration";
 import {
   ApprovalTask,
   ApprovalTaskAction,
@@ -61,20 +61,6 @@ export const CustomTaskRun = ({ pipelineRunTaskData }: CustomTaskRunProps) => {
 
   const completionTime = customTaskRun?.status?.completionTime || "";
   const startTime = customTaskRun?.status?.startTime || "";
-
-  const endTime = completionTime || new Date().toISOString();
-
-  const duration = startTime
-    ? humanize(new Date(endTime).getTime() - new Date(startTime).getTime(), {
-        language: "en-mini",
-        spacer: "",
-        delimiter: " ",
-        fallbacks: ["en"],
-        largest: 2,
-        round: true,
-        units: ["d", "h", "m", "s"],
-      })
-    : null;
 
   const startedAt = startTime
     ? new Date(startTime).toLocaleString("en-US", {
@@ -200,10 +186,12 @@ export const CustomTaskRun = ({ pipelineRunTaskData }: CustomTaskRunProps) => {
               <span className="text-muted-foreground text-sm">Started: {startedAt}</span>
             </div>
           )}
-          {duration && (
+          {startTime && (
             <div className="flex items-center gap-2">
               <Timer className="text-muted-foreground size-3.5" />
-              <span className="text-muted-foreground text-sm">Duration: {duration}</span>
+              <span className="text-muted-foreground text-sm">
+                Duration: <RunningDuration startTime={startTime} endTime={completionTime} />
+              </span>
             </div>
           )}
         </div>

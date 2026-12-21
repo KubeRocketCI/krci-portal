@@ -1,6 +1,6 @@
 import { StatusIcon } from "@/core/components/StatusIcon";
 import { getStepStatusIcon } from "@/k8s/api/groups/Tekton/TaskRun/utils/getStepStatusIcon";
-import { approvalTaskAction, getTaskRunStepStatus } from "@my-project/shared";
+import { approvalTaskAction, getTaskRunStepStartedAt, getTaskRunStepStatus } from "@my-project/shared";
 import { PipelineRunTaskData } from "@/modules/platform/tekton/pages/pipelinerun-details/hooks/types";
 import { canHaveSteps } from "@/modules/platform/tekton/pages/pipelinerun-details/hooks/utils";
 import {
@@ -9,7 +9,7 @@ import {
 } from "@/modules/platform/tekton/pages/pipelinerun-details/hooks/usePipelineTaskSpec";
 import React from "react";
 import { cn } from "@/core/utils/classname";
-import { formatDuration } from "@/core/utils/date-humanize";
+import { RunningDuration } from "@/core/components/RunningDuration";
 import { approvalTaskBackground, updateUnexecutedSteps } from "./utils";
 import { getPipelineTaskStatusDisplay } from "@/modules/platform/tekton/utils/getPipelineTaskStatusDisplay";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -37,11 +37,6 @@ export function MenuAccordionView({
 
   const isExpanded = queryParamTaskRun === taskRunName;
   const isTaskActive = queryParamTaskRun === taskRunName && !queryParamStep;
-
-  const taskDuration = React.useMemo(() => {
-    if (!taskRun?.status?.startTime) return null;
-    return formatDuration(taskRun.status.startTime, taskRun.status.completionTime);
-  }, [taskRun?.status?.startTime, taskRun?.status?.completionTime]);
 
   const handleTaskClick = React.useCallback(() => {
     onNavigate(taskRunName);
@@ -81,7 +76,11 @@ export function MenuAccordionView({
           <span className="text-foreground truncate text-sm">{taskRunName}</span>
         </div>
         <div className="flex flex-shrink-0 items-center gap-2">
-          {taskDuration && <span className="text-muted-foreground text-xs">{taskDuration}</span>}
+          {taskRun?.status?.startTime && (
+            <span className="text-muted-foreground text-xs">
+              <RunningDuration startTime={taskRun.status.startTime} endTime={taskRun.status.completionTime} />
+            </span>
+          )}
           {hasSteps &&
             (isExpanded ? (
               <ChevronDown className="text-muted-foreground size-4" />
@@ -116,12 +115,6 @@ function MenuAccordionSteps({ pipelineRunTaskData, taskRunName, queryParamStep, 
 
   const taskSteps = updateUnexecutedSteps(pipelineRunTaskData.taskRun?.status?.steps ?? taskSpec?.steps);
 
-  const getStepDuration = (step: Parameters<typeof getTaskRunStepStatus>[0]) => {
-    const stepStatus = getTaskRunStepStatus(step);
-    if (!stepStatus.startedAt) return null;
-    return formatDuration(stepStatus.startedAt, stepStatus.finishedAt || undefined);
-  };
-
   if (taskSteps.length === 0) {
     if (!isLoading && !isUnavailable) return null;
 
@@ -139,7 +132,7 @@ function MenuAccordionSteps({ pipelineRunTaskData, taskRunName, queryParamStep, 
         const stepStatus = getTaskRunStepStatus(step);
         const stepStatusIcon = getStepStatusIcon(step);
         const isStepActive = queryParamStep === taskRunStepName;
-        const stepDuration = getStepDuration(step);
+        const stepStartedAt = getTaskRunStepStartedAt(taskSteps, taskRunStepName);
 
         return (
           <button
@@ -161,7 +154,14 @@ function MenuAccordionSteps({ pipelineRunTaskData, taskRunName, queryParamStep, 
               />
               <span className="text-foreground truncate text-xs">{taskRunStepName}</span>
             </div>
-            {stepDuration && <span className="text-muted-foreground flex-shrink-0 text-xs">{stepDuration}</span>}
+            {stepStartedAt && (
+              <span className="text-muted-foreground flex-shrink-0 text-xs">
+                <RunningDuration
+                  startTime={stepStartedAt}
+                  endTime={stepStatus.finishedAt || pipelineRunTaskData.taskRun?.status?.completionTime}
+                />
+              </span>
+            )}
           </button>
         );
       })}

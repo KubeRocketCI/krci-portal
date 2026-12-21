@@ -6,7 +6,8 @@ import { Badge } from "@/core/components/ui/badge";
 import { DropdownMenu, DropdownMenuTrigger } from "@/core/components/ui/dropdown-menu";
 import { Button } from "@/core/components/ui/button";
 import { useTabsContext } from "@/core/providers/Tabs/hooks";
-import { formatDuration, formatTimestamp } from "@/core/utils/date-humanize";
+import { RunningDuration } from "@/core/components/RunningDuration";
+import { formatTimestamp } from "@/core/utils/date-humanize";
 import { useCodebaseBranchWatchItem } from "@/k8s/api/groups/KRCI/CodebaseBranch";
 import { getPipelineRunStatusDisplay } from "@/k8s/api/groups/Tekton/PipelineRun/utils";
 import {
@@ -99,10 +100,6 @@ function HeaderMetadata() {
   const pipelineName = pipelineRun.metadata?.labels?.[pipelineRunLabels.pipeline];
 
   const startedAt = pipelineRunStatus.startTime ? formatTimestamp(pipelineRunStatus.startTime) : null;
-
-  const activeDuration = pipelineRunStatus.startTime
-    ? formatDuration(pipelineRunStatus.startTime, pipelineRunStatus.completionTime)
-    : null;
 
   return (
     <div className="flex flex-col gap-2">
@@ -229,11 +226,13 @@ function HeaderMetadata() {
           </div>
         )}
 
-        {activeDuration && (
+        {pipelineRunStatus.startTime && (
           <div className="flex items-center gap-2">
             <Timer className="text-muted-foreground size-4" />
             <span className="text-muted-foreground text-sm">Duration:</span>
-            <span className="text-foreground text-sm">{activeDuration}</span>
+            <span className="text-foreground text-sm">
+              <RunningDuration startTime={pipelineRunStatus.startTime} endTime={pipelineRunStatus.completionTime} />
+            </span>
           </div>
         )}
       </div>

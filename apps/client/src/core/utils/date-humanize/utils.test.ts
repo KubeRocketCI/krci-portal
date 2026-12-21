@@ -107,6 +107,10 @@ describe("formatDuration", () => {
     expect(result).toMatch(/2h/);
   });
 
+  test("returns '0s' for a start in the future when endTime is not provided", () => {
+    expect(formatDuration("2024-01-15T12:00:30Z")).toBe("0s");
+  });
+
   test("returns null for undefined startTime", () => {
     expect(formatDuration(undefined)).toBeNull();
   });
