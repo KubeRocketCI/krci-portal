@@ -149,6 +149,16 @@ Use the `!` suffix after the type for breaking changes (e.g. `feat!: change API`
 * Aim for high test coverage
 * Write integration tests for complex features
 
+### Agent skills
+
+* Skills live in `.claude/skills/<name>/SKILL.md`, agents in `.claude/agents/`
+* Name an exact symbol or path only for an entry point that is hard to find, the subject of a trap, an exemplar (at most 3) or a command
+* One fact has one home: not in two skills, not in a skill and `CLAUDE.md`
+* State what the code does today, with no history
+* Cite a repo path root-relative in a code span, leave out line numbers
+* Before a release, or after a larger refactor, run `/doctor prompt-audit .claude/skills` in a Claude Code session and correct what it reports
+* After a change run `claude plugin validate .claude --strict`: CI does not run it
+
 ### Code Quality
 
 * Run `pnpm lint` to check for linting errors
