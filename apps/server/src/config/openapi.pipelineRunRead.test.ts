@@ -122,6 +122,7 @@ const REVIEW_RUN_IN_PROGRESS: RunFixture = {
           terminated: {
             exitCode: 0,
             reason: "Completed",
+            containerID: "containerd://clone",
             startedAt: "2026-12-10T10:00:08Z",
             finishedAt: "2026-12-10T10:00:19Z",
           },
@@ -186,6 +187,7 @@ const PORTAL_BUILD: RunFixture = {
           terminated: {
             exitCode: 0,
             reason: "Completed",
+            containerID: "containerd://compile",
             startedAt: "2026-12-10T09:00:05Z",
             finishedAt: "2026-12-10T09:02:59Z",
           },
@@ -318,7 +320,7 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
                 name: "compile",
                 status: "Running",
                 exitCode: null,
-                startTime: "2026-12-10T10:00:25Z",
+                startTime: null,
                 completionTime: null,
               },
               {
@@ -334,6 +336,72 @@ describe("GET /rest/v1/pipelineruns/:name", () => {
         failureCause: null,
       })
     );
+  });
+
+  it("gives the time at which a Step starts to work, not its container start", async () => {
+    const containerStart = "2026-12-10T10:00:25Z";
+    const install = {
+      name: "install",
+      terminated: {
+        exitCode: 0,
+        reason: "Completed",
+        containerID: "containerd://install",
+        startedAt: "2026-12-10T10:00:26Z",
+        finishedAt: "2026-12-10T10:01:00Z",
+      },
+    };
+    const stopped = (name: string) => ({
+      name,
+      imageID: "docker.io/library/node@sha256:abc123",
+      terminated: {
+        exitCode: 1,
+        reason: "TaskRunCancelled",
+        startedAt: containerStart,
+        finishedAt: "2026-12-10T10:02:00Z",
+      },
+    });
+    cluster.add({
+      ...REVIEW_RUN_IN_PROGRESS,
+      namespace: "edp",
+      taskRuns: [
+        {
+          name: "review-my-app-x7k2p-build",
+          pipelineTask: "build",
+          steps: [
+            install,
+            { name: "compile", running: { startedAt: containerStart } },
+            { name: "push", running: { startedAt: containerStart } },
+          ],
+        },
+        {
+          name: "review-my-app-x7k2p-test",
+          pipelineTask: "test",
+          steps: [install, stopped("unit"), stopped("report")],
+        },
+      ],
+    });
+
+    const res = await read("review-my-app-x7k2p");
+
+    const { tasks } = res.json<{
+      tasks: { steps: { name: string; startTime: string | null }[] }[];
+    }>();
+    expect(
+      tasks.map(({ steps }) =>
+        steps.map(({ name, startTime }) => [name, startTime])
+      )
+    ).toEqual([
+      [
+        ["install", "2026-12-10T10:00:26Z"],
+        ["compile", "2026-12-10T10:01:00Z"],
+        ["push", null],
+      ],
+      [
+        ["install", "2026-12-10T10:00:26Z"],
+        ["unit", "2026-12-10T10:01:00Z"],
+        ["report", null],
+      ],
+    ]);
   });
 
   it("reads the run of the default namespace when the request has no namespace", async () => {

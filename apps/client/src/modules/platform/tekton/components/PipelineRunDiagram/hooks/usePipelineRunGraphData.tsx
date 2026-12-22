@@ -22,6 +22,7 @@ export interface PipelineRunTaskNodeData extends Record<string, unknown> {
   taskRun?: TaskRun;
   approvalTask?: ApprovalTask;
   run?: TaskRun | CustomRun;
+  isWaiting?: boolean;
   taskSpec?: TaskSpec;
   pendingTaskRef?: NamespacedTaskRef;
   pipelineTask: PipelineTask;
@@ -102,6 +103,7 @@ export const usePipelineRunGraphData = (
             taskRun: taskData?.taskRun,
             approvalTask: taskData?.approvalTask,
             run: taskData?.run,
+            isWaiting: taskData?.isWaiting,
             taskSpec: taskData?.taskSpec,
             pendingTaskRef: taskData?.pendingTaskRef,
             pipelineTask: task,

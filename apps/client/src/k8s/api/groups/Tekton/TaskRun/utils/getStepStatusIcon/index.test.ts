@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { getStepStatusIcon } from "./index";
 import { taskRunStepStatusReason } from "@my-project/shared";
 import { STATUS_COLOR } from "@/k8s/constants/colors";
-import { CircleCheck, CircleX, LoaderCircle, ShieldQuestion, SquareDashedIcon } from "lucide-react";
+import { CircleCheck, CircleX, Clock, LoaderCircle, ShieldQuestion } from "lucide-react";
 import type { TaskRunStepState } from "@my-project/shared";
 
 describe("getStepStatusIcon", () => {
@@ -34,7 +34,7 @@ describe("getStepStatusIcon", () => {
 
     const result = getStepStatusIcon(step);
 
-    expect(result.component).toBe(SquareDashedIcon);
+    expect(result.component).toBe(Clock);
     expect(result.color).toBe(STATUS_COLOR.UNKNOWN);
   });
 

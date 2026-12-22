@@ -10,7 +10,6 @@ describe("getTaskRunStepStatus", () => {
       statusObject: undefined,
       status: "running",
       reason: "Unknown",
-      startedAt: "2025-01-01T00:00:00Z",
       finishedAt: "",
     });
   });
@@ -27,7 +26,6 @@ describe("getTaskRunStepStatus", () => {
       statusObject: step.terminated,
       status: "terminated",
       reason: "Completed",
-      startedAt: "2025-01-01T00:00:00Z",
       finishedAt: "2025-01-01T00:01:00Z",
     });
   });
@@ -40,7 +38,6 @@ describe("getTaskRunStepStatus", () => {
       statusObject: step.waiting,
       status: "waiting",
       reason: "Completed",
-      startedAt: "",
       finishedAt: "",
     });
   });
@@ -50,7 +47,6 @@ describe("getTaskRunStepStatus", () => {
       statusObject: undefined,
       status: "Unknown",
       reason: "Unknown",
-      startedAt: "",
       finishedAt: "",
     });
   });
@@ -60,7 +56,6 @@ describe("getTaskRunStepStatus", () => {
       statusObject: undefined,
       status: "Unknown",
       reason: "Unknown",
-      startedAt: "",
       finishedAt: "",
     });
   });

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { Circle, CircleCheck, Clock } from "lucide-react";
 import { ApprovalTask } from "@my-project/shared";
+import { STATUS_COLOR } from "@/k8s/constants/colors";
 import { getPipelineTaskStatusDisplay } from "./getPipelineTaskStatusDisplay";
 
 const approval = (action: string) => ({ spec: { action } }) as unknown as ApprovalTask;
@@ -17,6 +18,14 @@ describe("getPipelineTaskStatusDisplay", () => {
     expect(getPipelineTaskStatusDisplay({ run: run("True", "Succeeded") })).toMatchObject({
       component: CircleCheck,
       label: "Succeeded",
+    });
+  });
+
+  test("a task that waits for its turn reads Waiting", () => {
+    expect(getPipelineTaskStatusDisplay({ isWaiting: true })).toEqual({
+      component: Clock,
+      color: STATUS_COLOR.UNKNOWN,
+      label: "Waiting",
     });
   });
 

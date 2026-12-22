@@ -3,7 +3,7 @@ import {
   getPipelineRunStatus,
   getStageNameOfResource,
   getTaskRunStatus,
-  getTaskRunStepStatus,
+  getTaskRunStepStartedAt,
   PIPELINE_RUN_NO_MESSAGE,
   pipelineRunLabels,
   taskRunLabels,
@@ -106,6 +106,7 @@ export function toTasks(run: PipelineRun, taskRuns: TaskRun[]): TaskEntry[] {
 
 function toTask(taskRun: TaskRun): PipelineRunTaskObject {
   const retriesStatus: unknown = taskRun.status?.retriesStatus;
+  const steps = taskRun.status?.steps ?? [];
   return {
     name: taskRun.metadata.labels?.[taskRunLabels.pipelineTask] || taskRun.metadata.name,
     status: taskRunStatusOf(taskRun),
@@ -113,15 +114,12 @@ function toTask(taskRun: TaskRun): PipelineRunTaskObject {
     startTime: taskRun.status?.startTime ?? null,
     completionTime: taskRun.status?.completionTime ?? null,
     retries: Array.isArray(retriesStatus) ? retriesStatus.length : 0,
-    steps: (taskRun.status?.steps ?? []).map((step): PipelineRunStepObject => {
-      const { startedAt, finishedAt } = getTaskRunStepStatus(step);
-      return {
-        name: step.name ?? "",
-        status: stepStatusOf(step),
-        exitCode: step.terminated?.exitCode ?? null,
-        startTime: startedAt || null,
-        completionTime: finishedAt || null,
-      };
-    }),
+    steps: steps.map((step): PipelineRunStepObject => ({
+      name: step.name ?? "",
+      status: stepStatusOf(step),
+      exitCode: step.terminated?.exitCode ?? null,
+      startTime: getTaskRunStepStartedAt(steps, step.name) || null,
+      completionTime: step.terminated?.finishedAt || null,
+    })),
   };
 }

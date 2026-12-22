@@ -89,6 +89,8 @@ export const buildPipelineRunTasksByNameMap = (params: {
   childReferences?: PipelineRunChildReference[];
   /** Namespace of a live PipelineRun. Without it, no task gets a `pendingTaskRef`. */
   liveNamespace?: string;
+  isInProgress?: boolean;
+  skippedTasks?: { name: string }[];
 }): Map<string, PipelineRunTaskData> => {
   const { allPipelineTasks, taskRuns, approvalTasks, customRuns = [], childReferences, liveNamespace } = params;
 
@@ -101,6 +103,7 @@ export const buildPipelineRunTasksByNameMap = (params: {
     (customRun) => customRun.metadata?.labels?.[customRunLabels.pipelineTask]
   );
   const taskRunIndex = buildTaskRunIndex(taskRuns, childReferences);
+  const skippedTaskNames = new Set(params.skippedTasks?.map(({ name }) => name));
 
   const result = new Map<string, PipelineRunTaskData>();
 
@@ -109,6 +112,7 @@ export const buildPipelineRunTasksByNameMap = (params: {
 
     const taskRun = findTaskRunForPipelineTask(taskRunIndex, pipelineTask.name);
     const run = taskRun ?? customRunByPipelineTask.get(pipelineTask.name);
+    const approvalTask = approvalTaskByPipelineTask.get(pipelineTask.name);
     const taskSpec: TaskSpec | undefined = taskRun?.status?.taskSpec ?? pipelineTask.taskSpec;
     const pendingTaskName = !run && !taskSpec ? getNamespacedTaskRefName(pipelineTask.taskRef) : undefined;
 
@@ -118,8 +122,9 @@ export const buildPipelineRunTasksByNameMap = (params: {
       pendingTaskRef:
         liveNamespace && pendingTaskName ? { namespace: liveNamespace, name: pendingTaskName } : undefined,
       taskRun,
-      approvalTask: approvalTaskByPipelineTask.get(pipelineTask.name),
+      approvalTask,
       run,
+      isWaiting: !!params.isInProgress && !run && !approvalTask && !skippedTaskNames.has(pipelineTask.name),
     });
   }
 

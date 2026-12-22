@@ -115,7 +115,10 @@ export const pipelineRunStepSchema = z.object({
     "A Step that did not run after an earlier failure is `Cancelled`; its exit code can be 1."
   ),
   exitCode: z.number().int().nullable(),
-  startTime: time,
+  startTime: time.describe(
+    "The time at which the Step starts to work, not the start of its container. Null for a Step that waits and for " +
+      "a Step that an earlier failure or a stop kept from running."
+  ),
   completionTime: time,
 });
 

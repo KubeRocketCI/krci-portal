@@ -6,7 +6,7 @@ import {
   taskRunStepStatusFieldName,
   taskRunStepStatusReason,
 } from "@my-project/shared";
-import { CircleCheck, CircleX, LoaderCircle, ShieldQuestion, SquareDashedIcon } from "lucide-react";
+import { CircleCheck, CircleX, Clock, LoaderCircle, ShieldQuestion } from "lucide-react";
 
 export const getStepStatusIcon = (step: TaskRunStepState): K8sResourceStatusIcon => {
   const status = getTaskRunStepStatus(step);
@@ -27,7 +27,7 @@ export const getStepStatusIcon = (step: TaskRunStepState): K8sResourceStatusIcon
       };
     case taskRunStepStatusFieldName.waiting:
       return {
-        component: SquareDashedIcon,
+        component: Clock,
         color: STATUS_COLOR.UNKNOWN,
       };
     case taskRunStepStatusFieldName.terminated:

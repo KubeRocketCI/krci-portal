@@ -9,7 +9,8 @@ import { ArrowRight, GitCommit } from "lucide-react";
 import { LoadingState } from "@/modules/platform/overview/components/LoadingState";
 import { DashboardCard } from "@/modules/platform/overview/components/DashboardCard";
 import { useShallow } from "zustand/react/shallow";
-import { formatDuration, formatRelativeTime } from "@/core/utils/date-humanize";
+import { RunningDuration } from "@/core/components/RunningDuration";
+import { formatRelativeTime } from "@/core/utils/date-humanize";
 import { getStatusDisplay } from "../../utils/pipelineRunStatusDisplay";
 
 const MAX_VISIBLE_RUNS = 6;
@@ -63,7 +64,7 @@ export function RecentPipelineActivity() {
               {recentRuns.map((run) => {
                 const statusDisplay = getStatusDisplay(run);
                 const StatusIcon = statusDisplay.icon;
-                const duration = formatDuration(run.status?.startTime, run.status?.completionTime) ?? "-";
+                const { startTime, completionTime } = run.status ?? {};
                 const started = formatRelativeTime(run.metadata.creationTimestamp);
 
                 return (
@@ -86,7 +87,9 @@ export function RecentPipelineActivity() {
                       </div>
                     </td>
                     <td className="px-3 py-2.5 text-center">
-                      <span className="text-muted-foreground font-mono text-sm">{duration}</span>
+                      <span className="text-muted-foreground font-mono text-sm">
+                        {startTime ? <RunningDuration startTime={startTime} endTime={completionTime} /> : "-"}
+                      </span>
                     </td>
                     <td className="px-3 py-2.5 text-right">
                       <span className="text-muted-foreground text-sm">{started}</span>

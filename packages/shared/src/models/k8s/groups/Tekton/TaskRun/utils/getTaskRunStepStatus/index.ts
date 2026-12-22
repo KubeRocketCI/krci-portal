@@ -7,7 +7,6 @@ export const getTaskRunStepStatus = (
   statusObject: TaskRunStepState["terminated"] | TaskRunStepState["waiting"];
   status: TaskRunStepStatus | "Unknown";
   reason: TaskRunStepReason | "Unknown";
-  startedAt: string;
   finishedAt: string;
 } => {
   const statusObject = step?.[taskRunStepStatusFieldName.running]
@@ -26,7 +25,6 @@ export const getTaskRunStepStatus = (
     statusObject,
     status,
     reason: statusObject?.reason || "Unknown",
-    startedAt: step?.terminated?.startedAt || step?.running?.startedAt || "",
     finishedAt: step?.terminated?.finishedAt || "",
   };
 };

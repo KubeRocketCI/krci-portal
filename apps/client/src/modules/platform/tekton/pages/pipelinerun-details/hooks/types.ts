@@ -15,4 +15,5 @@ export type PipelineRunTaskData = {
   approvalTask: ApprovalTask | undefined;
   /** The run that represents the task: its TaskRun, else its CustomRun. */
   run: TaskRun | CustomRun | undefined;
+  isWaiting: boolean;
 };

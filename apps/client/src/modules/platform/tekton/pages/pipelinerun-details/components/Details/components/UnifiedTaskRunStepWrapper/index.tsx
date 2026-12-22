@@ -18,6 +18,7 @@ export function UnifiedTaskRunStepWrapper({ pipelineRunTaskData, stepName }: Uni
   const { taskSpec } = usePipelineTaskSpec(pipelineRunTaskData);
   const tabs = useUnifiedStepTabs({
     taskRun: pipelineRunTaskData?.taskRun,
+    isWaiting: pipelineRunTaskData?.isWaiting,
     stepName: stepName,
     taskSpec,
     taskName: getTaskName(pipelineRunTaskData?.pipelineRunTask),
