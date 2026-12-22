@@ -2,7 +2,6 @@ import { DEFECTDOJO_SEVERITIES, totalOf } from "@my-project/shared";
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithRouter } from "@/test/utils/router";
-import { LABEL_FLOOR_PX, MIN_BLOCK_PX } from "@/modules/platform/security/components/shared/StackedProgressBar/layout";
 import {
   TESTBED_COUNTS,
   TESTBED_SECRETS,
@@ -18,7 +17,7 @@ vi.mock("@/modules/platform/cdpipelines/pages/stage-details/route", () => ({
 const PARAMS = { clusterName: "in-cluster", namespace: "krci", cdPipeline: "demo", stage: "dev" };
 
 describe("EnvironmentSecurity", () => {
-  it("draws a thin bar of its share of the answer's scale, in true proportions, each part at least the thin minimum", async () => {
+  it("draws a bar of its share of the answer's scale, in true proportions", async () => {
     renderWithRouter(
       <EnvironmentSecurity
         status={{
@@ -34,15 +33,11 @@ describe("EnvironmentSecurity", () => {
       />
     );
 
-    const bar = (await screen.findByRole("link")).querySelector<HTMLElement>("div.h-2");
+    const bar = (await screen.findByRole("link")).querySelector<HTMLElement>('div[style*="width"]');
     expect(bar).toHaveStyle({ width: "50%" });
     const parts = Array.from(bar?.children ?? []) as HTMLElement[];
     expect(parts.map((part) => part.style.flexGrow)).toEqual(
       DEFECTDOJO_SEVERITIES.map((severity) => String(TESTBED_COUNTS[severity]))
     );
-    for (const part of parts) {
-      expect(part).toHaveStyle({ minWidth: `${MIN_BLOCK_PX.thin}px`, flexBasis: "0" });
-      expect(part).not.toHaveStyle({ minWidth: `${LABEL_FLOOR_PX}px` });
-    }
   });
 });

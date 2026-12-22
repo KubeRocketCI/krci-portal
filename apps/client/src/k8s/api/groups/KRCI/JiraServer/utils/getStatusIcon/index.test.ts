@@ -5,92 +5,20 @@ import { STATUS_COLOR } from "@/k8s/constants/colors";
 import { CircleCheck, CircleX, ShieldQuestion } from "lucide-react";
 import type { JiraServer } from "@my-project/shared";
 
+const unknown = { component: ShieldQuestion, color: STATUS_COLOR.UNKNOWN };
+
 describe("getJiraServerStatusIcon", () => {
   test("returns unknown icon for undefined jiraServer", () => {
-    const result = getJiraServerStatusIcon(undefined);
-
-    expect(result.component).toBe(ShieldQuestion);
-    expect(result.color).toBe(STATUS_COLOR.UNKNOWN);
+    expect(getJiraServerStatusIcon(undefined)).toEqual(unknown);
   });
 
-  test("returns success icon for finished status", () => {
-    const jiraServer: JiraServer = {
-      apiVersion: "v2.edp.epam.com/v1",
-      kind: "JiraServer",
-      metadata: {
-        name: "test-jira",
-        uid: "test-uid-1",
-        creationTimestamp: "2024-01-01T00:00:00Z",
-      },
-      spec: {
-        apiUrl: "https://jira.example.com",
-        credentialName: "jira-creds",
-        rootUrl: "https://jira.example.com",
-      },
-      status: {
-        status: jiraServerStatus.finished,
-        available: true,
-        last_time_updated: "2024-01-01T00:00:00Z",
-      },
-    };
+  test.each([
+    [jiraServerStatus.finished, { component: CircleCheck, color: STATUS_COLOR.SUCCESS }],
+    [jiraServerStatus.error, { component: CircleX, color: STATUS_COLOR.ERROR }],
+    ["unknown-status", unknown],
+  ])("status %s", (status, expected) => {
+    const jiraServer = { status: { status } } as unknown as JiraServer;
 
-    const result = getJiraServerStatusIcon(jiraServer);
-
-    expect(result.component).toBe(CircleCheck);
-    expect(result.color).toBe(STATUS_COLOR.SUCCESS);
-  });
-
-  test("returns error icon for error status", () => {
-    const jiraServer: JiraServer = {
-      apiVersion: "v2.edp.epam.com/v1",
-      kind: "JiraServer",
-      metadata: {
-        name: "test-jira",
-        uid: "test-uid-2",
-        creationTimestamp: "2024-01-01T00:00:00Z",
-      },
-      spec: {
-        apiUrl: "https://jira.example.com",
-        credentialName: "jira-creds",
-        rootUrl: "https://jira.example.com",
-      },
-      status: {
-        status: jiraServerStatus.error,
-        available: false,
-        last_time_updated: "2024-01-01T00:00:00Z",
-      },
-    };
-
-    const result = getJiraServerStatusIcon(jiraServer);
-
-    expect(result.component).toBe(CircleX);
-    expect(result.color).toBe(STATUS_COLOR.ERROR);
-  });
-
-  test("returns unknown icon for unknown status", () => {
-    const jiraServer: JiraServer = {
-      apiVersion: "v2.edp.epam.com/v1",
-      kind: "JiraServer",
-      metadata: {
-        name: "test-jira",
-        uid: "test-uid-3",
-        creationTimestamp: "2024-01-01T00:00:00Z",
-      },
-      spec: {
-        apiUrl: "https://jira.example.com",
-        credentialName: "jira-creds",
-        rootUrl: "https://jira.example.com",
-      },
-      status: {
-        status: "unknown-status" as unknown as typeof jiraServerStatus.finished,
-        available: true,
-        last_time_updated: "2024-01-01T00:00:00Z",
-      },
-    };
-
-    const result = getJiraServerStatusIcon(jiraServer);
-
-    expect(result.component).toBe(ShieldQuestion);
-    expect(result.color).toBe(STATUS_COLOR.UNKNOWN);
+    expect(getJiraServerStatusIcon(jiraServer)).toEqual(expected);
   });
 });

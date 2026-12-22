@@ -4,84 +4,25 @@ import { stageStatus } from "@my-project/shared";
 import { STATUS_COLOR } from "@/k8s/constants/colors";
 import { CircleCheck, CircleX, LoaderCircle, ShieldQuestion } from "lucide-react";
 import type { Stage } from "@my-project/shared";
+import type { K8sResourceStatusIcon } from "@/k8s/types";
+
+const success = { component: CircleCheck, color: STATUS_COLOR.SUCCESS };
+const error = { component: CircleX, color: STATUS_COLOR.ERROR };
+const inProgress = { component: LoaderCircle, color: STATUS_COLOR.IN_PROGRESS, isSpinning: true };
+const unknown = { component: ShieldQuestion, color: STATUS_COLOR.UNKNOWN };
 
 describe("getStatusIcon", () => {
-  test("returns unknown icon for undefined status", () => {
-    const stage: Stage = {
-      status: {},
-    } as unknown as Stage;
+  test.each<[string | undefined, K8sResourceStatusIcon]>([
+    [undefined, unknown],
+    [stageStatus.created, success],
+    [stageStatus.failed, error],
+    [stageStatus.initialized, inProgress],
+    [stageStatus.in_progress, inProgress],
+    ["CREATED", success],
+    ["unknown-status", unknown],
+  ])("maps status %s", (status, expected) => {
+    const stage = { status: { status } } as unknown as Stage;
 
-    const result = getStatusIcon(stage);
-
-    expect(result.component).toBe(ShieldQuestion);
-    expect(result.color).toBe(STATUS_COLOR.UNKNOWN);
-  });
-
-  test("returns success icon for created status", () => {
-    const stage: Stage = {
-      status: { status: stageStatus.created },
-    } as unknown as Stage;
-
-    const result = getStatusIcon(stage);
-
-    expect(result.component).toBe(CircleCheck);
-    expect(result.color).toBe(STATUS_COLOR.SUCCESS);
-  });
-
-  test("returns error icon for failed status", () => {
-    const stage: Stage = {
-      status: { status: stageStatus.failed },
-    } as unknown as Stage;
-
-    const result = getStatusIcon(stage);
-
-    expect(result.component).toBe(CircleX);
-    expect(result.color).toBe(STATUS_COLOR.ERROR);
-  });
-
-  test("returns in-progress icon for initialized status", () => {
-    const stage: Stage = {
-      status: { status: stageStatus.initialized },
-    } as unknown as Stage;
-
-    const result = getStatusIcon(stage);
-
-    expect(result.component).toBe(LoaderCircle);
-    expect(result.color).toBe(STATUS_COLOR.IN_PROGRESS);
-    expect(result.isSpinning).toBe(true);
-  });
-
-  test("returns in-progress icon for in_progress status", () => {
-    const stage: Stage = {
-      status: { status: stageStatus.in_progress },
-    } as unknown as Stage;
-
-    const result = getStatusIcon(stage);
-
-    expect(result.component).toBe(LoaderCircle);
-    expect(result.color).toBe(STATUS_COLOR.IN_PROGRESS);
-    expect(result.isSpinning).toBe(true);
-  });
-
-  test("handles case-insensitive status", () => {
-    const stage: Stage = {
-      status: { status: "CREATED" },
-    } as unknown as Stage;
-
-    const result = getStatusIcon(stage);
-
-    expect(result.component).toBe(CircleCheck);
-    expect(result.color).toBe(STATUS_COLOR.SUCCESS);
-  });
-
-  test("returns unknown icon for unknown status", () => {
-    const stage: Stage = {
-      status: { status: "unknown-status" },
-    } as unknown as Stage;
-
-    const result = getStatusIcon(stage);
-
-    expect(result.component).toBe(ShieldQuestion);
-    expect(result.color).toBe(STATUS_COLOR.UNKNOWN);
+    expect(getStatusIcon(stage)).toEqual(expected);
   });
 });

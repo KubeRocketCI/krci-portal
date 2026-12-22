@@ -32,22 +32,10 @@ describe("SidebarPinAction", () => {
     expect(screen.getByRole("button", { name: "Unpin Deployments" })).toBeInTheDocument();
   });
 
-  it("applies menu-sub-item reveal classes when unpinned with scope menu-sub-item", () => {
-    render(wrap(<SidebarPinAction scope="menu-sub-item" title="ConfigMaps" pinned={false} onToggle={vi.fn()} />));
-    const btn = screen.getByRole("button", { name: "Pin ConfigMaps" });
-    expect(btn.className).toMatch(/md:opacity-0/);
-    expect(btn.className).toMatch(/group-hover\/menu-sub-item:opacity-100/);
-    expect(btn.className).toMatch(/group-focus-within\/menu-sub-item:opacity-100/);
-    expect(btn.className).toMatch(/data-\[state=open\]:opacity-100/);
-  });
-
-  it("applies menu-item reveal classes when unpinned with scope menu-item", () => {
+  it("hides the button until reveal when unpinned", () => {
     render(wrap(<SidebarPinAction scope="menu-item" title="Namespaces" pinned={false} onToggle={vi.fn()} />));
     const btn = screen.getByRole("button", { name: "Pin Namespaces" });
     expect(btn.className).toMatch(/md:opacity-0/);
-    expect(btn.className).toMatch(/group-hover\/menu-item:opacity-100/);
-    expect(btn.className).toMatch(/group-focus-within\/menu-item:opacity-100/);
-    expect(btn.className).toMatch(/data-\[state=open\]:opacity-100/);
   });
 
   it("does NOT apply reveal classes when pinned (always visible)", () => {

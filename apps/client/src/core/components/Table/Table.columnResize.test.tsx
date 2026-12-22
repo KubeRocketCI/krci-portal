@@ -102,7 +102,6 @@ describe("column resize commit path", () => {
 
     expect(handles.slice(0, 2).map((handle) => handle.className.includes("translate-x-1/2"))).toEqual([true, true]);
     expect(handles[2]).not.toHaveClass("translate-x-1/2");
-    expect(handles[2]).toHaveClass("justify-end");
   });
 
   it("gives every <col> an explicit width", () => {

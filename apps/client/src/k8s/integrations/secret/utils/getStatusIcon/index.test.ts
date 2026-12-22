@@ -7,145 +7,30 @@ import {
   SECRET_ANNOTATION_INTEGRATION_SECRET_CONNECTED,
   SECRET_ANNOTATION_CLUSTER_CONNECTED,
 } from "@my-project/shared";
+import type { K8sResourceStatusIcon } from "@/k8s/types";
+
+const makeSecret = (annotation: string, connected: string | undefined): Secret =>
+  (connected === undefined ? {} : { metadata: { annotations: { [annotation]: connected } } }) as unknown as Secret;
+
+const cases: [string | undefined, K8sResourceStatusIcon][] = [
+  ["true", { component: CircleCheck, color: STATUS_COLOR.SUCCESS }],
+  ["false", { component: CircleX, color: STATUS_COLOR.ERROR }],
+  ["unknown", { component: ShieldQuestion, color: STATUS_COLOR.UNKNOWN }],
+  [undefined, { component: ShieldQuestion, color: STATUS_COLOR.UNKNOWN }],
+];
 
 describe("getIntegrationSecretStatusIcon", () => {
-  test("returns success icon when connected is true", () => {
-    const secret: Secret = {
-      metadata: {
-        annotations: {
-          [SECRET_ANNOTATION_INTEGRATION_SECRET_CONNECTED]: "true",
-        },
-      },
-    } as unknown as Secret;
+  test.each(cases)("maps connected %s", (connected, expected) => {
+    const secret = makeSecret(SECRET_ANNOTATION_INTEGRATION_SECRET_CONNECTED, connected);
 
-    const result = getIntegrationSecretStatusIcon(secret);
-
-    expect(result.component).toBe(CircleCheck);
-    expect(result.color).toBe(STATUS_COLOR.SUCCESS);
-  });
-
-  test("returns error icon when connected is false", () => {
-    const secret: Secret = {
-      metadata: {
-        annotations: {
-          [SECRET_ANNOTATION_INTEGRATION_SECRET_CONNECTED]: "false",
-        },
-      },
-    } as unknown as Secret;
-
-    const result = getIntegrationSecretStatusIcon(secret);
-
-    expect(result.component).toBe(CircleX);
-    expect(result.color).toBe(STATUS_COLOR.ERROR);
-  });
-
-  test("returns unknown icon when connected is unknown", () => {
-    const secret: Secret = {
-      metadata: {
-        annotations: {
-          [SECRET_ANNOTATION_INTEGRATION_SECRET_CONNECTED]: "unknown",
-        },
-      },
-    } as unknown as Secret;
-
-    const result = getIntegrationSecretStatusIcon(secret);
-
-    expect(result.component).toBe(ShieldQuestion);
-    expect(result.color).toBe(STATUS_COLOR.UNKNOWN);
-  });
-
-  test("returns unknown icon when status is not set", () => {
-    const secret: Secret = {} as Secret;
-
-    const result = getIntegrationSecretStatusIcon(secret);
-
-    expect(result.component).toBe(ShieldQuestion);
-    expect(result.color).toBe(STATUS_COLOR.UNKNOWN);
-  });
-
-  test("returns unknown icon for other connected values", () => {
-    const secret: Secret = {
-      metadata: {
-        annotations: {
-          [SECRET_ANNOTATION_INTEGRATION_SECRET_CONNECTED]: "pending",
-        },
-      },
-    } as unknown as Secret;
-
-    const result = getIntegrationSecretStatusIcon(secret);
-
-    expect(result.component).toBe(ShieldQuestion);
-    expect(result.color).toBe(STATUS_COLOR.UNKNOWN);
+    expect(getIntegrationSecretStatusIcon(secret)).toEqual(expected);
   });
 });
 
 describe("getClusterSecretStatusIcon", () => {
-  test("returns success icon when connected is true", () => {
-    const secret: Secret = {
-      metadata: {
-        annotations: {
-          [SECRET_ANNOTATION_CLUSTER_CONNECTED]: "true",
-        },
-      },
-    } as unknown as Secret;
+  test.each(cases)("maps connected %s", (connected, expected) => {
+    const secret = makeSecret(SECRET_ANNOTATION_CLUSTER_CONNECTED, connected);
 
-    const result = getClusterSecretStatusIcon(secret);
-
-    expect(result.component).toBe(CircleCheck);
-    expect(result.color).toBe(STATUS_COLOR.SUCCESS);
-  });
-
-  test("returns error icon when connected is false", () => {
-    const secret: Secret = {
-      metadata: {
-        annotations: {
-          [SECRET_ANNOTATION_CLUSTER_CONNECTED]: "false",
-        },
-      },
-    } as unknown as Secret;
-
-    const result = getClusterSecretStatusIcon(secret);
-
-    expect(result.component).toBe(CircleX);
-    expect(result.color).toBe(STATUS_COLOR.ERROR);
-  });
-
-  test("returns unknown icon when connected is unknown", () => {
-    const secret: Secret = {
-      metadata: {
-        annotations: {
-          [SECRET_ANNOTATION_CLUSTER_CONNECTED]: "unknown",
-        },
-      },
-    } as unknown as Secret;
-
-    const result = getClusterSecretStatusIcon(secret);
-
-    expect(result.component).toBe(ShieldQuestion);
-    expect(result.color).toBe(STATUS_COLOR.UNKNOWN);
-  });
-
-  test("returns unknown icon when status is not set", () => {
-    const secret: Secret = {} as Secret;
-
-    const result = getClusterSecretStatusIcon(secret);
-
-    expect(result.component).toBe(ShieldQuestion);
-    expect(result.color).toBe(STATUS_COLOR.UNKNOWN);
-  });
-
-  test("returns unknown icon for other connected values", () => {
-    const secret: Secret = {
-      metadata: {
-        annotations: {
-          [SECRET_ANNOTATION_CLUSTER_CONNECTED]: "pending",
-        },
-      },
-    } as unknown as Secret;
-
-    const result = getClusterSecretStatusIcon(secret);
-
-    expect(result.component).toBe(ShieldQuestion);
-    expect(result.color).toBe(STATUS_COLOR.UNKNOWN);
+    expect(getClusterSecretStatusIcon(secret)).toEqual(expected);
   });
 });

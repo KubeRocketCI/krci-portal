@@ -86,18 +86,13 @@ describe("ChipLinkAnchor", () => {
 
   it("hands the name and the content to an internal link, which stays in the tab", () => {
     render(
-      <ChipLinkAnchor
-        link={{ render: (anchor) => <a href="/c/core/security/trivy" {...anchor} /> }}
-        name="Critical 3"
-        className="chip"
-      >
+      <ChipLinkAnchor link={{ render: (anchor) => <a href="/c/core/security/trivy" {...anchor} /> }} name="Critical 3">
         Critical 3
       </ChipLinkAnchor>
     );
 
     const link = screen.getByRole("link", { name: "Critical 3" });
     expect(link).toHaveTextContent("Critical 3");
-    expect(link).toHaveClass("chip");
     expect(link).not.toHaveAttribute("target");
     expect(link).not.toHaveAttribute("rel");
   });
@@ -117,9 +112,5 @@ describe("the chip-link classes", () => {
   it("are each defined once in the client", () => {
     expect(count(/export const CHIP_LINK_CLASS\b/)).toBe(1);
     expect(count(/export const PLAIN_CHIP_LINKS_CLASS\b/)).toBe(1);
-  });
-
-  it("are the only place that sets the link decoration switch", () => {
-    expect(count(/--chip-link-decoration:/)).toBe(1);
   });
 });

@@ -37,72 +37,23 @@ describe("ConditionsTable", () => {
     expect(screen.getByText("NamesAccepted")).toBeInTheDocument();
   });
 
-  it("color-codes positive Type badges (Established/True) as success", () => {
-    render(<ConditionsTable conditions={conds} />);
-    const established = screen.getByText("Established").closest("[data-variant]");
-    expect(established?.getAttribute("data-variant")).toBe("success");
-  });
-
-  it("color-codes False status of a positive Type as destructive", () => {
-    render(<ConditionsTable conditions={conds} />);
-    const namesAccepted = screen.getByText("NamesAccepted").closest("[data-variant]");
-    expect(namesAccepted?.getAttribute("data-variant")).toBe("destructive");
-  });
-
-  it("treats Gateway API conditions (Accepted/Programmed/ResolvedRefs)=True as success", () => {
-    const gwConds = ["Accepted", "Programmed", "ResolvedRefs"].map((type) => ({
-      type,
-      status: "True",
-      lastTransitionTime: "2026-06-14T10:00:00Z",
-      reason: "Valid",
-      message: `${type} ok`,
-    }));
-    render(<ConditionsTable conditions={gwConds} />);
-    for (const type of ["Accepted", "Programmed", "ResolvedRefs"]) {
-      const badge = screen.getByText(type).closest("[data-variant]");
-      expect(badge?.getAttribute("data-variant")).toBe("success");
-    }
-  });
-
-  it("treats a Gateway API Accepted=False as destructive (rejected policy/route)", () => {
+  it.each([
+    ["Established", "True", "success"],
+    ["NamesAccepted", "False", "destructive"],
+    // Gateway API condition types
+    ["Accepted", "True", "success"],
+    ["Programmed", "True", "success"],
+    ["ResolvedRefs", "True", "success"],
+    ["Accepted", "False", "destructive"],
+    ["Established", "Unknown", "secondary"],
+    ["SomethingCustom", "Unknown", "secondary"],
+  ])("maps %s=%s to the %s badge variant", (type, status, variant) => {
     render(
       <ConditionsTable
-        conditions={[
-          {
-            type: "Accepted",
-            status: "False",
-            lastTransitionTime: "2026-06-14T10:00:00Z",
-            reason: "Invalid",
-            message: "rejected",
-          },
-        ]}
+        conditions={[{ type, status, lastTransitionTime: "2026-05-15T10:00:00Z", reason: "", message: "" }]}
       />
     );
-    const badge = screen.getByText("Accepted").closest("[data-variant]");
-    expect(badge?.getAttribute("data-variant")).toBe("destructive");
-  });
-
-  it("returns secondary variant for Unknown status regardless of Type", () => {
-    const unknown = [
-      {
-        type: "Established",
-        status: "Unknown",
-        lastTransitionTime: "2026-05-15T10:00:00Z",
-        reason: "",
-        message: "",
-      },
-      {
-        type: "SomethingCustom",
-        status: "Unknown",
-        lastTransitionTime: "2026-05-15T10:00:00Z",
-        reason: "",
-        message: "",
-      },
-    ];
-    render(<ConditionsTable conditions={unknown} />);
-    const established = screen.getByText("Established").closest("[data-variant]");
-    const custom = screen.getByText("SomethingCustom").closest("[data-variant]");
-    expect(established?.getAttribute("data-variant")).toBe("secondary");
-    expect(custom?.getAttribute("data-variant")).toBe("secondary");
+    const badge = screen.getByText(type).closest("[data-variant]");
+    expect(badge?.getAttribute("data-variant")).toBe(variant);
   });
 });
