@@ -8,6 +8,7 @@ import { RunningDuration } from "@/core/components/RunningDuration";
 import { formatTimestamp } from "@/core/utils/date-humanize";
 import React from "react";
 import { ScrollText, FileText, Clock, Timer, Terminal, Circle } from "lucide-react";
+import { getTaskSteps } from "@/modules/platform/tekton/utils/taskSteps";
 import { TabContent } from "../../TabContent";
 import { UnifiedTaskRunLogs } from "../../../../../../../components/UnifiedTaskRunLogs";
 import type { UnifiedTaskRunLogsProps } from "../../../../../../../components/UnifiedTaskRunLogs";
@@ -20,11 +21,13 @@ import type { TaskSpec } from "../../../../../hooks/types";
  */
 export function useUnifiedStepTabs({
   taskRun,
+  isWaiting,
   taskSpec,
   stepName,
   taskName,
 }: {
   taskRun: TaskRun | undefined;
+  isWaiting: boolean;
   taskSpec: TaskSpec | undefined;
   stepName: string;
   taskName: string;
@@ -33,7 +36,10 @@ export function useUnifiedStepTabs({
 
   const details = taskSpec?.steps?.find((el) => el.name === stepName);
 
-  const step = taskRun ? taskRun.status?.steps?.find((s) => s?.name === stepName) : details;
+  const step = React.useMemo(
+    () => getTaskSteps({ taskRun, isWaiting }, taskSpec).find(({ name }) => name === stepName),
+    [taskRun, isWaiting, taskSpec, stepName]
+  );
 
   const namespace = pipelineRun?.metadata?.namespace || "";
   const taskRunName = taskRun?.metadata?.name || "";
@@ -48,7 +54,7 @@ export function useUnifiedStepTabs({
     const endTime = taskRunStepStatus.finishedAt || taskRunCompletionTime;
     const exitCode =
       step && "terminated" in step ? (step as { terminated?: { exitCode?: number } }).terminated?.exitCode : undefined;
-    const reason = capitalizeFirstLetter(taskRunStepStatus.reason || taskRunStepStatus.status || "unknown");
+    const reason = capitalizeFirstLetter(taskRunStepStatus.statusObject?.reason || taskRunStepStatus.status);
     const isPending = !startTime;
 
     let logsProps: UnifiedTaskRunLogsProps | null = null;

@@ -10,7 +10,8 @@ import {
 import React from "react";
 import { cn } from "@/core/utils/classname";
 import { RunningDuration } from "@/core/components/RunningDuration";
-import { approvalTaskBackground, updateUnexecutedSteps } from "./utils";
+import { getTaskSteps } from "@/modules/platform/tekton/utils/taskSteps";
+import { approvalTaskBackground } from "./utils";
 import { getPipelineTaskStatusDisplay } from "@/modules/platform/tekton/utils/getPipelineTaskStatusDisplay";
 import { ChevronDown, ChevronRight } from "lucide-react";
 
@@ -113,7 +114,8 @@ interface MenuAccordionStepsProps {
 function MenuAccordionSteps({ pipelineRunTaskData, taskRunName, queryParamStep, onNavigate }: MenuAccordionStepsProps) {
   const { taskSpec, isLoading, isUnavailable } = usePipelineTaskSpec(pipelineRunTaskData);
 
-  const taskSteps = updateUnexecutedSteps(pipelineRunTaskData.taskRun?.status?.steps ?? taskSpec?.steps);
+  const taskRunSteps = pipelineRunTaskData.taskRun?.status?.steps;
+  const taskSteps = getTaskSteps(pipelineRunTaskData, taskSpec);
 
   if (taskSteps.length === 0) {
     if (!isLoading && !isUnavailable) return null;
@@ -132,7 +134,7 @@ function MenuAccordionSteps({ pipelineRunTaskData, taskRunName, queryParamStep, 
         const stepStatus = getTaskRunStepStatus(step);
         const stepStatusIcon = getStepStatusIcon(step);
         const isStepActive = queryParamStep === taskRunStepName;
-        const stepStartedAt = getTaskRunStepStartedAt(taskSteps, taskRunStepName);
+        const stepStartedAt = getTaskRunStepStartedAt(taskRunSteps, taskRunStepName);
 
         return (
           <button

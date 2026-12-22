@@ -14,12 +14,14 @@ import {
   TaskRun,
   approvalTaskLabels,
   customRunLabels,
+  getPipelineRunStatus,
   getPipelineRunTaskGraphDefinitions,
   normalizeHistoryCustomRuns,
   normalizeHistoryPipelineRun,
   normalizeHistoryTaskRuns,
   parseRecordName,
   parseResultUidFromAnnotation,
+  pipelineRunPhase,
   taskRunLabels,
   tektonResultAnnotations,
 } from "@my-project/shared";
@@ -187,6 +189,10 @@ export function useUnifiedPipelineRunData({ namespace, name }: UnifiedPipelineRu
     [resolvedPipelineRun]
   );
 
+  const { phase } = getPipelineRunStatus(resolvedPipelineRun);
+  // Tekton still starts the finally tasks of a run that stops.
+  const isInProgress = phase === pipelineRunPhase["in-progress"] || phase === pipelineRunPhase.cancelling;
+
   // Build the tasks-by-name map
   // For live: use K8s watches. For history: use normalized data (no ApprovalTasks available).
   const pipelineRunTasksByNameMap = React.useMemo(() => {
@@ -201,12 +207,16 @@ export function useUnifiedPipelineRunData({ namespace, name }: UnifiedPipelineRu
       customRuns: isLive ? customRunsWatch.data.array : (historyCustomRuns ?? []),
       childReferences: resolvedPipelineRun?.status?.childReferences,
       liveNamespace: isLive ? namespace : undefined,
+      isInProgress,
+      skippedTasks: resolvedPipelineRun?.status?.skippedTasks,
     });
   }, [
     isLive,
+    isInProgress,
     namespace,
     pipelineRunTasks.allTasks,
     resolvedPipelineRun?.status?.childReferences,
+    resolvedPipelineRun?.status?.skippedTasks,
     taskRunsWatch.data.array,
     approvalTasksWatch.data.array,
     customRunsWatch.data.array,

@@ -126,6 +126,27 @@ describe("buildPipelineRunTasksByNameMap", () => {
   });
 });
 
+describe("buildPipelineRunTasksByNameMap waiting tasks", () => {
+  const params = {
+    allPipelineTasks: ["build", "test", "deploy", "approve"].map((name) => makePipelineTask(name)),
+    taskRuns: [makeTaskRun(`${PIPELINE_RUN_NAME}-build`, "build")],
+    approvalTasks: [makeApprovalTask("approve-1", "approve")],
+    skippedTasks: [{ name: "deploy" }],
+  };
+  const waitingTasks = (isInProgress: boolean) =>
+    [...buildPipelineRunTasksByNameMap({ ...params, isInProgress })]
+      .filter(([, { isWaiting }]) => isWaiting)
+      .map(([name]) => name);
+
+  it("marks a task with no run in a PipelineRun in progress, unless Tekton skipped it", () => {
+    expect(waitingTasks(true)).toEqual(["test"]);
+  });
+
+  it("marks no task when the PipelineRun ended", () => {
+    expect(waitingTasks(false)).toEqual([]);
+  });
+});
+
 describe("buildPipelineRunTasksByNameMap with CustomRuns", () => {
   const makeCustomRun = (name: string, pipelineTaskLabel: string): CustomRun =>
     ({ metadata: { name, labels: { [customRunLabels.pipelineTask]: pipelineTaskLabel } } }) as unknown as CustomRun;

@@ -127,6 +127,28 @@ describe("useUnifiedPipelineRunData, live run", () => {
     expect(build?.pendingTaskRef).toBeUndefined();
     expect(test?.taskSpec).toBeUndefined();
     expect(test?.pendingTaskRef).toEqual({ namespace: NAMESPACE, name: "run-tests" });
+    expect(test?.isWaiting).toBe(true);
+  });
+});
+
+describe("useUnifiedPipelineRunData, waiting tasks of a run that stops", () => {
+  it("marks a finally task as waiting and a skipped task as not waiting", async () => {
+    trpc.k8s.get.query.mockResolvedValue({
+      ...pipelineRun,
+      status: {
+        ...pipelineRun.status,
+        pipelineSpec: { ...pipelineSpec, finally: [{ name: "report", taskRef: { kind: "Task", name: "report" } }] },
+        conditions: [{ type: "Succeeded", status: "Unknown", reason: "CancelledRunningFinally" }],
+        skippedTasks: [{ name: "test", reason: "PipelineRun was gracefully cancelled" }],
+      },
+    });
+
+    const { result } = renderData();
+
+    await waitFor(() => expect(result.current.isReady).toBe(true));
+    const tasks = result.current.pipelineRunTasksByNameMap;
+    expect(tasks.get("report")?.isWaiting).toBe(true);
+    expect(tasks.get("test")?.isWaiting).toBe(false);
   });
 });
 

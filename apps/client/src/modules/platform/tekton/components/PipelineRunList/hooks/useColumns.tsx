@@ -3,7 +3,7 @@ import { TableColumn } from "@/core/components/Table/types";
 import { labelSortPath } from "@/core/components/Table/sort";
 import { TextWithTooltip } from "@/core/components/TextWithTooltip";
 import { useClusterStore } from "@/k8s/store";
-import { formatTimestamp, formatUnixTimestamp, formatDuration } from "@/core/utils/date-humanize";
+import { formatTimestamp, formatUnixTimestamp } from "@/core/utils/date-humanize";
 import { PATH_PIPELINERUN_DETAILS_FULL } from "@/modules/platform/tekton/pages/pipelinerun-details/route";
 import { PATH_PROJECT_DETAILS_FULL } from "@/modules/platform/codebases/pages/details/route";
 import { Button } from "@/core/components/ui/button";
@@ -21,6 +21,7 @@ import { columnNames } from "../constants";
 import { PipelineRunGraphDialog } from "../../../dialogs/PipelineRunGraph";
 import { useDialogOpener } from "@/core/providers/Dialog/hooks";
 import { StatusColumn } from "../components/columns/Status";
+import { DurationColumn } from "../components/columns/Duration";
 
 export const useColumns = (): TableColumn<PipelineRun>[] => {
   const { namespace: defaultNamespace, clusterName } = useClusterStore(
@@ -298,47 +299,7 @@ export const useColumns = (): TableColumn<PipelineRun>[] => {
 
             return aDurationTime - bDurationTime;
           },
-          render: ({ data }) => {
-            const completionTime = data?.status?.completionTime;
-            const startTime = data?.status?.startTime;
-
-            const activeDuration = formatDuration(startTime, completionTime);
-
-            if (!activeDuration) {
-              return null;
-            }
-
-            const durationParts = activeDuration.split(" ");
-
-            const tooltipContent = (
-              <div className="flex flex-col gap-1">
-                {completionTime && (
-                  <div>
-                    <span className="font-medium">Finished at: </span>
-                    <span>{formatTimestamp(completionTime)}</span>
-                  </div>
-                )}
-                <div>
-                  <span className="font-medium">Duration: </span>
-                  <span>{activeDuration}</span>
-                </div>
-              </div>
-            );
-
-            return (
-              <Tooltip title={tooltipContent} delayDuration={500}>
-                <span className="text-sm">
-                  {/* De-emphasize seconds (ends with "s" in en-mini humanize language) */}
-                  {durationParts.map((part, i) => (
-                    <span key={i} className={part.endsWith("s") ? "text-muted-foreground" : undefined}>
-                      {i > 0 ? " " : ""}
-                      {part}
-                    </span>
-                  ))}
-                </span>
-              </Tooltip>
-            );
-          },
+          render: ({ data }) => <DurationColumn pipelineRun={data} />,
         },
         cell: {
           baseWidth: 7,

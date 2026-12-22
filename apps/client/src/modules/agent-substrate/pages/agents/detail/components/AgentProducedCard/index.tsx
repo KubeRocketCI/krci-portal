@@ -17,8 +17,9 @@ import { TextWithTooltip } from "@/core/components/TextWithTooltip";
 import { Alert } from "@/core/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/core/components/ui/card";
 import { Tooltip } from "@/core/components/ui/tooltip";
+import { useRunningDuration } from "@/core/hooks/useRunningDuration";
 import type { RequestError } from "@/core/types/global";
-import { formatDuration, formatTimestamp, humanize, HUMANIZE_DURATION_OPTIONS } from "@/core/utils/date-humanize";
+import { formatTimestamp, humanize, HUMANIZE_DURATION_OPTIONS } from "@/core/utils/date-humanize";
 import { getPipelineRunStatusDisplay } from "@/k8s/api/groups/Tekton/PipelineRun/utils";
 import { TABLE } from "@/k8s/constants/tables";
 import { useClusterStore } from "@/k8s/store";
@@ -45,14 +46,15 @@ function statusDisplayOf({ status }: ReviewRun) {
   return getPipelineRunStatusDisplay({ phase: status.phase, reason: status.reason });
 }
 
-function durationOf(run: ReviewRun): string | null {
-  if (run.durationMs !== null) return humanize(run.durationMs, HUMANIZE_DURATION_OPTIONS);
-  return run.startedAt && run.status.phase === pipelineRunPhase["in-progress"] ? formatDuration(run.startedAt) : null;
+function useReviewRunDuration({ durationMs, startedAt, status }: ReviewRun): string | null {
+  const isRunning = durationMs === null && status.phase === pipelineRunPhase["in-progress"];
+  const runningDuration = useRunningDuration((isRunning && startedAt) || undefined);
+  return durationMs === null ? runningDuration : humanize(durationMs, HUMANIZE_DURATION_OPTIONS);
 }
 
 function ReviewRunIcon({ run, clusterName }: { run: ReviewRun; clusterName: string }) {
   const display = statusDisplayOf(run);
-  const duration = durationOf(run);
+  const duration = useReviewRunDuration(run);
   const title = [run.name, display.label, duration].filter(Boolean).join(" · ");
 
   return (
@@ -97,7 +99,8 @@ export function ReviewRunIcons({ mergeRequest, codebase }: { mergeRequest: Merge
 
 export function LatestRun({ run }: { run: ReviewRun }) {
   const display = statusDisplayOf(run);
-  const facts = [run.startedAt && formatTimestamp(run.startedAt), durationOf(run)].filter(Boolean).join(" · ");
+  const duration = useReviewRunDuration(run);
+  const facts = [run.startedAt && formatTimestamp(run.startedAt), duration].filter(Boolean).join(" · ");
 
   return (
     <div className="flex min-w-0 items-center gap-2 text-sm">

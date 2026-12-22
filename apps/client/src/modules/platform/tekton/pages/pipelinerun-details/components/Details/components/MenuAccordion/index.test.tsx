@@ -13,6 +13,8 @@ const TASK_STARTED_AT = "2025-01-01T00:00:00Z";
 const INIT_FINISHED_AT = "2025-01-01T00:00:31Z";
 const TEST_FINISHED_AT = "2025-01-01T00:05:49Z";
 
+const completed = { reason: "Completed", containerID: "containerd://step" };
+
 const createTaskRun = () =>
   ({
     metadata: { name: "run-build" },
@@ -22,11 +24,11 @@ const createTaskRun = () =>
       steps: [
         {
           name: "init",
-          terminated: { reason: "Completed", startedAt: TASK_STARTED_AT, finishedAt: INIT_FINISHED_AT },
+          terminated: { ...completed, startedAt: TASK_STARTED_AT, finishedAt: INIT_FINISHED_AT },
         },
         {
           name: "test",
-          terminated: { reason: "Completed", startedAt: INIT_FINISHED_AT, finishedAt: TEST_FINISHED_AT },
+          terminated: { ...completed, startedAt: INIT_FINISHED_AT, finishedAt: TEST_FINISHED_AT },
         },
         { name: "compile", running: { startedAt: TASK_STARTED_AT } },
         { name: "push", running: { startedAt: TASK_STARTED_AT } },
@@ -34,8 +36,7 @@ const createTaskRun = () =>
     },
   }) as unknown as TaskRun;
 
-const renderMenu = () => {
-  const taskRun = createTaskRun();
+const renderMenu = (taskRun = createTaskRun()) => {
   const data = { taskRun, run: taskRun } as unknown as PipelineRunTaskData;
 
   render(
@@ -50,6 +51,17 @@ const renderMenu = () => {
 };
 
 const row = (name: RegExp) => screen.getByRole("button", { name });
+
+describe("MenuAccordionView waiting items", () => {
+  const icon = (name: RegExp) => row(name).querySelector("svg.lucide-clock");
+
+  it("shows a clock for a step that waits, and none for the step that works", () => {
+    renderMenu();
+
+    expect(icon(/push/)).toBeInTheDocument();
+    expect(icon(/compile/)).toBeNull();
+  });
+});
 
 describe("MenuAccordionView durations of a running task", () => {
   beforeEach(() => {
@@ -67,6 +79,18 @@ describe("MenuAccordionView durations of a running task", () => {
     expect(row(/test/)).toHaveTextContent("5m 18s");
     expect(row(/compile/)).toHaveTextContent(/compile1s$/);
     expect(row(/push/)).toHaveTextContent(/push$/);
+  });
+
+  it("counts the running first step from the last container start", () => {
+    const taskRun = createTaskRun();
+    taskRun.status!.steps = [
+      { name: "init", running: { startedAt: TASK_STARTED_AT } },
+      { name: "compile", running: { startedAt: "2025-01-01T00:05:40Z" } },
+    ];
+    renderMenu(taskRun);
+
+    expect(row(/init/)).toHaveTextContent(/init10s$/);
+    expect(row(/compile/)).toHaveTextContent(/compile$/);
   });
 
   it("updates the task and the running step without new data", () => {

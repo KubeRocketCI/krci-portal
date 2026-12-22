@@ -9,6 +9,7 @@ import { RunningDuration } from "@/core/components/RunningDuration";
 import { PipelineRunTaskNodeData } from "../hooks/usePipelineRunGraphData";
 import { getTaskRunStepStatus } from "@my-project/shared";
 import { getTaskDescription } from "../../../utils/getTaskDescription";
+import { getTaskSteps } from "../../../utils/taskSteps";
 import { usePipelineTaskSpec } from "@/modules/platform/tekton/pages/pipelinerun-details/hooks/usePipelineTaskSpec";
 import { ListOrdered, Timer } from "lucide-react";
 import { Link } from "@tanstack/react-router";
@@ -68,7 +69,7 @@ const PipelineRunTaskNodeTooltipContent: React.FC<{ data: PipelineRunTaskNodeDat
             <span className="text-background/80 text-xs">Steps:</span>
           </div>
           <div className="space-y-0.5 pl-5">
-            {data.taskRun.status.steps.map((step) => {
+            {getTaskSteps(data, taskSpec).map((step) => {
               const stepStatus = getTaskRunStepStatus(step);
               const stepStatusIcon = getStepStatusIcon(step);
 
