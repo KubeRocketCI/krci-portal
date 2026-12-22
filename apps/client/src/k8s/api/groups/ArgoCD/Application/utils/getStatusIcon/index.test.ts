@@ -5,94 +5,23 @@ import { STATUS_COLOR } from "@/k8s/constants/colors";
 import { CirclePause, Ghost, Heart, HeartCrack, LoaderCircle, ShieldQuestion } from "lucide-react";
 import type { Application } from "@my-project/shared";
 
+const unknown = { component: ShieldQuestion, color: STATUS_COLOR.UNKNOWN };
+
 describe("getStatusIcon", () => {
-  test("returns unknown icon for undefined status", () => {
-    const application: Application = {
-      status: {},
-    } as unknown as Application;
+  test.each([
+    [undefined, unknown],
+    [applicationHealthStatus.healthy, { component: Heart, color: STATUS_COLOR.SUCCESS }],
+    [
+      applicationHealthStatus.progressing,
+      { component: LoaderCircle, color: STATUS_COLOR.IN_PROGRESS, isSpinning: true },
+    ],
+    [applicationHealthStatus.degraded, { component: HeartCrack, color: STATUS_COLOR.ERROR }],
+    [applicationHealthStatus.suspended, { component: CirclePause, color: STATUS_COLOR.SUSPENDED }],
+    [applicationHealthStatus.missing, { component: Ghost, color: STATUS_COLOR.MISSING }],
+    ["unknown-status", unknown],
+  ])("health status %s", (status, expected) => {
+    const application = { status: { health: { status } } } as unknown as Application;
 
-    const result = getStatusIcon(application);
-
-    expect(result.component).toBe(ShieldQuestion);
-    expect(result.color).toBe(STATUS_COLOR.UNKNOWN);
-  });
-
-  test("returns success icon for healthy status", () => {
-    const application: Application = {
-      status: {
-        health: { status: applicationHealthStatus.healthy },
-      },
-    } as unknown as Application;
-
-    const result = getStatusIcon(application);
-
-    expect(result.component).toBe(Heart);
-    expect(result.color).toBe(STATUS_COLOR.SUCCESS);
-  });
-
-  test("returns in-progress icon for progressing status", () => {
-    const application: Application = {
-      status: {
-        health: { status: applicationHealthStatus.progressing },
-      },
-    } as unknown as Application;
-
-    const result = getStatusIcon(application);
-
-    expect(result.component).toBe(LoaderCircle);
-    expect(result.color).toBe(STATUS_COLOR.IN_PROGRESS);
-    expect(result.isSpinning).toBe(true);
-  });
-
-  test("returns error icon for degraded status", () => {
-    const application: Application = {
-      status: {
-        health: { status: applicationHealthStatus.degraded },
-      },
-    } as unknown as Application;
-
-    const result = getStatusIcon(application);
-
-    expect(result.component).toBe(HeartCrack);
-    expect(result.color).toBe(STATUS_COLOR.ERROR);
-  });
-
-  test("returns suspended icon for suspended status", () => {
-    const application: Application = {
-      status: {
-        health: { status: applicationHealthStatus.suspended },
-      },
-    } as unknown as Application;
-
-    const result = getStatusIcon(application);
-
-    expect(result.component).toBe(CirclePause);
-    expect(result.color).toBe(STATUS_COLOR.SUSPENDED);
-  });
-
-  test("returns missing icon for missing status", () => {
-    const application: Application = {
-      status: {
-        health: { status: applicationHealthStatus.missing },
-      },
-    } as unknown as Application;
-
-    const result = getStatusIcon(application);
-
-    expect(result.component).toBe(Ghost);
-    expect(result.color).toBe(STATUS_COLOR.MISSING);
-  });
-
-  test("returns unknown icon for unknown status", () => {
-    const application: Application = {
-      status: {
-        health: { status: "unknown-status" },
-      },
-    } as unknown as Application;
-
-    const result = getStatusIcon(application);
-
-    expect(result.component).toBe(ShieldQuestion);
-    expect(result.color).toBe(STATUS_COLOR.UNKNOWN);
+    expect(getStatusIcon(application)).toEqual(expected);
   });
 });

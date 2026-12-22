@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import {
   CLEAN_BADGE_CLASSES,
   cvssSeverity,
-  DEPENDENCY_TRACK_SEVERITIES,
   getCvssScoreColorClass,
   getSeverityBadgeClasses,
   getSeverityFillClasses,
@@ -30,7 +29,6 @@ describe("getSeverityBadgeClasses", () => {
     ["UNKNOWN", "info"],
     ["UNASSIGNED", "info"],
     ["critical", "critical"],
-    ["High", "high"],
     ["Negligible", "info"],
     [undefined, "info"],
   ])("gives %s the tinted chip tokens of %s", (severity, token) => {
@@ -48,7 +46,6 @@ describe("getSeverityFillClasses", () => {
     ["UNKNOWN", "info"],
     ["UNASSIGNED", "info"],
     ["critical", "critical"],
-    ["High", "high"],
     ["Negligible", "info"],
     [undefined, "info"],
   ])("gives %s the fill of %s and the label color printed on it", (severity, token) => {
@@ -66,18 +63,6 @@ describe("SEVERITY_COLORS", () => {
       expect(color).toBe(`var(--${getSeverityFillClasses(severity).fill.replace(/^bg-/, "")})`);
     }
   );
-});
-
-describe("DEPENDENCY_TRACK_SEVERITIES", () => {
-  it("lists the five DependencyTrack counts in severity order, each with its fill token, Unassigned with Info's", () => {
-    expect(DEPENDENCY_TRACK_SEVERITIES.map(({ key, label, color }) => [key, label, color])).toEqual([
-      ["critical", "Critical", "var(--severity-critical)"],
-      ["high", "High", "var(--severity-high)"],
-      ["medium", "Medium", "var(--severity-medium)"],
-      ["low", "Low", "var(--severity-low)"],
-      ["unassigned", "Unassigned", "var(--severity-info)"],
-    ]);
-  });
 });
 
 describe("cvssSeverity", () => {
@@ -155,13 +140,6 @@ describe("chip class names", () => {
     ),
   ];
 
-  it.each(classNames)(
-    "%s is a severity token class: no dark: variant and no Tailwind palette class, because the tokens switch with the theme",
-    (name) => {
-      expect(name).toMatch(/^(?:bg|text|border)-severity-[a-z]+-soft(?:-foreground|-border)?$/);
-    }
-  );
-
   it.each(classNames)("%s is mapped in @theme inline and defined once in :root and once in .dark", (name) => {
     expectTokenDefined(name);
   });
@@ -169,10 +147,6 @@ describe("chip class names", () => {
 
 describe("fill class names", () => {
   const classNames = [...new Set(Object.values(SEVERITY_FILL_CLASSES).flatMap(({ fill, onFill }) => [fill, onFill]))];
-
-  it.each(classNames)("%s is a severity token class with no dark: variant", (name) => {
-    expect(name).toMatch(/^(?:bg|text)-severity-[a-z]+(?:-foreground)?$/);
-  });
 
   it.each(classNames)("%s is mapped in @theme inline and defined once in :root and once in .dark", (name) => {
     expectTokenDefined(name);

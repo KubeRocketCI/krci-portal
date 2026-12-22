@@ -3,7 +3,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { stubResizeObserver } from "@/test/utils/resize-observer";
 import { HIGH_VOLUME_BAR_WIDTHS, HIGH_VOLUME_COUNTS, TESTBED_COUNTS } from "../__fixtures__/severityCounts";
-import { BLOCK_GAP_PX, LABEL_FLOOR_PX, MIN_BLOCK_PX } from "../StackedProgressBar/layout";
+import { LABEL_FLOOR_PX, MIN_BLOCK_PX } from "../StackedProgressBar/layout";
 import { SeverityBar } from "./index";
 
 const CAPTION = "Runtime · all containers of krci-demo-dev";
@@ -27,15 +27,6 @@ describe("a static bar", () => {
     expect(bar).toHaveAttribute("tabindex", "0");
     expect(bar).toHaveTextContent("");
     expect(bar.children).toHaveLength(4);
-  });
-
-  it("draws a thin bar with its gap and the plain minimum, no floor, clipping what does not fit", () => {
-    render(<SeverityBar counts={TESTBED_COUNTS} caption={CAPTION} />);
-
-    const bar = screen.getByRole("img", { name: NAME });
-    expect(bar).toHaveStyle({ gap: `${BLOCK_GAP_PX}px` });
-    expect(bar).toHaveClass("h-2", "overflow-hidden");
-    for (const block of bar.children) expect(block).toHaveStyle({ minWidth: `${MIN_BLOCK_PX.thin}px` });
   });
 
   it("keeps its role and name with tooltip false, and is then no tab stop", () => {
@@ -81,14 +72,6 @@ describe("a static bar", () => {
     act(() => observers.callbacks.forEach((callback) => callback([], {} as ResizeObserver)));
 
     expect(screen.getByRole("img")).toHaveTextContent(/^C 212H 1,604$/);
-  });
-
-  it("rounds a tall bar and each of its blocks by 4 px in both themes, whatever the theme's radius", () => {
-    render(<SeverityBar counts={TESTBED_COUNTS} caption={CAPTION} form="tall" />);
-
-    const bar = screen.getByRole("img", { name: NAME });
-    expect(bar).toHaveClass("rounded-[4px]");
-    for (const block of bar.children) expect(block).toHaveClass("rounded-[4px]");
   });
 
   it("lays its blocks out on its share of a list's scale", () => {

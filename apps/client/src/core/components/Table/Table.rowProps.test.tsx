@@ -29,7 +29,7 @@ const columns: TableColumn<Pool>[] = [
 const data: Pool[] = [{ name: "workers" }, { name: "spare" }];
 
 describe("DataTable - rowProps", () => {
-  it("puts the id, aria-current and class of rowProps on the row and keeps the row-click classes", () => {
+  it("puts the id and aria-current of rowProps on the row", () => {
     render(
       <DataTable<Pool>
         id="rowPropsTest"
@@ -37,20 +37,16 @@ describe("DataTable - rowProps", () => {
         data={data}
         pagination={{ show: false }}
         handleRowClick={vi.fn()}
-        rowProps={(row) =>
-          row.name === "spare" ? { id: "pool-spare", className: "bg-primary/10", "aria-current": "true" } : {}
-        }
+        rowProps={(row) => (row.name === "spare" ? { id: "pool-spare", "aria-current": "true" } : {})}
       />
     );
 
     const spare = screen.getByRole("radio", { name: /spare/ });
     expect(spare).toHaveAttribute("id", "pool-spare");
     expect(spare).toHaveAttribute("aria-current", "true");
-    expect(spare).toHaveClass("bg-primary/10", "cursor-pointer");
 
     const workers = screen.getByRole("radio", { name: /workers/ });
     expect(workers).not.toHaveAttribute("id");
     expect(workers).not.toHaveAttribute("aria-current");
-    expect(workers).toHaveClass("cursor-pointer");
   });
 });

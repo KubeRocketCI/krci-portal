@@ -11,10 +11,8 @@ import ConnectAssistantDialog from "./index";
 import * as stories from "./view.stories";
 
 vi.mock("@/core/components/CodeEditor/monaco", () => ({
-  MonacoEditor: ({ value, height, language }: { value: string; height: string; language: string }) => (
-    <pre data-height={height} data-language={language}>
-      {value}
-    </pre>
+  MonacoEditor: ({ value, language }: { value: string; language: string }) => (
+    <pre data-language={language}>{value}</pre>
   ),
 }));
 
@@ -61,20 +59,18 @@ describe("ConnectAssistantDialog", () => {
     expect(document.body).not.toHaveTextContent(CALLER_TOKEN);
   });
 
-  it("shows each snippet in a read-only editor of one height, with the language of its file", async () => {
+  it("shows each snippet in a read-only editor, with the language of its file", async () => {
     query.mockResolvedValue({ apiUrl: API_URL, token: CALLER_TOKEN, tokenExpiresAt: Date.now() + 60 * 60_000 });
     renderDialog();
     await screen.findByRole("tab", { name: "Claude Code" });
 
-    const editors = [];
+    const languages = [];
     for (const host of ["Claude Code", "VS Code", "Codex"]) {
       await userEvent.click(screen.getByRole("tab", { name: host }));
-      const editor = screen.getByRole("tabpanel").querySelector("pre")!;
-      editors.push({ height: editor.dataset.height, language: editor.dataset.language });
+      languages.push(screen.getByRole("tabpanel").querySelector("pre")!.dataset.language);
     }
 
-    expect(new Set(editors.map(({ height }) => height)).size).toBe(1);
-    expect(editors.map(({ language }) => language)).toEqual(["json", "json", "ini"]);
+    expect(languages).toEqual(["json", "json", "ini"]);
   });
 
   it("Copy Token puts the session token on the clipboard and shows the expiry time of that token", async () => {

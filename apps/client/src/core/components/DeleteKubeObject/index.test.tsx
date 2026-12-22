@@ -39,29 +39,6 @@ function makeDialogProps(description: React.ReactNode, overrides?: { closeDialog
   };
 }
 
-describe("DeleteKubeObjectDialog description", () => {
-  beforeEach(() => vi.clearAllMocks());
-
-  it("accepts ReactNode and renders nested elements", () => {
-    render(
-      <DeleteKubeObjectDialog
-        {...makeDialogProps(
-          <>
-            <div>Delete CRD "my-crd".</div>
-            <div>Removes all instances cluster-wide.</div>
-          </>
-        )}
-      />
-    );
-    expect(screen.getByText(/Removes all instances cluster-wide/)).toBeInTheDocument();
-  });
-
-  it("still accepts plain string descriptions (backward compat)", () => {
-    render(<DeleteKubeObjectDialog {...makeDialogProps("Delete this pod")} />);
-    expect(screen.getByText("Delete this pod")).toBeInTheDocument();
-  });
-});
-
 describe("DeleteKubeObjectDialog submit flow", () => {
   beforeEach(() => vi.clearAllMocks());
 

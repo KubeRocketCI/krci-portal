@@ -127,6 +127,6 @@ describe("SidebarCollapsibleSubGroupMenuItem", () => {
     expect(screen.getByText("PipelineRuns")).toBeInTheDocument();
     // Trigger button carries the active styling class
     const trigger = screen.getByRole("button", { name: /tekton\.dev/i });
-    expect(trigger.className).toMatch(/bg-accent/);
+    expect(trigger).toHaveClass("bg-accent/60");
   });
 });

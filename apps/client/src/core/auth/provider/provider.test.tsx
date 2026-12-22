@@ -20,12 +20,6 @@ const { mockTrpcClient, mockNavigate, mockRouter } = vi.hoisted(() => {
       login: {
         mutate: vi.fn(),
       },
-      loginCallback: {
-        mutate: vi.fn(),
-      },
-      loginWithToken: {
-        mutate: vi.fn(),
-      },
       logout: {
         mutate: vi.fn(),
       },
@@ -238,84 +232,6 @@ describe("AuthProvider", () => {
     });
   });
 
-  describe("Login Callback Mutation", () => {
-    it("should navigate to redirect URL on successful callback", async () => {
-      const mockUser = {
-        id: "user-123",
-        email: "test@example.com",
-        name: "Test User",
-      };
-
-      mockTrpcClient.auth.me.query.mockResolvedValue(null);
-      mockTrpcClient.auth.loginCallback.mutate.mockResolvedValue({
-        success: true,
-        userInfo: mockUser,
-        clientSearch: "?redirect=/dashboard",
-      });
-
-      const queryClient = createTestQueryClient();
-      renderWithProviders(
-        <AuthProvider>
-          <TestConsumer />
-        </AuthProvider>,
-        { queryClient }
-      );
-
-      // The actual implementation would call this automatically on the callback page
-      // For testing, we verify the mutation behavior
-      await waitFor(() => {
-        expect(mockTrpcClient.auth.loginCallback.mutate).toBeDefined();
-      });
-    });
-
-    it("should navigate to login page on callback error", async () => {
-      mockTrpcClient.auth.me.query.mockResolvedValue(null);
-      mockTrpcClient.auth.loginCallback.mutate.mockRejectedValue(new Error("Callback failed"));
-
-      const queryClient = createTestQueryClient();
-      renderWithProviders(
-        <AuthProvider>
-          <TestConsumer />
-        </AuthProvider>,
-        { queryClient }
-      );
-
-      // The error handling would navigate to login
-      // This is tested indirectly through the mutation error handler
-      await waitFor(() => {
-        expect(mockTrpcClient.auth.loginCallback.mutate).toBeDefined();
-      });
-    });
-  });
-
-  describe("Login With Token Mutation", () => {
-    it("should set user info and navigate on successful token login", async () => {
-      const mockUser = {
-        id: "user-123",
-        email: "test@example.com",
-        name: "Test User",
-      };
-
-      mockTrpcClient.auth.me.query.mockResolvedValue(null);
-      mockTrpcClient.auth.loginWithToken.mutate.mockResolvedValue({
-        success: true,
-        userInfo: mockUser,
-        clientSearch: "?redirect=/dashboard",
-      });
-
-      renderWithProviders(
-        <AuthProvider>
-          <TestConsumer />
-        </AuthProvider>
-      );
-
-      // The mutation is available in the context
-      await waitFor(() => {
-        expect(screen.getByTestId("is-authenticated")).toBeInTheDocument();
-      });
-    });
-  });
-
   describe("Logout Mutation", () => {
     it("should clear user data and navigate to login on successful logout", async () => {
       const mockUser = {
@@ -413,25 +329,6 @@ describe("AuthProvider", () => {
       );
 
       expect(screen.getByTestId("loading-progress-bar")).toBeInTheDocument();
-    });
-  });
-
-  describe("Context Value", () => {
-    it("should provide all required context values", async () => {
-      mockTrpcClient.auth.me.query.mockResolvedValue(null);
-
-      renderWithProviders(
-        <AuthProvider>
-          <TestConsumer />
-        </AuthProvider>
-      );
-
-      await waitFor(() => {
-        expect(screen.getByTestId("is-authenticated")).toBeInTheDocument();
-        expect(screen.getByTestId("is-loading")).toBeInTheDocument();
-        expect(screen.getByTestId("auth-in-progress")).toBeInTheDocument();
-        expect(screen.getByTestId("user")).toBeInTheDocument();
-      });
     });
   });
 });

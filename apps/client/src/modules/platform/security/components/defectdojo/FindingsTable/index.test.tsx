@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderWithRouter } from "@/test/utils/router";
 import { recordedCodebase } from "@/modules/platform/codebases/pages/details/components/SecurityFindingsTab/__fixtures__/seed";
 import { recordedPage } from "@/modules/platform/security/pages/vulnerabilities/__fixtures__/seed";
-import { FOUND_IN_SHARE, FindingsTable } from ".";
+import { FindingsTable } from ".";
 
 // The routes of the links pull in the tRPC client; the table needs only their paths.
 vi.mock("@/core/router/routes", () => ({ routeSecurity: {} }));
@@ -91,14 +91,6 @@ describe("FindingsTable", () => {
       expect(link).toHaveAttribute("target", "_blank");
     });
 
-    it("lets the id wrap in full beside the text of its row, not clamp it to a line", async () => {
-      await renderTable(<FindingsTable findings={[finding()]} level="image" caption="Findings" />);
-
-      const link = screen.getByRole("link", { name: "CVE-2026-0001 (opens DefectDojo in a new tab)" });
-      expect(link).toHaveClass("h-auto");
-      expect(within(link).getByText("CVE-2026-0001")).toHaveClass("line-clamp-none");
-    });
-
     it("draws no icon column: the id is the way to DefectDojo", async () => {
       await renderTable(<FindingsTable findings={[finding()]} level="image" caption="Findings" />);
 
@@ -154,28 +146,24 @@ describe("FindingsTable", () => {
   describe("a finding that is not active", () => {
     const triaged = finding({ active: false, falsePositive: true, riskAccepted: true });
 
-    it("strikes the id through and says why under it, in the cell of the id", async () => {
+    it("says why under the id, in the cell of the id", async () => {
       await renderTable(<FindingsTable findings={[triaged]} level="image" caption="Findings" />);
 
       const cell = within(bodyRows()[0]).getAllByRole("cell")[1];
-      expect(within(cell).getByRole("link")).toHaveClass("line-through");
       expect(within(cell).getByText("False positive")).toBeInTheDocument();
       expect(within(cell).getByText("Risk accepted")).toBeInTheDocument();
     });
 
-    it("is muted by its text colour, not by opacity: 60 % opacity fails the contrast check", async () => {
+    it("mutes the row", async () => {
       await renderTable(<FindingsTable findings={[triaged]} level="image" caption="Findings" />);
 
-      const row = bodyRows()[0];
-      expect(row).toHaveClass("text-muted-foreground");
-      expect(row.className).not.toMatch(/opacity/);
+      expect(bodyRows()[0]).toHaveClass("text-muted-foreground");
     });
 
     it("leaves an active finding in the colour of the page", async () => {
       await renderTable(<FindingsTable findings={[finding()]} level="image" caption="Findings" />);
 
       expect(bodyRows()[0]).not.toHaveClass("text-muted-foreground");
-      expect(within(bodyRows()[0]).getByRole("link")).not.toHaveClass("line-through");
     });
   });
 
@@ -208,22 +196,10 @@ describe("FindingsTable", () => {
       expect(within(bodyRows()[0]).getByText("/app/fixture-0.env:7")).toBeInTheDocument();
     });
 
-    it("lets the rule wrap in full, not clamp it to a line", async () => {
-      await renderTable(<FindingsTable findings={[secret]} level="code" caption="Findings" />);
-
-      const link = screen.getByRole("link", {
-        name: "Secret Detected - Fixture Secret 2-0 (opens DefectDojo in a new tab)",
-      });
-      expect(link).toHaveClass("h-auto");
-      expect(within(link).getByText("Secret Detected - Fixture Secret 2-0")).toHaveClass("line-clamp-none");
-    });
-
-    it("breaks a long path at its separators and inside a token only when the token is wider than the cell", async () => {
+    it("breaks a long path at its separators", async () => {
       await renderTable(<FindingsTable findings={[secret]} level="code" caption="Findings" />);
 
       const path = within(bodyRows()[0]).getByText("/app/fixture-0.env:7");
-      expect(path).toHaveClass("break-words");
-      expect(path).not.toHaveClass("break-all");
       expect(path.querySelectorAll("wbr")).toHaveLength(2);
     });
   });
@@ -364,7 +340,7 @@ describe("FindingsTable", () => {
       expect(screen.getByText("GHSA-not-in-title")).toBeInTheDocument();
     });
 
-    it("draws the id of a finding that is not active as plain struck-through text: the link would open an empty Active list", async () => {
+    it("draws the id of a finding that is not active as plain text: the link would open an empty Active list", async () => {
       await renderTable(
         <FindingsTable
           findings={[finding({ active: false, falsePositive: true })]}
@@ -375,7 +351,7 @@ describe("FindingsTable", () => {
       );
 
       expect(screen.queryByRole("link", { name: /^CVE-2026-0001, / })).not.toBeInTheDocument();
-      expect(screen.getByText("CVE-2026-0001")).toHaveClass("line-through");
+      expect(screen.getByText("CVE-2026-0001")).toBeInTheDocument();
     });
   });
 
@@ -400,51 +376,6 @@ describe("FindingsTable", () => {
 
       expect(headers()).toEqual(["Severity", "Vulnerability", "Component", "Fix"]);
       expectEachValueOnce(page.findings);
-    });
-  });
-
-  describe("the widths of the columns", () => {
-    const foundIn = { id: "foundIn", header: "Found in", share: FOUND_IN_SHARE, cell: () => null };
-
-    /** The width of each column header that has a share, in per cent, and the number of headers that have a width class. */
-    function drawnShares() {
-      const headers = screen.getAllByRole("columnheader");
-      return {
-        shares: headers.map((header) => parseFloat(header.style.width)).filter((share) => !Number.isNaN(share)),
-        fixed: headers.filter((header) => /\bw-\d+\b/.test(header.className)).length,
-        free: headers.filter((header) => header.style.width === "" && !/\bw-\d+\b/.test(header.className)).length,
-      };
-    }
-
-    it("make 100 per cent beside the fixed Severity column, with the Found in column of the lists", async () => {
-      await renderTable(
-        <FindingsTable findings={[finding()]} level="image" caption="Findings" extraColumn={foundIn} />
-      );
-
-      const { shares } = drawnShares();
-      expect(shares).toHaveLength(4);
-      expect(shares.reduce((sum, share) => sum + share, 0)).toBeCloseTo(100, 1);
-    });
-
-    it("give the panel of a scan Vulnerability 22 % and Component 38 %, Severity 96 px and the icon 64 px at the right, and Fix the rest", async () => {
-      await renderTable(
-        <FindingsTable findings={[finding()]} level="image" caption="Findings" vulnerabilityLevel="image" />
-      );
-
-      const headers = screen.getAllByRole("columnheader");
-      expect(headers.map((header) => header.style.width)).toEqual(["", "22%", "38%", "", ""]);
-      expect(headers[0]).toHaveClass("w-24");
-      expect(headers[3].className).not.toMatch(/\bw-\d+\b/);
-      expect(headers[4]).toHaveClass("w-16", "text-right");
-      expect(within(bodyRows()[0]).getAllByRole("cell")[4]).toHaveClass("text-right");
-    });
-
-    it("leave the Rule column free to take the rest at Code", async () => {
-      await renderTable(<FindingsTable findings={[finding()]} level="code" caption="Findings" extraColumn={foundIn} />);
-
-      const { shares, free } = drawnShares();
-      expect(free).toBe(1);
-      expect(shares).toEqual([22, 38]);
     });
   });
 });

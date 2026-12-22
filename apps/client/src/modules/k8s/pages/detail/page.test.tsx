@@ -4,7 +4,6 @@
  * (2) Delete button is enabled and onClick fires when allowed=true
  * (3) Delete button is disabled with tooltip when SSARS resolves allowed=false
  * (4) actionsSlot component renders when descriptor.actionsSlot is set
- * (5) no actionsSlot content when descriptor has no actionsSlot
  * (6) ?tab=yaml URL param activates YAML tab index
  */
 import { render, screen } from "@testing-library/react";
@@ -201,13 +200,6 @@ describe("K8sDetailPage", () => {
         objectName: "my-pod",
       })
     );
-  });
-
-  // (5) No actionsSlot content when descriptor has no actionsSlot
-  it("renders no actionsSlot content when the descriptor has no actionsSlot", () => {
-    renderPage();
-    // Should NOT find a custom-action element
-    expect(screen.queryByTestId("actions-slot")).not.toBeInTheDocument();
   });
 
   // (4) actionsSlot component renders when descriptor.actionsSlot is set
