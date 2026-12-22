@@ -8,6 +8,7 @@ export default defineConfig({
   },
   test: {
     name: "trpc",
+    pool: "threads",
     include: ["src/**/*.test.{ts,tsx}"],
     exclude: ["*/**/node_modules/*", "*/**/dist/*"],
     // Inline the injected workspace package so `vi.resetModules()` re-evaluates its

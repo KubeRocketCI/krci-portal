@@ -5,6 +5,7 @@ export default defineProject({
   plugins: [tsconfigPaths({ root: "./" })],
   test: {
     name: "server",
+    pool: "threads",
     include: ["src/**/*.test.{ts,tsx}"],
     exclude: [
       "*/**/__mocks__/*",
