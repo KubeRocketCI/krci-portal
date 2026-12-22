@@ -89,7 +89,6 @@ jobs:
           plugin_marketplaces: "./claude-plugins"
           plugins: |
             krci-general@kuberocketci-plugins
-            krci-fullstack@kuberocketci-plugins
           prompt: |
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
@@ -126,16 +125,17 @@ jobs:
             2. "Review for simplicity, DRY violations, code elegance,
                and readability issues. Changed files: [LIST]. Use `git diff ${{ env.BASE_BRANCH }}...HEAD -- <file>`
                and Read tool to examine each file."
-            3. "Review for project convention violations (check CLAUDE.md),
+            3. "Review for project convention violations (check CLAUDE.md and
+               the .claude/skills/*/SKILL.md that match the changed files),
                architectural consistency, naming patterns, and import organization.
                Changed files: [LIST]. Use `git diff ${{ env.BASE_BRANCH }}...HEAD -- <file>`
                and Read tool to examine each file."
 
             ## Step 2 — Validate with domain expertise
 
-            Send all findings to a fullstack-dev agent
-            (subagent_type: "krci-fullstack:fullstack-dev") to validate against
-            project patterns (React/TypeScript/Radix UI/tRPC/form/table/K8s).
+            Send all findings to the project agent
+            (subagent_type: "fullstack-dev") to validate against the project skills.
+            If that agent type does not exist, validate them yourself against CLAUDE.md.
             Reject false positives that are actually correct project patterns.
             Keep only issues with confidence >= 80.
 
@@ -180,7 +180,7 @@ jobs:
             Do not execute /review as a slash command — this prompt IS the review.
           claude_args: |
             --max-turns 20
-            --allowedTools "Agent,Read,Write,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git blame:*),Bash(git fetch:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(pnpm:*),Bash(python3:*),Bash(find:*),Bash(tail:*),Bash(grep:*),Bash(head:*),Bash(wc:*)"
+            --allowedTools "Agent,Skill,Read,Write,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git blame:*),Bash(git fetch:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(pnpm:*),Bash(python3:*),Bash(find:*),Bash(tail:*),Bash(grep:*),Bash(head:*),Bash(wc:*)"
 
       - name: Post review summary
         if: always() && steps.review.outcome != 'skipped'

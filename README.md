@@ -168,16 +168,9 @@ Please refer to the following materials to get more info about the KRCI portal u
 
 We welcome contributions from the community! Please read our [Contributing Guidelines](CONTRIBUTING.md) before submitting pull requests.
 
-### Claude Code Plugins
+### Claude Code
 
-The project provides [Claude Code plugins](https://github.com/KubeRocketCI/claude-plugins) to accelerate development with AI assistance. The `krci-fullstack` plugin offers commands for implementing features and fixing issues in the portal codebase. To get started, install the plugin:
-
-  ```bash
-  claude plugin marketplace add KubeRocketCI/claude-plugins
-  claude plugin install krci-fullstack
-  ```
-
-Once installed, use `/krci-fullstack:implement-feature` to scaffold new features or `/krci-fullstack:fix-issue` to diagnose and fix bugs.
+The repository holds its Claude Code skills (`.claude/skills/`) and the `fullstack-dev` agent (`.claude/agents/`). Claude Code loads them from the checkout. `CLAUDE.md` describes the flow, which also uses the `mattpocock-skills` plugin.
 
 ### Development Workflow
 
