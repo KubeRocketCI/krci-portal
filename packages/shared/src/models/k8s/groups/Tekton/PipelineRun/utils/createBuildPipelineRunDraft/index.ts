@@ -1,5 +1,5 @@
 import { truncateName, createRandomString, stripLeadingSlash } from "../../../../../../../utils/index.js";
-import { Codebase, GitServer, CodebaseBranch, gitProvider, getGitServerSSHHost } from "../../../../KRCI/index.js";
+import { Codebase, GitServer, CodebaseBranch, getGitServerSSHCloneUrl } from "../../../../KRCI/index.js";
 import { PipelineRun } from "../../types.js";
 import { pipelineRunLabels } from "../../labels.js";
 import { pipelineType } from "../../../Pipeline/constants.js";
@@ -76,12 +76,6 @@ export const createBuildPipelineRunDraft = ({
     spec: { branchName: codebaseBranchName },
   } = codebaseBranch;
 
-  const {
-    spec: { gitUser, sshPort },
-  } = gitServer;
-
-  const gitHost = getGitServerSSHHost(gitServer.spec);
-
   const base = structuredClone(pipelineRunTemplate);
 
   const namePrefix = `build-`;
@@ -125,10 +119,7 @@ export const createBuildPipelineRunDraft = ({
   );
 
   const sources: BuildParamSources = {
-    gitSourceUrl:
-      gitServer.spec.gitProvider === gitProvider.gerrit
-        ? `ssh://${gitUser}@${gitHost}:${sshPort}/${gitUrlPathWithoutSlashAtStart}`
-        : `${gitUser}@${gitHost}:${gitUrlPathWithoutSlashAtStart}`,
+    gitSourceUrl: getGitServerSSHCloneUrl(gitServer.spec, codebaseGitUrlPath),
     codebaseName,
     codebaseBranchName,
     codebaseBranchMetadataName,
