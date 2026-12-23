@@ -1,5 +1,5 @@
 import { truncateName, createRandomString, stripLeadingSlash } from "../../../../../../../utils/index.js";
-import { Codebase, GitServer, CodebaseBranch, gitProvider, getGitServerSSHHost } from "../../../../KRCI/index.js";
+import { Codebase, GitServer, CodebaseBranch, getGitServerSSHCloneUrl } from "../../../../KRCI/index.js";
 import { PipelineRun } from "../../types.js";
 import { pipelineRunLabels } from "../../labels.js";
 import { pipelineType } from "../../../Pipeline/constants.js";
@@ -32,12 +32,6 @@ export function createSecurityPipelineRunDraft({
     metadata: { name: codebaseBranchMetadataName },
     spec: { branchName: codebaseBranchName },
   } = codebaseBranch;
-
-  const {
-    spec: { gitUser, sshPort },
-  } = gitServer;
-
-  const gitHost = getGitServerSSHHost(gitServer.spec);
 
   const base = structuredClone(pipelineRunTemplate);
 
@@ -74,10 +68,7 @@ export function createSecurityPipelineRunDraft({
   for (const param of base.spec.params || []) {
     switch (param.name) {
       case "git-source-url":
-        param.value =
-          gitServer.spec.gitProvider === gitProvider.gerrit
-            ? `ssh://${gitUser}@${gitHost}:${sshPort}/${gitUrlPathWithoutSlashAtStart}`
-            : `${gitUser}@${gitHost}:${gitUrlPathWithoutSlashAtStart}`;
+        param.value = getGitServerSSHCloneUrl(gitServer.spec, codebaseGitUrlPath);
         break;
       case "git-source-revision":
         param.value = codebaseBranchName;
