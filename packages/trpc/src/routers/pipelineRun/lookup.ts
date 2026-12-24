@@ -97,6 +97,30 @@ export function findGitServer(
   );
 }
 
+/** `spec.gitServer` is text that the Codebase author sets; the read runs with the token of the caller. */
+export async function getProjectGitServer(
+  k8sClient: Pick<K8sClient, "getResource">,
+  namespace: string,
+  codebase: Codebase
+): Promise<GitServer> {
+  const project = codebase.metadata.name;
+  const gitServerName = codebase.spec.gitServer;
+
+  if (!tektonInputSchemas.k8sSubdomainName.safeParse(gitServerName).success) {
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: `codebase '${project}' references a git server that is not a Kubernetes name`,
+      cause: validationCause("git_server_not_found", { project }),
+    });
+  }
+
+  return getResourceOrThrowNotFound<GitServer>(
+    () => k8sClient.getResource(k8sGitServerConfig, gitServerName, namespace) as Promise<GitServer>,
+    `codebase '${project}' references a git server that does not exist`,
+    { reason: "git_server_not_found", params: { project, gitServer: gitServerName } }
+  );
+}
+
 export async function listProjectBranches(
   k8sClient: ResourceLister,
   namespace: string,

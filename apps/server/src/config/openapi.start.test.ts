@@ -6,6 +6,12 @@ import {
   GENERATED_SUFFIX,
 } from "./__fixtures__/pipelineRunStores.js";
 import {
+  gitServerOf,
+  gitTriggerTemplate,
+  HTTPS_GIT_SERVER,
+  SSH_GIT_SERVER,
+} from "./__fixtures__/gitSource.js";
+import {
   createRestTestApp,
   logLineOf,
   PERMISSION_ADVICE,
@@ -260,5 +266,212 @@ describe("POST /rest/v1/pipelineruns: permission faults", () => {
       reason: "unauthenticated",
     });
     expect(k8s.getResource).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /rest/v1/pipelineruns: the Git source of the run", () => {
+  const TEMPLATE_LABEL = {
+    "app.edp.epam.com/triggertemplate": "gitlab-build-template",
+  };
+
+  const NEW_TEMPLATE = gitTriggerTemplate(
+    "gitlab-build-template",
+    "git-creds",
+    "$(tt.params.gitSecretName)"
+  );
+  const OLD_TEMPLATE = gitTriggerTemplate(
+    "gitlab-build-template",
+    "ssh-creds",
+    "ci-gitlab"
+  );
+  const gitServer = (spec: Record<string, unknown>) =>
+    gitServerOf("gitlab", "gitlab.example.com", spec);
+  const SSH_SERVER = gitServer(SSH_GIT_SERVER);
+  const HTTPS_SERVER = gitServer(HTTPS_GIT_SERVER);
+
+  let resources: Record<string, { metadata: { name: string } } | undefined>;
+  let reads: string[];
+
+  beforeEach(() => {
+    reads = [];
+    resources = {
+      Pipeline: {
+        ...PIPELINE,
+        metadata: { name: "foo-build", labels: TEMPLATE_LABEL },
+        spec: { params: [{ name: "git-source-url", type: "string" }] },
+      } as never,
+      TriggerTemplate: NEW_TEMPLATE,
+      Codebase: {
+        metadata: { name: "my-app" },
+        spec: { gitServer: "gitlab", gitUrlPath: "/org/my-app" },
+      } as never,
+      GitServer: SSH_SERVER,
+    };
+    k8s.getResource.mockImplementation(
+      async (config: { kind: string }, name: string) => {
+        reads.push(config.kind);
+        const resource = resources[config.kind];
+        if (resource?.metadata.name !== name) throw k8sApiError(404);
+        return resource;
+      }
+    );
+  });
+
+  function gitSourceOfDraft() {
+    const { spec } = k8s.createResource.mock.calls[0][2] as {
+      spec: {
+        params: { name: string; value: string }[];
+        workspaces: { name: string; secret: { secretName: string } }[];
+      };
+    };
+    return {
+      url: spec.params.find(({ name }) => name === "git-source-url")?.value,
+      workspaces: spec.workspaces,
+    };
+  }
+
+  const REQUEST = {
+    namespace: "edp",
+    pipeline: "foo-build",
+    params: { CODEBASE_NAME: "my-app" },
+  };
+
+  it("edp-tekton 0.31.0, GitServer with nameSshKeySecret: its secret and the SSH URL of the Project", async () => {
+    const res = await start(REQUEST);
+
+    expect(res.statusCode).toBe(201);
+    expect(gitSourceOfDraft()).toEqual({
+      url: "git@gitlab.example.com:org/my-app",
+      workspaces: [{ name: "git-creds", secret: { secretName: "ci-git" } }],
+    });
+  });
+
+  it("edp-tekton 0.31.0, GitServer with secretRef: its secret and the HTTPS URL of the Project", async () => {
+    resources.GitServer = HTTPS_SERVER;
+
+    const res = await start(REQUEST);
+
+    expect(res.statusCode).toBe(201);
+    expect(gitSourceOfDraft()).toEqual({
+      url: "https://gitlab.example.com/org/my-app.git",
+      workspaces: [{ name: "git-creds", secret: { secretName: "git-token" } }],
+    });
+  });
+
+  it("keeps a clone URL of the request", async () => {
+    const res = await start({
+      ...REQUEST,
+      params: {
+        ...REQUEST.params,
+        "git-source-url": "git@gitlab.example.com:fork/my-app",
+      },
+    });
+
+    expect(res.statusCode).toBe(201);
+    expect(gitSourceOfDraft().url).toBe("git@gitlab.example.com:fork/my-app");
+  });
+
+  it("a dry run answers the manifest with the secret of the GitServer", async () => {
+    const res = await start({ ...REQUEST, dryRun: true });
+
+    expect(res.statusCode).toBe(201);
+    expect(
+      res.json<{ manifest: { spec: { workspaces: unknown[] } } }>().manifest
+        .spec.workspaces
+    ).toEqual([{ name: "git-creds", secret: { secretName: "ci-git" } }]);
+    expect(k8s.createResource).not.toHaveBeenCalled();
+  });
+
+  it("edp-tekton 0.30.0: starts the run with the secret of the TriggerTemplate and reads no Project and no GitServer", async () => {
+    resources.TriggerTemplate = OLD_TEMPLATE;
+
+    const res = await start({ namespace: "edp", pipeline: "foo-build" });
+
+    expect(res.statusCode).toBe(201);
+    expect(gitSourceOfDraft()).toEqual({
+      url: "",
+      workspaces: [{ name: "ssh-creds", secret: { secretName: "ci-gitlab" } }],
+    });
+    expect(reads).toEqual(["Pipeline", "TriggerTemplate"]);
+  });
+
+  it.each([{ dryRun: false }, { dryRun: true }])(
+    "edp-tekton 0.31.0, no CODEBASE_NAME, dryRun $dryRun: 400 invalid_input that names the param, and no run",
+    async ({ dryRun }) => {
+      const res = await start({
+        namespace: "edp",
+        pipeline: "foo-build",
+        dryRun,
+      });
+
+      expect(res.statusCode).toBe(400);
+      expect(res.json<RestErrorBody>().error).toEqual({
+        code: "BAD_REQUEST",
+        reason: "invalid_input",
+        message:
+          "The input is not valid. `params.CODEBASE_NAME` is required: " +
+          "it names the Project whose Git server gives the Git secret.",
+      });
+      expect(reads).toEqual(["Pipeline", "TriggerTemplate"]);
+      expect(k8s.createResource).not.toHaveBeenCalled();
+    }
+  );
+
+  it("an unknown Project gives 404 project_not_found", async () => {
+    resources.Codebase = undefined;
+
+    const res = await start(REQUEST);
+
+    expect(res.statusCode).toBe(404);
+    expect(res.json<RestErrorBody>().error).toEqual({
+      code: "NOT_FOUND",
+      reason: "project_not_found",
+      message: "The namespace edp has no Project my-app.",
+    });
+    expect(k8s.createResource).not.toHaveBeenCalled();
+  });
+
+  it("a Project whose GitServer does not exist gives 404 git_server_not_found", async () => {
+    resources.GitServer = undefined;
+
+    const res = await start(REQUEST);
+
+    expect(res.statusCode).toBe(404);
+    expect(res.json<RestErrorBody>().error.reason).toBe("git_server_not_found");
+    expect(k8s.createResource).not.toHaveBeenCalled();
+  });
+
+  it("a clone URL of the request that is not HTTPS, with a GitServer with secretRef: 400 invalid_input", async () => {
+    resources.GitServer = HTTPS_SERVER;
+
+    const res = await start({
+      ...REQUEST,
+      params: {
+        ...REQUEST.params,
+        "git-source-url": "git@gitlab.example.com:org/my-app",
+      },
+    });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json<RestErrorBody>().error).toEqual({
+      code: "BAD_REQUEST",
+      reason: "invalid_input",
+      message:
+        "The input is not valid. `params.git-source-url` must be an HTTPS URL: " +
+        "the Git server of the Project uses HTTPS.",
+    });
+    expect(k8s.createResource).not.toHaveBeenCalled();
+  });
+
+  it("a GitServer that names no secret gives 400 invalid_input and no run", async () => {
+    resources.GitServer = gitServer({});
+
+    const res = await start(REQUEST);
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json<RestErrorBody>().error.message).toBe(
+      "The input is not valid. `params.CODEBASE_NAME` names a Project whose Git server has no secret."
+    );
+    expect(k8s.createResource).not.toHaveBeenCalled();
   });
 });

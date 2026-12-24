@@ -1,0 +1,718 @@
+{
+  "source": "edp-tekton v0.30.0, chart pipelines-library, default values",
+  "triggerTemplates": {
+    "github-build-template": {
+      "apiVersion": "triggers.tekton.dev/v1beta1",
+      "kind": "TriggerTemplate",
+      "metadata": {
+        "name": "github-build-template"
+      },
+      "spec": {
+        "params": [
+          {
+            "name": "gitrevision"
+          },
+          {
+            "name": "gitbranch"
+          },
+          {
+            "name": "targetBranch",
+            "description": "Target branch of Pull Request"
+          },
+          {
+            "name": "gitauthor"
+          },
+          {
+            "name": "gitavatar"
+          },
+          {
+            "name": "gitchangeurl",
+            "description": "Pull request URL"
+          },
+          {
+            "name": "gitrepositoryurl"
+          },
+          {
+            "name": "gitrepositoryname"
+          },
+          {
+            "name": "codebase"
+          },
+          {
+            "name": "gitsha"
+          },
+          {
+            "name": "gitfullrepositoryname",
+            "description": "Codebase name used in pipeline"
+          },
+          {
+            "name": "codebasebranch",
+            "description": "Codebasebranch name used in pipeline"
+          },
+          {
+            "name": "changeNumber",
+            "description": "Change number from Merge Request"
+          },
+          {
+            "name": "commitMessagePattern",
+            "description": "Commit message pattern to run commit-validate task"
+          },
+          {
+            "name": "commitMessage",
+            "description": "Commit message"
+          },
+          {
+            "name": "pipelineName",
+            "description": "Pipeline to trigger. Populated by krci interceptor from codebasebranch spec"
+          },
+          {
+            "name": "serviceAccount",
+            "description": "ServiceAccount for the PipelineRun. Populated by krci interceptor",
+            "default": "tekton-unprivileged"
+          }
+        ],
+        "resourcetemplates": [
+          {
+            "apiVersion": "tekton.dev/v1",
+            "kind": "PipelineRun",
+            "metadata": {
+              "generateName": "build-$(tt.params.codebasebranch)-",
+              "labels": {
+                "app.edp.epam.com/codebasebranch": "$(tt.params.codebasebranch)",
+                "app.edp.epam.com/codebase": "$(tt.params.codebase)",
+                "app.edp.epam.com/pipelinetype": "build"
+              },
+              "annotations": {
+                "argocd.argoproj.io/compare-options": "IgnoreExtraneous",
+                "results.tekton.dev/resultAnnotations": "{\"app.edp.epam.com/git-commit-sha\": \"$(tt.params.gitsha)\",\n\"app.edp.epam.com/git-branch\": \"$(tt.params.gitbranch)\",\n\"app.edp.epam.com/git-target-branch\": \"$(tt.params.targetBranch)\",\n\"app.edp.epam.com/git-change-number\": \"$(tt.params.changeNumber)\",\n\"app.edp.epam.com/git-repository\": \"$(tt.params.gitfullrepositoryname)\",\n\"app.edp.epam.com/git-author\": \"$(tt.params.gitauthor)\",\n\"app.edp.epam.com/git-avatar\": \"$(tt.params.gitavatar)\",\n\"app.edp.epam.com/git-change-url\": \"$(tt.params.gitchangeurl)\"}"
+              }
+            },
+            "spec": {
+              "timeouts": {
+                "pipeline": "1h10m0s",
+                "finally": "10m0s"
+              },
+              "taskRunTemplate": {
+                "serviceAccountName": "$(tt.params.serviceAccount)"
+              },
+              "pipelineRef": {
+                "name": "$(tt.params.pipelineName)"
+              },
+              "params": [
+                {
+                  "name": "git-source-url",
+                  "value": "$(tt.params.gitrepositoryurl)"
+                },
+                {
+                  "name": "git-source-revision",
+                  "value": "$(tt.params.gitrevision)"
+                },
+                {
+                  "name": "CODEBASE_NAME",
+                  "value": "$(tt.params.codebase)"
+                },
+                {
+                  "name": "CODEBASEBRANCH_NAME",
+                  "value": "$(tt.params.codebasebranch)"
+                },
+                {
+                  "name": "changeNumber",
+                  "value": "$(tt.params.changeNumber)"
+                },
+                {
+                  "name": "gitfullrepositoryname",
+                  "value": "$(tt.params.gitfullrepositoryname)"
+                },
+                {
+                  "name": "COMMIT_MESSAGE_PATTERN",
+                  "value": "$(tt.params.commitMessagePattern)"
+                },
+                {
+                  "name": "COMMIT_MESSAGE",
+                  "value": "$(tt.params.commitMessage)"
+                }
+              ],
+              "workspaces": [
+                {
+                  "name": "shared-workspace",
+                  "volumeClaimTemplate": {
+                    "spec": {
+                      "accessModes": ["ReadWriteOnce"],
+                      "resources": {
+                        "requests": {
+                          "storage": "7Gi"
+                        }
+                      }
+                    }
+                  },
+                  "subPath": "codebase"
+                },
+                {
+                  "name": "ssh-creds",
+                  "secret": {
+                    "secretName": "ci-github"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "github-security-template": {
+      "apiVersion": "triggers.tekton.dev/v1beta1",
+      "kind": "TriggerTemplate",
+      "metadata": {
+        "name": "github-security-template"
+      },
+      "spec": {
+        "params": [
+          {
+            "name": "gitrevision"
+          },
+          {
+            "name": "codebase"
+          },
+          {
+            "name": "gitrepositoryurl"
+          }
+        ],
+        "resourcetemplates": [
+          {
+            "apiVersion": "tekton.dev/v1",
+            "kind": "PipelineRun",
+            "metadata": {
+              "generateName": "github-security-scan-",
+              "labels": {
+                "app.edp.epam.com/pipelinetype": "security"
+              },
+              "annotations": {
+                "argocd.argoproj.io/compare-options": "IgnoreExtraneous"
+              }
+            },
+            "spec": {
+              "taskRunTemplate": {
+                "serviceAccountName": "tekton-security"
+              },
+              "pipelineRef": {
+                "name": "github-security-scan"
+              },
+              "params": [
+                {
+                  "name": "git-source-url",
+                  "value": "$(tt.params.gitrepositoryurl)"
+                },
+                {
+                  "name": "git-source-revision",
+                  "value": "$(tt.params.gitrevision)"
+                },
+                {
+                  "name": "CODEBASE_NAME",
+                  "value": "$(tt.params.codebase)"
+                }
+              ],
+              "workspaces": [
+                {
+                  "name": "shared-workspace",
+                  "volumeClaimTemplate": {
+                    "spec": {
+                      "accessModes": ["ReadWriteOnce"],
+                      "resources": {
+                        "requests": {
+                          "storage": "7Gi"
+                        }
+                      }
+                    }
+                  },
+                  "subPath": "codebase"
+                },
+                {
+                  "name": "ssh-creds",
+                  "secret": {
+                    "secretName": "ci-github"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "gitlab-build-template": {
+      "apiVersion": "triggers.tekton.dev/v1beta1",
+      "kind": "TriggerTemplate",
+      "metadata": {
+        "name": "gitlab-build-template"
+      },
+      "spec": {
+        "params": [
+          {
+            "name": "gitrevision"
+          },
+          {
+            "name": "gitbranch"
+          },
+          {
+            "name": "targetBranch",
+            "description": "Target branch of Merge Request"
+          },
+          {
+            "name": "gitauthor"
+          },
+          {
+            "name": "gitavatar"
+          },
+          {
+            "name": "gitchangeurl",
+            "description": "Pull request URL"
+          },
+          {
+            "name": "gitrepositoryurl"
+          },
+          {
+            "name": "gitrepositoryname"
+          },
+          {
+            "name": "gitfullrepositoryname"
+          },
+          {
+            "name": "codebase",
+            "description": "Codebase name used in pipeline"
+          },
+          {
+            "name": "codebasebranch",
+            "description": "Codebasebranch name used in pipeline"
+          },
+          {
+            "name": "commitMessagePattern",
+            "description": "Commit message pattern to run commit-validate task"
+          },
+          {
+            "name": "commitMessage",
+            "description": "Commit message"
+          },
+          {
+            "name": "changeNumber",
+            "description": "Change number from Merge Request"
+          },
+          {
+            "name": "pipelineName",
+            "description": "Pipeline to trigger. Populated by krci interceptor from codebasebranch spec"
+          },
+          {
+            "name": "serviceAccount",
+            "description": "ServiceAccount for the PipelineRun. Populated by krci interceptor",
+            "default": "tekton-unprivileged"
+          }
+        ],
+        "resourcetemplates": [
+          {
+            "apiVersion": "tekton.dev/v1",
+            "kind": "PipelineRun",
+            "metadata": {
+              "generateName": "build-$(tt.params.codebasebranch)-",
+              "labels": {
+                "app.edp.epam.com/codebasebranch": "$(tt.params.codebasebranch)",
+                "app.edp.epam.com/codebase": "$(tt.params.codebase)",
+                "app.edp.epam.com/pipelinetype": "build"
+              },
+              "annotations": {
+                "argocd.argoproj.io/compare-options": "IgnoreExtraneous",
+                "results.tekton.dev/resultAnnotations": "{\"app.edp.epam.com/git-commit-sha\": \"$(tt.params.gitrevision)\",\n\"app.edp.epam.com/git-branch\": \"$(tt.params.gitbranch)\",\n\"app.edp.epam.com/git-target-branch\": \"$(tt.params.targetBranch)\",\n\"app.edp.epam.com/git-change-number\": \"$(tt.params.changeNumber)\",\n\"app.edp.epam.com/git-repository\": \"$(tt.params.gitfullrepositoryname)\",\n\"app.edp.epam.com/git-author\": \"$(tt.params.gitauthor)\",\n\"app.edp.epam.com/git-avatar\": \"$(tt.params.gitavatar)\",\n\"app.edp.epam.com/git-change-url\": \"$(tt.params.gitchangeurl)\"}"
+              }
+            },
+            "spec": {
+              "timeouts": {
+                "pipeline": "1h10m0s",
+                "finally": "10m0s"
+              },
+              "taskRunTemplate": {
+                "serviceAccountName": "$(tt.params.serviceAccount)"
+              },
+              "pipelineRef": {
+                "name": "$(tt.params.pipelineName)"
+              },
+              "params": [
+                {
+                  "name": "git-source-url",
+                  "value": "$(tt.params.gitrepositoryurl)"
+                },
+                {
+                  "name": "targetBranch",
+                  "value": "$(tt.params.targetBranch)"
+                },
+                {
+                  "name": "git-source-revision",
+                  "value": "$(tt.params.gitrevision)"
+                },
+                {
+                  "name": "CODEBASE_NAME",
+                  "value": "$(tt.params.codebase)"
+                },
+                {
+                  "name": "CODEBASEBRANCH_NAME",
+                  "value": "$(tt.params.codebasebranch)"
+                },
+                {
+                  "name": "changeNumber",
+                  "value": "$(tt.params.changeNumber)"
+                },
+                {
+                  "name": "gitfullrepositoryname",
+                  "value": "$(tt.params.gitfullrepositoryname)"
+                },
+                {
+                  "name": "COMMIT_MESSAGE_PATTERN",
+                  "value": "$(tt.params.commitMessagePattern)"
+                },
+                {
+                  "name": "COMMIT_MESSAGE",
+                  "value": "$(tt.params.commitMessage)"
+                }
+              ],
+              "workspaces": [
+                {
+                  "name": "shared-workspace",
+                  "volumeClaimTemplate": {
+                    "spec": {
+                      "accessModes": ["ReadWriteOnce"],
+                      "resources": {
+                        "requests": {
+                          "storage": "7Gi"
+                        }
+                      }
+                    }
+                  },
+                  "subPath": "codebase"
+                },
+                {
+                  "name": "ssh-creds",
+                  "secret": {
+                    "secretName": "ci-gitlab"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "gitlab-security-template": {
+      "apiVersion": "triggers.tekton.dev/v1beta1",
+      "kind": "TriggerTemplate",
+      "metadata": {
+        "name": "gitlab-security-template"
+      },
+      "spec": {
+        "params": [
+          {
+            "name": "gitrevision"
+          },
+          {
+            "name": "codebase"
+          },
+          {
+            "name": "gitrepositoryurl"
+          }
+        ],
+        "resourcetemplates": [
+          {
+            "apiVersion": "tekton.dev/v1",
+            "kind": "PipelineRun",
+            "metadata": {
+              "generateName": "gitlab-security-scan-",
+              "labels": {
+                "app.edp.epam.com/pipelinetype": "security"
+              },
+              "annotations": {
+                "argocd.argoproj.io/compare-options": "IgnoreExtraneous"
+              }
+            },
+            "spec": {
+              "taskRunTemplate": {
+                "serviceAccountName": "tekton-security"
+              },
+              "pipelineRef": {
+                "name": "gitlab-security-scan"
+              },
+              "params": [
+                {
+                  "name": "git-source-url",
+                  "value": "$(tt.params.gitrepositoryurl)"
+                },
+                {
+                  "name": "git-source-revision",
+                  "value": "$(tt.params.gitrevision)"
+                },
+                {
+                  "name": "CODEBASE_NAME",
+                  "value": "$(tt.params.codebase)"
+                }
+              ],
+              "workspaces": [
+                {
+                  "name": "shared-workspace",
+                  "volumeClaimTemplate": {
+                    "spec": {
+                      "accessModes": ["ReadWriteOnce"],
+                      "resources": {
+                        "requests": {
+                          "storage": "7Gi"
+                        }
+                      }
+                    }
+                  },
+                  "subPath": "codebase"
+                },
+                {
+                  "name": "ssh-creds",
+                  "secret": {
+                    "secretName": "ci-gitlab"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "bitbucket-build-template": {
+      "apiVersion": "triggers.tekton.dev/v1beta1",
+      "kind": "TriggerTemplate",
+      "metadata": {
+        "name": "bitbucket-build-template"
+      },
+      "spec": {
+        "params": [
+          {
+            "name": "gitrevision"
+          },
+          {
+            "name": "gitbranch"
+          },
+          {
+            "name": "targetBranch",
+            "description": "Target branch of Pull Request"
+          },
+          {
+            "name": "gitrepositoryurl"
+          },
+          {
+            "name": "gitsha"
+          },
+          {
+            "name": "gitrepositoryname"
+          },
+          {
+            "name": "gitfullrepositoryname",
+            "description": "Full Repo name. Used in \"bitbucket-set-status\" step as REPO_PATH_ONLY"
+          },
+          {
+            "name": "codebase",
+            "description": "Codebase name used in pipeline"
+          },
+          {
+            "name": "codebasebranch",
+            "description": "Codebasebranch name used in pipeline"
+          },
+          {
+            "name": "gitauthor"
+          },
+          {
+            "name": "gitavatar"
+          },
+          {
+            "name": "gitchangeurl",
+            "description": "Pull request URL"
+          },
+          {
+            "name": "commitMessagePattern",
+            "description": "Commit message pattern to run commit-validate task"
+          },
+          {
+            "name": "commitMessage",
+            "description": "Commit message"
+          },
+          {
+            "name": "changeNumber",
+            "description": "Change number from Merge Request"
+          },
+          {
+            "name": "pipelineName",
+            "description": "Pipeline to trigger. Populated by krci interceptor from codebasebranch spec"
+          },
+          {
+            "name": "serviceAccount",
+            "description": "ServiceAccount for the PipelineRun. Populated by krci interceptor",
+            "default": "tekton-unprivileged"
+          }
+        ],
+        "resourcetemplates": [
+          {
+            "apiVersion": "tekton.dev/v1",
+            "kind": "PipelineRun",
+            "metadata": {
+              "generateName": "build-$(tt.params.codebasebranch)-",
+              "labels": {
+                "app.edp.epam.com/codebasebranch": "$(tt.params.codebasebranch)",
+                "app.edp.epam.com/codebase": "$(tt.params.codebase)",
+                "app.edp.epam.com/pipelinetype": "build"
+              },
+              "annotations": {
+                "argocd.argoproj.io/compare-options": "IgnoreExtraneous",
+                "results.tekton.dev/resultAnnotations": "{\"app.edp.epam.com/git-commit-sha\": \"$(tt.params.gitsha)\",\n\"app.edp.epam.com/git-branch\": \"$(tt.params.gitbranch)\",\n\"app.edp.epam.com/git-target-branch\": \"$(tt.params.targetBranch)\",\n\"app.edp.epam.com/git-change-number\": \"$(tt.params.changeNumber)\",\n\"app.edp.epam.com/git-repository\": \"$(tt.params.gitfullrepositoryname)\",\n\"app.edp.epam.com/git-author\": \"$(tt.params.gitauthor)\",\n\"app.edp.epam.com/git-avatar\": \"$(tt.params.gitavatar)\",\n\"app.edp.epam.com/git-change-url\": \"$(tt.params.gitchangeurl)\"}"
+              }
+            },
+            "spec": {
+              "timeouts": {
+                "pipeline": "1h10m0s",
+                "finally": "10m0s"
+              },
+              "taskRunTemplate": {
+                "serviceAccountName": "$(tt.params.serviceAccount)"
+              },
+              "pipelineRef": {
+                "name": "$(tt.params.pipelineName)"
+              },
+              "params": [
+                {
+                  "name": "git-source-url",
+                  "value": "$(tt.params.gitrepositoryurl)"
+                },
+                {
+                  "name": "git-source-revision",
+                  "value": "$(tt.params.gitrevision)"
+                },
+                {
+                  "name": "gitfullrepositoryname",
+                  "value": "$(tt.params.gitfullrepositoryname)"
+                },
+                {
+                  "name": "CODEBASE_NAME",
+                  "value": "$(tt.params.codebase)"
+                },
+                {
+                  "name": "CODEBASEBRANCH_NAME",
+                  "value": "$(tt.params.codebasebranch)"
+                },
+                {
+                  "name": "changeNumber",
+                  "value": "$(tt.params.changeNumber)"
+                },
+                {
+                  "name": "COMMIT_MESSAGE_PATTERN",
+                  "value": "$(tt.params.commitMessagePattern)"
+                },
+                {
+                  "name": "COMMIT_MESSAGE",
+                  "value": "$(tt.params.commitMessage)"
+                }
+              ],
+              "workspaces": [
+                {
+                  "name": "shared-workspace",
+                  "volumeClaimTemplate": {
+                    "spec": {
+                      "accessModes": ["ReadWriteOnce"],
+                      "resources": {
+                        "requests": {
+                          "storage": "7Gi"
+                        }
+                      }
+                    }
+                  },
+                  "subPath": "codebase"
+                },
+                {
+                  "name": "ssh-creds",
+                  "secret": {
+                    "secretName": "ci-bitbucket"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "bitbucket-security-template": {
+      "apiVersion": "triggers.tekton.dev/v1beta1",
+      "kind": "TriggerTemplate",
+      "metadata": {
+        "name": "bitbucket-security-template"
+      },
+      "spec": {
+        "params": [
+          {
+            "name": "gitrevision"
+          },
+          {
+            "name": "codebase"
+          },
+          {
+            "name": "gitrepositoryurl"
+          }
+        ],
+        "resourcetemplates": [
+          {
+            "apiVersion": "tekton.dev/v1",
+            "kind": "PipelineRun",
+            "metadata": {
+              "generateName": "bitbucket-security-scan-",
+              "labels": {
+                "app.edp.epam.com/pipelinetype": "security"
+              },
+              "annotations": {
+                "argocd.argoproj.io/compare-options": "IgnoreExtraneous"
+              }
+            },
+            "spec": {
+              "taskRunTemplate": {
+                "serviceAccountName": "tekton-security"
+              },
+              "pipelineRef": {
+                "name": "bitbucket-security-scan"
+              },
+              "params": [
+                {
+                  "name": "git-source-url",
+                  "value": "$(tt.params.gitrepositoryurl)"
+                },
+                {
+                  "name": "git-source-revision",
+                  "value": "$(tt.params.gitrevision)"
+                },
+                {
+                  "name": "CODEBASE_NAME",
+                  "value": "$(tt.params.codebase)"
+                }
+              ],
+              "workspaces": [
+                {
+                  "name": "shared-workspace",
+                  "volumeClaimTemplate": {
+                    "spec": {
+                      "accessModes": ["ReadWriteOnce"],
+                      "resources": {
+                        "requests": {
+                          "storage": "7Gi"
+                        }
+                      }
+                    }
+                  },
+                  "subPath": "codebase"
+                },
+                {
+                  "name": "ssh-creds",
+                  "secret": {
+                    "secretName": "ci-bitbucket"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

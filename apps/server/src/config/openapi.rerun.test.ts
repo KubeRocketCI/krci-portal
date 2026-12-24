@@ -205,6 +205,21 @@ describe("POST /rest/v1/pipelineruns/{name}/reruns", () => {
     ).toMatch(/^r-build-my-app-abc-[a-z0-9]{4}$/);
   });
 
+  it("binds git-creds to the secret of ssh-creds for a Source run of edp-tekton 0.30.0, also with a param override", async () => {
+    (sourceManifest.spec as Json).workspaces = [
+      { name: "ssh-creds", secret: { secretName: "ci-gitlab" } },
+    ];
+
+    const res = await rerun({ params: { version: "new" } });
+
+    expect(res.statusCode).toBe(201);
+    const draft = k8s.createResource.mock.calls[0][2] as Json;
+    expect((draft.spec as Json).workspaces).toEqual([
+      { name: "ssh-creds", secret: { secretName: "ci-gitlab" } },
+      { name: "git-creds", secret: { secretName: "ci-gitlab" } },
+    ]);
+  });
+
   it("reads the archived Source run manifest when no live run exists", async () => {
     clusterRuns = [];
     history.archive(source);

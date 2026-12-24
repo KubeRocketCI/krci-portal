@@ -231,6 +231,7 @@ describe("testing createRerunPipelineRun", () => {
             name: "settings",
             configMap: { name: "custom-test-build-tool-settings" },
           },
+          { name: "git-creds", secret: { secretName: "secretName" } },
         ],
       },
     });
@@ -323,6 +324,62 @@ describe("testing createRerunPipelineRun", () => {
     expect(original.metadata.annotations).toEqual({
       "app.edp.epam.com/queue-cancel-reason": "user-cancelled",
       "argocd.argoproj.io/compare-options": "IgnoreExtraneous",
+    });
+  });
+
+  describe("Git credentials workspace", () => {
+    const runWith = (workspaces: unknown[]) =>
+      ({
+        apiVersion: "tekton.dev/v1",
+        kind: "PipelineRun",
+        metadata: { name: "build-app-main-abcd", namespace: "edp" },
+        spec: { pipelineRef: { name: "gitlab-npm-app-build-default" }, workspaces },
+      }) as unknown as PipelineRun;
+
+    const sharedWorkspace = { name: "shared-workspace", subPath: "codebase", volumeClaimTemplate: { spec: {} } };
+
+    it("binds git-creds to the secret of ssh-creds for a run of edp-tekton 0.30.0", () => {
+      const rerun = createRerunPipelineRun(
+        runWith([sharedWorkspace, { name: "ssh-creds", secret: { secretName: "ci-gitlab" } }])
+      );
+
+      expect(rerun.spec.workspaces).toEqual([
+        sharedWorkspace,
+        { name: "ssh-creds", secret: { secretName: "ci-gitlab" } },
+        { name: "git-creds", secret: { secretName: "ci-gitlab" } },
+      ]);
+    });
+
+    it.each([
+      {
+        case: "a run that binds git-creds",
+        workspaces: [sharedWorkspace, { name: "git-creds", secret: { secretName: "ci-gitlab" } }],
+      },
+      {
+        case: "a run that binds both names",
+        workspaces: [
+          { name: "ssh-creds", secret: { secretName: "ci-old" } },
+          { name: "git-creds", secret: { secretName: "ci-new" } },
+        ],
+      },
+      { case: "a run with no Git credentials workspace", workspaces: [sharedWorkspace] },
+    ])("keeps the workspaces of $case", ({ workspaces }) => {
+      expect(createRerunPipelineRun(runWith(workspaces)).spec.workspaces).toEqual(workspaces);
+    });
+
+    it("keeps a run with no workspaces", () => {
+      const run = runWith([]);
+      delete run.spec.workspaces;
+
+      expect(createRerunPipelineRun(run).spec).toEqual({ pipelineRef: { name: "gitlab-npm-app-build-default" } });
+    });
+
+    it("does not change the workspaces of the original run", () => {
+      const original = runWith([{ name: "ssh-creds", secret: { secretName: "ci-gitlab" } }]);
+
+      createRerunPipelineRun(original);
+
+      expect(original.spec.workspaces).toEqual([{ name: "ssh-creds", secret: { secretName: "ci-gitlab" } }]);
     });
   });
 });

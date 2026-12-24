@@ -3,7 +3,7 @@
   "info": {
     "title": "KubeRocketCI Portal API",
     "description": "Contract rule: a client ignores unknown response fields and accepts an unknown enum value in a response.",
-    "version": "4.11.0"
+    "version": "4.12.0"
   },
   "servers": [
     {
@@ -1953,7 +1953,7 @@
       "post": {
         "operationId": "pipelineRun-start",
         "summary": "Start a PipelineRun of a Pipeline",
-        "description": "Answers 201 with `kind` `created` and the new run in `pipelineRun`. With `dryRun` true nothing is created and the answer is also 201, with `kind` `dryRun` and the rendered `manifest`.",
+        "description": "Answers 201 with `kind` `created` and the new run in `pipelineRun`. With `dryRun` true nothing is created and the answer is also 201, with `kind` `dryRun` and the rendered `manifest`. A Pipeline whose TriggerTemplate leaves the name of the Git secret unset (edp-tekton 0.31.0 and later) needs the param `CODEBASE_NAME`, also when the Pipeline does not declare it: the run takes the Git secret and, for a `git-source-url` that is empty or holds a `<...>` example, the clone URL from the Git server of this Project. Without the param, or when that Git server has no secret, the answer is 400 `invalid_input`. A Project or a Git server that does not exist answers 404 `project_not_found` or `git_server_not_found`. For such a Pipeline, a `git-source-url` that is not an HTTPS URL answers 400 `invalid_input` when the Git server uses HTTPS. A dry run has the same answers.",
         "tags": [
           "pipelinerun"
         ],

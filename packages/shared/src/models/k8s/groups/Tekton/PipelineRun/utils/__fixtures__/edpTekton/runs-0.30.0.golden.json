@@ -1,0 +1,456 @@
+{
+  "github-build": {
+    "apiVersion": "tekton.dev/v1",
+    "kind": "PipelineRun",
+    "metadata": {
+      "labels": {
+        "app.edp.epam.com/codebasebranch": "app-main",
+        "app.edp.epam.com/codebase": "app",
+        "app.edp.epam.com/pipelinetype": "build"
+      },
+      "annotations": {
+        "argocd.argoproj.io/compare-options": "IgnoreExtraneous",
+        "results.tekton.dev/resultAnnotations": "{\"app.edp.epam.com/git-commit-sha\":\"\",\"app.edp.epam.com/git-branch\":\"main\",\"app.edp.epam.com/git-target-branch\":\"main\",\"app.edp.epam.com/git-change-number\":\"\",\"app.edp.epam.com/git-repository\":\"group/app\",\"app.edp.epam.com/git-author\":\"\",\"app.edp.epam.com/git-avatar\":\"\",\"app.edp.epam.com/git-change-url\":\"\"}"
+      },
+      "name": "build-app-main-abcd"
+    },
+    "spec": {
+      "timeouts": {
+        "pipeline": "1h10m0s",
+        "finally": "10m0s"
+      },
+      "taskRunTemplate": {
+        "serviceAccountName": "tekton-unprivileged"
+      },
+      "pipelineRef": {
+        "name": "app-build"
+      },
+      "params": [
+        {
+          "name": "git-source-url",
+          "value": "git@github.com:group/app"
+        },
+        {
+          "name": "git-source-revision",
+          "value": "main"
+        },
+        {
+          "name": "CODEBASE_NAME",
+          "value": "app"
+        },
+        {
+          "name": "CODEBASEBRANCH_NAME",
+          "value": "app-main"
+        },
+        {
+          "name": "changeNumber",
+          "value": "1"
+        },
+        {
+          "name": "gitfullrepositoryname",
+          "value": "group/app"
+        },
+        {
+          "name": "COMMIT_MESSAGE_PATTERN",
+          "value": "^.+$"
+        },
+        {
+          "name": "COMMIT_MESSAGE",
+          "value": ""
+        }
+      ],
+      "workspaces": [
+        {
+          "name": "shared-workspace",
+          "volumeClaimTemplate": {
+            "spec": {
+              "accessModes": ["ReadWriteOnce"],
+              "resources": {
+                "requests": {
+                  "storage": "7Gi"
+                }
+              }
+            }
+          },
+          "subPath": "codebase"
+        },
+        {
+          "name": "ssh-creds",
+          "secret": {
+            "secretName": "ci-github"
+          }
+        },
+        {
+          "name": "settings",
+          "configMap": {
+            "name": "custom-npm-settings"
+          }
+        }
+      ]
+    }
+  },
+  "github-security": {
+    "apiVersion": "tekton.dev/v1",
+    "kind": "PipelineRun",
+    "metadata": {
+      "labels": {
+        "app.edp.epam.com/pipelinetype": "security",
+        "app.edp.epam.com/codebase": "app",
+        "app.edp.epam.com/codebasebranch": "app-main"
+      },
+      "annotations": {
+        "argocd.argoproj.io/compare-options": "IgnoreExtraneous",
+        "results.tekton.dev/resultAnnotations": "{\"app.edp.epam.com/git-commit-sha\":\"\",\"app.edp.epam.com/git-branch\":\"main\",\"app.edp.epam.com/git-target-branch\":\"main\",\"app.edp.epam.com/git-change-number\":\"\",\"app.edp.epam.com/git-repository\":\"group/app\",\"app.edp.epam.com/git-author\":\"\",\"app.edp.epam.com/git-avatar\":\"\",\"app.edp.epam.com/git-change-url\":\"\"}"
+      },
+      "name": "security-scan-app-main-abcd"
+    },
+    "spec": {
+      "taskRunTemplate": {
+        "serviceAccountName": "tekton-security"
+      },
+      "pipelineRef": {
+        "name": "app-security"
+      },
+      "params": [
+        {
+          "name": "git-source-url",
+          "value": "git@github.com:group/app"
+        },
+        {
+          "name": "git-source-revision",
+          "value": "main"
+        },
+        {
+          "name": "CODEBASE_NAME",
+          "value": "app"
+        }
+      ],
+      "workspaces": [
+        {
+          "name": "shared-workspace",
+          "volumeClaimTemplate": {
+            "spec": {
+              "accessModes": ["ReadWriteOnce"],
+              "resources": {
+                "requests": {
+                  "storage": "7Gi"
+                }
+              }
+            }
+          },
+          "subPath": "codebase"
+        },
+        {
+          "name": "ssh-creds",
+          "secret": {
+            "secretName": "ci-github"
+          }
+        }
+      ]
+    }
+  },
+  "gitlab-build": {
+    "apiVersion": "tekton.dev/v1",
+    "kind": "PipelineRun",
+    "metadata": {
+      "labels": {
+        "app.edp.epam.com/codebasebranch": "app-main",
+        "app.edp.epam.com/codebase": "app",
+        "app.edp.epam.com/pipelinetype": "build"
+      },
+      "annotations": {
+        "argocd.argoproj.io/compare-options": "IgnoreExtraneous",
+        "results.tekton.dev/resultAnnotations": "{\"app.edp.epam.com/git-commit-sha\":\"\",\"app.edp.epam.com/git-branch\":\"main\",\"app.edp.epam.com/git-target-branch\":\"main\",\"app.edp.epam.com/git-change-number\":\"\",\"app.edp.epam.com/git-repository\":\"group/app\",\"app.edp.epam.com/git-author\":\"\",\"app.edp.epam.com/git-avatar\":\"\",\"app.edp.epam.com/git-change-url\":\"\"}"
+      },
+      "name": "build-app-main-abcd"
+    },
+    "spec": {
+      "timeouts": {
+        "pipeline": "1h10m0s",
+        "finally": "10m0s"
+      },
+      "taskRunTemplate": {
+        "serviceAccountName": "tekton-unprivileged"
+      },
+      "pipelineRef": {
+        "name": "app-build"
+      },
+      "params": [
+        {
+          "name": "git-source-url",
+          "value": "git@gitlab.example.com:group/app"
+        },
+        {
+          "name": "targetBranch",
+          "value": "main"
+        },
+        {
+          "name": "git-source-revision",
+          "value": "main"
+        },
+        {
+          "name": "CODEBASE_NAME",
+          "value": "app"
+        },
+        {
+          "name": "CODEBASEBRANCH_NAME",
+          "value": "app-main"
+        },
+        {
+          "name": "changeNumber",
+          "value": "1"
+        },
+        {
+          "name": "gitfullrepositoryname",
+          "value": "group/app"
+        },
+        {
+          "name": "COMMIT_MESSAGE_PATTERN",
+          "value": "^.+$"
+        },
+        {
+          "name": "COMMIT_MESSAGE",
+          "value": ""
+        }
+      ],
+      "workspaces": [
+        {
+          "name": "shared-workspace",
+          "volumeClaimTemplate": {
+            "spec": {
+              "accessModes": ["ReadWriteOnce"],
+              "resources": {
+                "requests": {
+                  "storage": "7Gi"
+                }
+              }
+            }
+          },
+          "subPath": "codebase"
+        },
+        {
+          "name": "ssh-creds",
+          "secret": {
+            "secretName": "ci-gitlab"
+          }
+        },
+        {
+          "name": "settings",
+          "configMap": {
+            "name": "custom-npm-settings"
+          }
+        }
+      ]
+    }
+  },
+  "gitlab-security": {
+    "apiVersion": "tekton.dev/v1",
+    "kind": "PipelineRun",
+    "metadata": {
+      "labels": {
+        "app.edp.epam.com/pipelinetype": "security",
+        "app.edp.epam.com/codebase": "app",
+        "app.edp.epam.com/codebasebranch": "app-main"
+      },
+      "annotations": {
+        "argocd.argoproj.io/compare-options": "IgnoreExtraneous",
+        "results.tekton.dev/resultAnnotations": "{\"app.edp.epam.com/git-commit-sha\":\"\",\"app.edp.epam.com/git-branch\":\"main\",\"app.edp.epam.com/git-target-branch\":\"main\",\"app.edp.epam.com/git-change-number\":\"\",\"app.edp.epam.com/git-repository\":\"group/app\",\"app.edp.epam.com/git-author\":\"\",\"app.edp.epam.com/git-avatar\":\"\",\"app.edp.epam.com/git-change-url\":\"\"}"
+      },
+      "name": "security-scan-app-main-abcd"
+    },
+    "spec": {
+      "taskRunTemplate": {
+        "serviceAccountName": "tekton-security"
+      },
+      "pipelineRef": {
+        "name": "app-security"
+      },
+      "params": [
+        {
+          "name": "git-source-url",
+          "value": "git@gitlab.example.com:group/app"
+        },
+        {
+          "name": "git-source-revision",
+          "value": "main"
+        },
+        {
+          "name": "CODEBASE_NAME",
+          "value": "app"
+        }
+      ],
+      "workspaces": [
+        {
+          "name": "shared-workspace",
+          "volumeClaimTemplate": {
+            "spec": {
+              "accessModes": ["ReadWriteOnce"],
+              "resources": {
+                "requests": {
+                  "storage": "7Gi"
+                }
+              }
+            }
+          },
+          "subPath": "codebase"
+        },
+        {
+          "name": "ssh-creds",
+          "secret": {
+            "secretName": "ci-gitlab"
+          }
+        }
+      ]
+    }
+  },
+  "bitbucket-build": {
+    "apiVersion": "tekton.dev/v1",
+    "kind": "PipelineRun",
+    "metadata": {
+      "labels": {
+        "app.edp.epam.com/codebasebranch": "app-main",
+        "app.edp.epam.com/codebase": "app",
+        "app.edp.epam.com/pipelinetype": "build"
+      },
+      "annotations": {
+        "argocd.argoproj.io/compare-options": "IgnoreExtraneous",
+        "results.tekton.dev/resultAnnotations": "{\"app.edp.epam.com/git-commit-sha\":\"\",\"app.edp.epam.com/git-branch\":\"main\",\"app.edp.epam.com/git-target-branch\":\"main\",\"app.edp.epam.com/git-change-number\":\"\",\"app.edp.epam.com/git-repository\":\"group/app\",\"app.edp.epam.com/git-author\":\"\",\"app.edp.epam.com/git-avatar\":\"\",\"app.edp.epam.com/git-change-url\":\"\"}"
+      },
+      "name": "build-app-main-abcd"
+    },
+    "spec": {
+      "timeouts": {
+        "pipeline": "1h10m0s",
+        "finally": "10m0s"
+      },
+      "taskRunTemplate": {
+        "serviceAccountName": "tekton-unprivileged"
+      },
+      "pipelineRef": {
+        "name": "app-build"
+      },
+      "params": [
+        {
+          "name": "git-source-url",
+          "value": "git@ssh.bitbucket.org:group/app"
+        },
+        {
+          "name": "git-source-revision",
+          "value": "main"
+        },
+        {
+          "name": "gitfullrepositoryname",
+          "value": "group/app"
+        },
+        {
+          "name": "CODEBASE_NAME",
+          "value": "app"
+        },
+        {
+          "name": "CODEBASEBRANCH_NAME",
+          "value": "app-main"
+        },
+        {
+          "name": "changeNumber",
+          "value": "1"
+        },
+        {
+          "name": "COMMIT_MESSAGE_PATTERN",
+          "value": "^.+$"
+        },
+        {
+          "name": "COMMIT_MESSAGE",
+          "value": ""
+        }
+      ],
+      "workspaces": [
+        {
+          "name": "shared-workspace",
+          "volumeClaimTemplate": {
+            "spec": {
+              "accessModes": ["ReadWriteOnce"],
+              "resources": {
+                "requests": {
+                  "storage": "7Gi"
+                }
+              }
+            }
+          },
+          "subPath": "codebase"
+        },
+        {
+          "name": "ssh-creds",
+          "secret": {
+            "secretName": "ci-bitbucket"
+          }
+        },
+        {
+          "name": "settings",
+          "configMap": {
+            "name": "custom-npm-settings"
+          }
+        }
+      ]
+    }
+  },
+  "bitbucket-security": {
+    "apiVersion": "tekton.dev/v1",
+    "kind": "PipelineRun",
+    "metadata": {
+      "labels": {
+        "app.edp.epam.com/pipelinetype": "security",
+        "app.edp.epam.com/codebase": "app",
+        "app.edp.epam.com/codebasebranch": "app-main"
+      },
+      "annotations": {
+        "argocd.argoproj.io/compare-options": "IgnoreExtraneous",
+        "results.tekton.dev/resultAnnotations": "{\"app.edp.epam.com/git-commit-sha\":\"\",\"app.edp.epam.com/git-branch\":\"main\",\"app.edp.epam.com/git-target-branch\":\"main\",\"app.edp.epam.com/git-change-number\":\"\",\"app.edp.epam.com/git-repository\":\"group/app\",\"app.edp.epam.com/git-author\":\"\",\"app.edp.epam.com/git-avatar\":\"\",\"app.edp.epam.com/git-change-url\":\"\"}"
+      },
+      "name": "security-scan-app-main-abcd"
+    },
+    "spec": {
+      "taskRunTemplate": {
+        "serviceAccountName": "tekton-security"
+      },
+      "pipelineRef": {
+        "name": "app-security"
+      },
+      "params": [
+        {
+          "name": "git-source-url",
+          "value": "git@ssh.bitbucket.org:group/app"
+        },
+        {
+          "name": "git-source-revision",
+          "value": "main"
+        },
+        {
+          "name": "CODEBASE_NAME",
+          "value": "app"
+        }
+      ],
+      "workspaces": [
+        {
+          "name": "shared-workspace",
+          "volumeClaimTemplate": {
+            "spec": {
+              "accessModes": ["ReadWriteOnce"],
+              "resources": {
+                "requests": {
+                  "storage": "7Gi"
+                }
+              }
+            }
+          },
+          "subPath": "codebase"
+        },
+        {
+          "name": "ssh-creds",
+          "secret": {
+            "secretName": "ci-bitbucket"
+          }
+        }
+      ]
+    }
+  }
+}
