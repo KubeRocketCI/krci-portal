@@ -1,5 +1,5 @@
 import { truncateName, createRandomString, stripLeadingSlash } from "../../../../../../../utils/index.js";
-import { Codebase, GitServer, CodebaseBranch, getGitServerSSHCloneUrl } from "../../../../KRCI/index.js";
+import { Codebase, GitServer, CodebaseBranch, resolveGitServerCloneSource } from "../../../../KRCI/index.js";
 import { PipelineRun } from "../../types.js";
 import { pipelineRunLabels } from "../../labels.js";
 import { pipelineType } from "../../../Pipeline/constants.js";
@@ -7,6 +7,7 @@ import { Pipeline } from "../../../Pipeline/types.js";
 import { TriggerTemplate } from "../../../TriggerTemplate/types.js";
 import { RESULT_ANNOTATIONS_KEY, createResultAnnotations } from "../resultAnnotations/index.js";
 import { applyTaskRunServiceAccount } from "../resolveTaskRunServiceAccount/index.js";
+import { bindGitServerSecret } from "../gitSource/index.js";
 
 /** Inputs the seeded params are computed from. */
 interface BuildParamSources {
@@ -100,6 +101,10 @@ export const createBuildPipelineRunDraft = ({
 
   applyTaskRunServiceAccount(base, { pipeline, triggerTemplate });
 
+  const gitSource = resolveGitServerCloneSource(gitServer, codebaseGitUrlPath);
+
+  bindGitServerSecret(base, gitSource);
+
   base.spec.workspaces = [
     ...(base.spec.workspaces || []),
     {
@@ -119,7 +124,7 @@ export const createBuildPipelineRunDraft = ({
   );
 
   const sources: BuildParamSources = {
-    gitSourceUrl: getGitServerSSHCloneUrl(gitServer.spec, codebaseGitUrlPath),
+    gitSourceUrl: gitSource.cloneUrl,
     codebaseName,
     codebaseBranchName,
     codebaseBranchMetadataName,

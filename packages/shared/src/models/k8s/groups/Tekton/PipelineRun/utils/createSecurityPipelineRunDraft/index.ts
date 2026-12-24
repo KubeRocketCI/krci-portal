@@ -1,5 +1,5 @@
 import { truncateName, createRandomString, stripLeadingSlash } from "../../../../../../../utils/index.js";
-import { Codebase, GitServer, CodebaseBranch, getGitServerSSHCloneUrl } from "../../../../KRCI/index.js";
+import { Codebase, GitServer, CodebaseBranch, resolveGitServerCloneSource } from "../../../../KRCI/index.js";
 import { PipelineRun } from "../../types.js";
 import { pipelineRunLabels } from "../../labels.js";
 import { pipelineType } from "../../../Pipeline/constants.js";
@@ -7,6 +7,7 @@ import { Pipeline } from "../../../Pipeline/types.js";
 import { TriggerTemplate } from "../../../TriggerTemplate/types.js";
 import { RESULT_ANNOTATIONS_KEY, createResultAnnotations } from "../resultAnnotations/index.js";
 import { applyTaskRunServiceAccount } from "../resolveTaskRunServiceAccount/index.js";
+import { bindGitServerSecret } from "../gitSource/index.js";
 
 export function createSecurityPipelineRunDraft({
   codebase,
@@ -57,6 +58,10 @@ export function createSecurityPipelineRunDraft({
 
   applyTaskRunServiceAccount(base, { pipeline, triggerTemplate });
 
+  const gitSource = resolveGitServerCloneSource(gitServer, codebaseGitUrlPath);
+
+  bindGitServerSecret(base, gitSource);
+
   const gitUrlPathWithoutSlashAtStart = stripLeadingSlash(codebaseGitUrlPath);
 
   // Set result annotations with actual values (overwriting template's $(tt.params.*) placeholders)
@@ -68,7 +73,7 @@ export function createSecurityPipelineRunDraft({
   for (const param of base.spec.params || []) {
     switch (param.name) {
       case "git-source-url":
-        param.value = getGitServerSSHCloneUrl(gitServer.spec, codebaseGitUrlPath);
+        param.value = gitSource.cloneUrl;
         break;
       case "git-source-revision":
         param.value = codebaseBranchName;

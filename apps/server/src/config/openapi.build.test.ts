@@ -8,6 +8,12 @@ import {
   codebaseBranchObject,
   staleCondition,
 } from "./__fixtures__/k8sResources.js";
+import {
+  gitServerOf,
+  gitTriggerTemplate,
+  HTTPS_GIT_SERVER,
+  SSH_GIT_SERVER,
+} from "./__fixtures__/gitSource.js";
 import { matchesSelector } from "./__fixtures__/labelSelector.js";
 import {
   createdFromDraft,
@@ -1039,4 +1045,78 @@ describe("POST /rest/v1/projects/{project}/branches/{branch}/builds: 401 log lin
       }
     }
   );
+});
+
+describe("POST /rest/v1/projects/{project}/branches/{branch}/builds: the Git source of the run", () => {
+  const original = { ...RESOURCES };
+
+  beforeEach(() => {
+    sessionUser = mockSession.user;
+    vi.stubEnv("DEFAULT_CLUSTER_NAME", "main");
+    primeCluster();
+    RESOURCES.Codebase = {
+      metadata: { name: "my-app", namespace: "edp" },
+      spec: {
+        ciTool: "tekton",
+        defaultBranch: "main",
+        gitServer: "github",
+        gitUrlPath: "/org/my-app",
+      },
+    };
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    Object.assign(RESOURCES, original);
+  });
+
+  async function gitSourceOfBuild() {
+    const res = await build({}, { namespace: "edp", project: "my-app" });
+
+    expect(res.statusCode).toBe(201);
+    const { spec } = k8s.createResource.mock.calls[0][2] as {
+      spec: {
+        params: { name: string; value: string }[];
+        workspaces: { name: string; secret?: { secretName: string } }[];
+      };
+    };
+    return {
+      url: spec.params.find(({ name }) => name === "git-source-url")?.value,
+      workspace: spec.workspaces.find(({ secret }) => secret),
+    };
+  }
+
+  const template = (workspace: string, secretName: string) =>
+    gitTriggerTemplate("github-build-template", workspace, secretName);
+  const server = (spec: Record<string, unknown>) =>
+    gitServerOf("github", "github.com", spec);
+
+  it.each([
+    {
+      platform: "edp-tekton 0.30.0, GitServer with nameSshKeySecret",
+      triggerTemplate: template("ssh-creds", "ci-github"),
+      gitServer: server(SSH_GIT_SERVER),
+      url: "git@github.com:org/my-app",
+      workspace: { name: "ssh-creds", secret: { secretName: "ci-github" } },
+    },
+    {
+      platform: "edp-tekton 0.31.0, GitServer with nameSshKeySecret",
+      triggerTemplate: template("git-creds", "$(tt.params.gitSecretName)"),
+      gitServer: server(SSH_GIT_SERVER),
+      url: "git@github.com:org/my-app",
+      workspace: { name: "git-creds", secret: { secretName: "ci-git" } },
+    },
+    {
+      platform: "edp-tekton 0.31.0, GitServer with secretRef",
+      triggerTemplate: template("git-creds", "$(tt.params.gitSecretName)"),
+      gitServer: server(HTTPS_GIT_SERVER),
+      url: "https://github.com/org/my-app.git",
+      workspace: { name: "git-creds", secret: { secretName: "git-token" } },
+    },
+  ])("$platform", async ({ triggerTemplate, gitServer, url, workspace }) => {
+    RESOURCES.TriggerTemplate = triggerTemplate;
+    RESOURCES.GitServer = gitServer;
+
+    expect(await gitSourceOfBuild()).toEqual({ url, workspace });
+  });
 });

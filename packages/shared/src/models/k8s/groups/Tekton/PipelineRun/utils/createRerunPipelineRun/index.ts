@@ -3,6 +3,7 @@ import { pipelineRunAnnotations } from "../../annotations.js";
 import { pipelineRunLabels } from "../../labels.js";
 import { createRandomString, truncateName } from "../../../../../../../utils/index.js";
 import { PipelineRun } from "../../types.js";
+import { bindGitCredentialsWorkspace } from "../gitSource/index.js";
 
 const rerunIdentifier = "r-";
 
@@ -98,6 +99,8 @@ const generateNewPipelineRunPayload = ({ pipelineRun, rerun }: { pipelineRun: Pi
   delete payload.status;
 
   delete payload.spec?.status;
+
+  bindGitCredentialsWorkspace(payload);
 
   return payload;
 };

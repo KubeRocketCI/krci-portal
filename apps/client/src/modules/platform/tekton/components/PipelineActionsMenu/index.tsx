@@ -4,15 +4,10 @@ import EditorYAML from "@/core/components/EditorYAML";
 import { useDialogOpener } from "@/core/providers/Dialog/hooks";
 import { createResourceAction } from "@/core/utils/createResourceAction";
 import { usePipelineCRUD, usePipelinePermissions } from "@/k8s/api/groups/Tekton/Pipeline";
-import { usePipelineRunCRUD, usePipelineRunPermissions } from "@/k8s/api/groups/Tekton/PipelineRun";
+import { usePipelineRunPermissions } from "@/k8s/api/groups/Tekton/PipelineRun";
+import { useRunPipelineWithParams } from "@/modules/platform/tekton/hooks/useRunPipelineWithParams";
 import { actionMenuType } from "@/k8s/constants/actionMenuTypes";
-import {
-  k8sOperation,
-  Pipeline,
-  PipelineRun,
-  createPipelineRunDraftFromPipeline,
-  pipelineLabels,
-} from "@my-project/shared";
+import { k8sOperation, Pipeline, pipelineLabels } from "@my-project/shared";
 import { Play, Edit } from "lucide-react";
 import React from "react";
 import { PipelineActionsMenuProps } from "./types";
@@ -21,7 +16,7 @@ import { useTriggerTemplateWatchItem } from "@/k8s/api/groups/Tekton/TriggerTemp
 export const PipelineActionsMenu = ({ variant, data: { pipeline } }: PipelineActionsMenuProps) => {
   const pipelinePermissions = usePipelinePermissions();
   const pipelineRunPermissions = usePipelineRunPermissions();
-  const { triggerCreatePipelineRun } = usePipelineRunCRUD();
+  const runWithParams = useRunPipelineWithParams();
   const { triggerPatchPipeline } = usePipelineCRUD();
 
   const openEditorDialog = useDialogOpener(EditorYAML);
@@ -51,22 +46,7 @@ export const PipelineActionsMenu = ({ variant, data: { pipeline } }: PipelineAct
           reason: pipelineRunPermissions.data.create.reason,
         },
         callback: (pipeline: Pipeline) => {
-          const newPipelineRun = createPipelineRunDraftFromPipeline(triggerTemplate, pipeline);
-
-          openEditorDialog({
-            content: newPipelineRun,
-            onSave: (_yaml, json) => {
-              if (!json) {
-                return;
-              }
-
-              triggerCreatePipelineRun({
-                data: {
-                  pipelineRun: json as PipelineRun,
-                },
-              });
-            },
-          });
+          runWithParams(triggerTemplate, pipeline);
         },
       }),
       createResourceAction({
@@ -104,7 +84,7 @@ export const PipelineActionsMenu = ({ variant, data: { pipeline } }: PipelineAct
     pipelinePermissions.data.update.reason,
     triggerTemplate,
     openEditorDialog,
-    triggerCreatePipelineRun,
+    runWithParams,
     triggerPatchPipeline,
   ]);
 

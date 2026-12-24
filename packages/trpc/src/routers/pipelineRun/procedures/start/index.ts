@@ -15,6 +15,7 @@ import { toPipelineRunObject } from "../../../../facades/pipelineRun/object.js";
 import { getInitializedK8sClient } from "../../../k8s/utils/getInitializedK8sClient/index.js";
 import { protectedProcedure } from "../../../../procedures/protected/index.js";
 import { tektonInputSchemas } from "../../../../schemas/tektonInput.js";
+import { withProjectGitSource } from "../../gitSource.js";
 import { getTriggerTemplateLabel, prepareStartDraft } from "../../helpers.js";
 import { getResourceOrThrowNotFound } from "../../lookup.js";
 import { defaultNamespace } from "../../defaultNamespace.js";
@@ -43,7 +44,14 @@ export const pipelineRunStartProcedure = protectedProcedure
       summary: "Start a PipelineRun of a Pipeline",
       description:
         "Answers 201 with `kind` `created` and the new run in `pipelineRun`. " +
-        "With `dryRun` true nothing is created and the answer is also 201, with `kind` `dryRun` and the rendered `manifest`.",
+        "With `dryRun` true nothing is created and the answer is also 201, with `kind` `dryRun` and the rendered `manifest`. " +
+        "A Pipeline whose TriggerTemplate leaves the name of the Git secret unset (edp-tekton 0.31.0 and later) needs " +
+        "the param `CODEBASE_NAME`, also when the Pipeline does not declare it: the run takes the Git secret and, " +
+        "for a `git-source-url` that is empty or holds a `<...>` example, the clone URL from the Git server of " +
+        "this Project. Without the param, or when that Git server has no secret, the answer is 400 `invalid_input`. " +
+        "A Project or a Git server that does not exist answers 404 `project_not_found` or `git_server_not_found`. " +
+        "For such a Pipeline, a `git-source-url` that is not an HTTPS URL answers 400 `invalid_input` when the " +
+        "Git server uses HTTPS. A dry run has the same answers.",
       // Statuses this procedure raises itself; K8s API failures pass through
       // handleK8sError with their own status and are not listed.
       // trpc-to-openapi's POST default omits 404.
@@ -101,7 +109,11 @@ async function start(input: StartInput, ctx: TRPCContext): Promise<StartRunOutpu
   // gracefully falls through to a minimal builder when the TriggerTemplate
   // is missing resourcetemplates.
   const baseDraft = createPipelineRunDraftFromPipeline(triggerTemplate, pipeline);
-  const draft = prepareStartDraft(baseDraft, input.pipeline, namespace, input.params, input.labels);
+  const draft = await withProjectGitSource(
+    k8sClient,
+    namespace,
+    prepareStartDraft(baseDraft, input.pipeline, namespace, input.params, input.labels)
+  );
 
   // Return the resource as an object so transport layers (tRPC + Fastify)
   // serialise it once and consumers don't pay a double-parse tax. The CLI

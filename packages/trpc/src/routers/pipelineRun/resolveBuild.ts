@@ -1,22 +1,25 @@
 import {
   ciTool,
   createBuildPipelineRunDraft,
-  k8sGitServerConfig,
   k8sPipelineConfig,
   k8sTriggerTemplateConfig,
   triggerTemplateName,
   type Codebase,
   type CodebaseBranch,
-  type GitServer,
   type Pipeline,
   type PipelineRun,
   type TriggerTemplate,
 } from "@my-project/shared";
 import { TRPCError } from "@trpc/server";
 import { K8sClient } from "../../clients/k8s/index.js";
-import { tektonInputSchemas } from "../../schemas/tektonInput.js";
 import { validationCause } from "../../utils/restErrorReason/index.js";
-import { findCodebaseBranch, getCodebase, getResourceOrThrowNotFound, getResourceOrUndefined } from "./lookup.js";
+import {
+  findCodebaseBranch,
+  getCodebase,
+  getProjectGitServer,
+  getResourceOrThrowNotFound,
+  getResourceOrUndefined,
+} from "./lookup.js";
 
 export interface ResolveBuildDraftInput {
   namespace: string;
@@ -65,22 +68,7 @@ export async function resolveBuildDraft(
     });
   }
 
-  const gitServerName = codebase.spec.gitServer;
-
-  // The Codebase author sets the name; the read runs with the token of the caller.
-  if (!tektonInputSchemas.k8sSubdomainName.safeParse(gitServerName).success) {
-    throw new TRPCError({
-      code: "NOT_FOUND",
-      message: `codebase '${codebaseName}' references a git server that is not a Kubernetes name`,
-      cause: validationCause("git_server_not_found", { project: codebaseName }),
-    });
-  }
-
-  const gitServer = await getResourceOrThrowNotFound<GitServer>(
-    () => k8sClient.getResource(k8sGitServerConfig, gitServerName, namespace) as Promise<GitServer>,
-    `codebase '${codebaseName}' references a git server that does not exist`,
-    { reason: "git_server_not_found", params: { project: codebaseName, gitServer: gitServerName } }
-  );
+  const gitServer = await getProjectGitServer(k8sClient, namespace, codebase);
 
   const buildTriggerTemplateName = triggerTemplateName(gitServer.spec.gitProvider, "build");
 
