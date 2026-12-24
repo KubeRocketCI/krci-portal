@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { TRPCError } from "@trpc/server";
 import { HttpNotConfiguredError } from "@my-project/trpc";
+import { DependencyTrackClient } from "@my-project/trpc/clients/dependencyTrack/index.js";
 import { itMapsDependencyTrackFailures } from "./__fixtures__/dependencyTrackFailures.js";
 import {
   createRestTestApp,
@@ -44,6 +45,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.unstubAllGlobals();
   await app.close();
 });
 
@@ -478,6 +480,54 @@ describe("GET /rest/v1/projects/:project/branches/:branch/sca/findings", () => {
       "my-service",
       "main"
     );
+  });
+
+  it("reads the findings in the form that Dependency-Track sends", async () => {
+    const upstream: Record<string, unknown> = {
+      "/api/v1/project/lookup": PROJECT,
+      [`/api/v1/finding/project/${PROJECT.uuid}`]: [
+        {
+          component: { uuid: "c1", name: "lodash", version: "4.17.15" },
+          vulnerability: {
+            vulnId: "GHSA-p6mc-m468-83gw",
+            source: "GITHUB",
+            severity: "HIGH",
+            aliases: [{ cveId: "CVE-2020-8203" }],
+          },
+          analysis: { isSuppressed: false },
+          attribution: { analyzerIdentity: "INTERNAL_ANALYZER" },
+          matrix: `${PROJECT.uuid}:c1:v1`,
+        },
+      ],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string | URL) =>
+        Response.json(upstream[new URL(url).pathname])
+      )
+    );
+    dependencyTrack.create.mockReturnValue(
+      new DependencyTrackClient({
+        apiBaseURL: "https://dt.example.com",
+        apiKey: "key",
+      })
+    );
+
+    const response = await findings();
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      status: "OK",
+      items: [
+        {
+          vulnerability: {
+            vulnId: "GHSA-p6mc-m468-83gw",
+            aliases: [{ source: "NVD", vulnId: "CVE-2020-8203" }],
+          },
+          analysis: { state: "NOT_SET", isSuppressed: false },
+        },
+      ],
+    });
   });
 
   it("orders equal severities by component name, then by vulnerability id", async () => {

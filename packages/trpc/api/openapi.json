@@ -5683,7 +5683,7 @@
                         },
                         "version": {
                           "type": "string",
-                          "description": "The Git branch name of the Branch."
+                          "description": "The Git branch name of the Branch. Empty for a project with no version."
                         },
                         "classifier": {
                           "type": "string"
@@ -5964,7 +5964,8 @@
                             "type": "string"
                           },
                           "version": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "Empty for a component with no version."
                           },
                           "group": {
                             "type": "string"
@@ -6333,7 +6334,8 @@
                             "type": "object",
                             "properties": {
                               "state": {
-                                "type": "string"
+                                "type": "string",
+                                "description": "`NOT_SET`: no analysis state is chosen."
                               },
                               "isSuppressed": {
                                 "type": "boolean"
@@ -6966,7 +6968,7 @@
                           },
                           "version": {
                             "type": "string",
-                            "description": "The Git branch name of the Branch."
+                            "description": "The Git branch name of the Branch. Empty for a project with no version."
                           },
                           "classifier": {
                             "type": "string"
