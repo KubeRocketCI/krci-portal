@@ -1,7 +1,8 @@
 import { Badge, type BadgeProps } from "@/core/components/ui/badge";
+import type { FindingAnalysis } from "@my-project/shared";
 
 interface AnalysisStateBadgeProps {
-  state: string | undefined;
+  state: FindingAnalysis["state"];
 }
 
 const stateVariants: Record<string, BadgeProps["variant"]> = {
@@ -16,7 +17,7 @@ const stateVariants: Record<string, BadgeProps["variant"]> = {
  * Badge component displaying finding analysis state
  */
 export function AnalysisStateBadge({ state }: AnalysisStateBadgeProps) {
-  if (!state) {
+  if (state === "NOT_SET") {
     return <Badge variant="neutral">NOT ANALYZED</Badge>;
   }
 

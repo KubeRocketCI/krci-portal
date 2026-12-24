@@ -45,7 +45,7 @@ export function useComponentsColumns(): TableColumn<DependencyTrackComponent>[] 
             const component = data;
             const latestVersion = component.repositoryMeta?.latestVersion;
 
-            if (!latestVersion) {
+            if (!latestVersion || !component.version) {
               return <span className="text-sm">{component.version}</span>;
             }
 

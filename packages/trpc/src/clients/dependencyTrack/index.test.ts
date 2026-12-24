@@ -78,6 +78,16 @@ describe("createDependencyTrackClient", () => {
 });
 
 describe("DependencyTrackClient", () => {
+  const client = new DependencyTrackClient({ apiBaseURL: "https://dt.example.com", apiKey: "key" });
+
+  function stubList(records: unknown[], headers?: HeadersInit) {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(records, { headers })));
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("should throw when apiBaseURL is empty", () => {
     expect(
       () =>
@@ -106,22 +116,98 @@ describe("DependencyTrackClient", () => {
     expect(client).toBeInstanceOf(DependencyTrackClient);
   });
 
+  describe("records with a field that Dependency-Track leaves out", () => {
+    const total = { "x-total-count": "2" };
+    const ownId = "GHSA-p6mc-m468-83gw";
+    const finding = {
+      component: { uuid: "c1", name: "lodash", version: "4.17.15" },
+      vulnerability: { vulnId: ownId, source: "GITHUB", severity: "HIGH", aliases: [] },
+      analysis: { state: "IN_TRIAGE", isSuppressed: true },
+      attribution: { analyzerIdentity: "INTERNAL_ANALYZER", attributedOn: 1 },
+      matrix: "p1:c1:v1",
+    };
+
+    it("gives a project with no version an empty one", async () => {
+      stubList(
+        [
+          { uuid: "p1", name: "platform" },
+          { uuid: "p2", name: "my-service", version: "main" },
+        ],
+        total
+      );
+
+      const { projects } = await client.getProjects({});
+
+      expect(projects.map((project) => project.version)).toEqual(["", "main"]);
+    });
+
+    it("gives a component with no version an empty one", async () => {
+      stubList(
+        [
+          { uuid: "c1", name: "lodash" },
+          { uuid: "c2", name: "axios", version: "1.7.0" },
+        ],
+        total
+      );
+
+      const { components } = await client.getComponents("p1", {});
+
+      expect(components.map((component) => component.version)).toEqual(["", "1.7.0"]);
+    });
+
+    it("gives NOT_SET to a policy violation that nobody has audited", async () => {
+      const analysis = { analysisState: "APPROVED", isSuppressed: true };
+      stubList([
+        { uuid: "v1", type: "LICENSE" },
+        { uuid: "v2", type: "LICENSE", analysis },
+      ]);
+
+      const violations = await client.getViolationsByProject("p1", {});
+
+      expect(violations.map((violation) => violation.analysis)).toEqual([
+        { analysisState: "NOT_SET", isSuppressed: false },
+        analysis,
+      ]);
+    });
+
+    it("gives NOT_SET and UNASSIGNED to a finding with no state and no severity", async () => {
+      const { severity: _severity, aliases: _aliases, ...vulnerability } = finding.vulnerability;
+      stubList([finding, { ...finding, vulnerability, analysis: { isSuppressed: false } }]);
+
+      await expect(client.getFindingsByProject("p1", {})).resolves.toEqual([
+        finding,
+        {
+          ...finding,
+          vulnerability: { ...finding.vulnerability, severity: "UNASSIGNED" },
+          analysis: { state: "NOT_SET", isSuppressed: false },
+        },
+      ]);
+    });
+
+    it("gives each alias of a finding once with its source, without the id of the finding itself", async () => {
+      const aliases = [
+        { cveId: "CVE-1", ghsaId: ownId },
+        { cveId: "CVE-1", ghsaId: "GHSA-2", osvId: "OSV-3", snykId: "SNYK-4", sonatypeId: "sonatype-5", vulnDbId: "6" },
+        {},
+      ];
+      stubList([{ ...finding, vulnerability: { ...finding.vulnerability, aliases } }]);
+
+      const [{ vulnerability }] = await client.getFindingsByProject("p1", {});
+
+      expect(vulnerability.aliases).toEqual([
+        { source: "NVD", vulnId: "CVE-1" },
+        { source: "GITHUB", vulnId: "GHSA-2" },
+        { source: "OSV", vulnId: "OSV-3" },
+        { source: "SNYK", vulnId: "SNYK-4" },
+        { source: "OSSINDEX", vulnId: "sonatype-5" },
+        { source: "VULNDB", vulnId: "6" },
+      ]);
+    });
+  });
+
   describe("x-total-count", () => {
-    const client = new DependencyTrackClient({
-      apiBaseURL: "https://dt.example.com",
-      apiKey: "key",
-    });
-
-    function stubListResponse(headers?: HeadersInit) {
-      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("[]", { status: 200, headers })));
-    }
-
-    afterEach(() => {
-      vi.unstubAllGlobals();
-    });
-
     it("getProjects reads totalCount from the x-total-count header", async () => {
-      stubListResponse({ "x-total-count": "42" });
+      stubList([], { "x-total-count": "42" });
 
       await expect(client.getProjects({ pageNumber: 0, pageSize: 25 })).resolves.toEqual({
         projects: [],
@@ -130,7 +216,7 @@ describe("DependencyTrackClient", () => {
     });
 
     it("getProjects throws when x-total-count is absent", async () => {
-      stubListResponse();
+      stubList([]);
 
       await expect(client.getProjects({ pageNumber: 0, pageSize: 25 })).rejects.toThrow(
         "Dependency-Track response has no valid X-Total-Count header (got null)"
@@ -140,7 +226,7 @@ describe("DependencyTrackClient", () => {
     it.each(["42broken", "1.5", "-1", "", "NaN"])(
       "getProjects throws for a malformed x-total-count (%j)",
       async (raw) => {
-        stubListResponse({ "x-total-count": raw });
+        stubList([], { "x-total-count": raw });
 
         await expect(client.getProjects({ pageNumber: 0, pageSize: 25 })).rejects.toThrow(
           `Dependency-Track response has no valid X-Total-Count header (got ${JSON.stringify(raw)})`

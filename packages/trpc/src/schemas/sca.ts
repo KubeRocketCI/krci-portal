@@ -27,7 +27,7 @@ export const scaProjectSchema = z
   .object({
     uuid: z.string(),
     name: z.string().describe("The name of the Dependency-Track project. It is the name of the Project."),
-    version: z.string().describe("The Git branch name of the Branch."),
+    version: z.string().describe("The Git branch name of the Branch. Empty for a project with no version."),
     classifier: z.string().optional(),
     active: z.boolean().optional(),
     isLatest: z.boolean().optional(),
@@ -125,7 +125,7 @@ export const scaComponentSchema = z
   .object({
     uuid: z.string(),
     name: z.string(),
-    version: z.string(),
+    version: z.string().describe("Empty for a component with no version."),
     group: z.string().optional(),
     classifier: z.string().optional(),
     scope: z.string().optional(),
@@ -188,7 +188,9 @@ export const scaFindingSchema = z
         epssPercentile: z.number().optional(),
       })
       .passthrough(),
-    analysis: z.object({ state: z.string(), isSuppressed: z.boolean() }).passthrough(),
+    analysis: z
+      .object({ state: z.string().describe("`NOT_SET`: no analysis state is chosen."), isSuppressed: z.boolean() })
+      .passthrough(),
     attribution: z
       .object({
         analyzerIdentity: z.string().optional(),

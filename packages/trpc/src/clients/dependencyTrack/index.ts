@@ -7,7 +7,6 @@ import {
   DependencyTrackProject,
   ComponentsQueryParams,
   ComponentsResponse,
-  DependencyTrackComponent,
   ServicesQueryParams,
   ServicesResponse,
   DependencyTrackService,
@@ -19,6 +18,15 @@ import {
   stripTrailingSlash,
 } from "@my-project/shared";
 import { createHttpService, HttpStatusError, notConfiguredError, type HttpService } from "../http/index.js";
+import {
+  toFinding,
+  toViolation,
+  withVersion,
+  type UpstreamComponent,
+  type UpstreamFinding,
+  type UpstreamProject,
+  type UpstreamViolation,
+} from "./mapping.js";
 
 // =============================================================================
 // Constants
@@ -152,7 +160,7 @@ export class DependencyTrackClient {
    * });
    */
   async getProjects(params: ProjectsQueryParams): Promise<ProjectsResponse> {
-    const { data, headers } = await this.http.jsonWithHeaders<DependencyTrackProject[]>("/project", {
+    const { data, headers } = await this.http.jsonWithHeaders<UpstreamProject[]>("/project", {
       query: {
         pageNumber: toApiPageNumber(params.pageNumber),
         pageSize: params.pageSize,
@@ -167,7 +175,7 @@ export class DependencyTrackClient {
     });
 
     return {
-      projects: data,
+      projects: data.map(withVersion),
       totalCount: this.getTotalCount(headers),
     };
   }
@@ -183,7 +191,7 @@ export class DependencyTrackClient {
    * const project = await client.getProject("550e8400-e29b-41d4-a716-446655440000");
    */
   async getProject(uuid: string): Promise<DependencyTrackProject> {
-    return this.http.json<DependencyTrackProject>(`/project/${uuid}`);
+    return withVersion(await this.http.json<UpstreamProject>(`/project/${uuid}`));
   }
 
   /**
@@ -208,7 +216,7 @@ export class DependencyTrackClient {
    */
   async getProjectByNameAndVersion(name: string, version: string): Promise<DependencyTrackProject | null> {
     try {
-      return await this.http.json<DependencyTrackProject>("/project/lookup", { query: { name, version } });
+      return withVersion(await this.http.json<UpstreamProject>("/project/lookup", { query: { name, version } }));
     } catch (error) {
       // DependencyTrack returns 404 if project with exact name+version not found
       // We handle this gracefully by returning null instead of throwing
@@ -255,23 +263,20 @@ export class DependencyTrackClient {
    * });
    */
   async getComponents(uuid: string, params: ComponentsQueryParams, signal?: AbortSignal): Promise<ComponentsResponse> {
-    const { data, headers } = await this.http.jsonWithHeaders<DependencyTrackComponent[]>(
-      `/component/project/${uuid}`,
-      {
-        query: {
-          pageNumber: toApiPageNumber(params.pageNumber),
-          pageSize: params.pageSize,
-          sortName: params.sortName,
-          sortOrder: params.sortOrder,
-          onlyOutdated: params.onlyOutdated,
-          onlyDirect: params.onlyDirect,
-        },
-        signal,
-      }
-    );
+    const { data, headers } = await this.http.jsonWithHeaders<UpstreamComponent[]>(`/component/project/${uuid}`, {
+      query: {
+        pageNumber: toApiPageNumber(params.pageNumber),
+        pageSize: params.pageSize,
+        sortName: params.sortName,
+        sortOrder: params.sortOrder,
+        onlyOutdated: params.onlyOutdated,
+        onlyDirect: params.onlyDirect,
+      },
+      signal,
+    });
 
     return {
-      components: data,
+      components: data.map(withVersion),
       totalCount: this.getTotalCount(headers),
     };
   }
@@ -336,9 +341,10 @@ export class DependencyTrackClient {
    * });
    */
   async getFindingsByProject(uuid: string, params: FindingsQueryParams): Promise<FindingsResponse> {
-    return this.http.json<FindingsResponse>(`/finding/project/${uuid}`, {
+    const findings = await this.http.json<UpstreamFinding[]>(`/finding/project/${uuid}`, {
       query: { suppressed: params.suppressed, source: params.source },
     });
+    return findings.map(toFinding);
   }
 
   /**
@@ -354,13 +360,14 @@ export class DependencyTrackClient {
    * });
    */
   async getViolationsByProject(uuid: string, params: ViolationsQueryParams): Promise<ViolationsResponse> {
-    return this.http.json<ViolationsResponse>(`/violation/project/${uuid}`, {
+    const violations = await this.http.json<UpstreamViolation[]>(`/violation/project/${uuid}`, {
       query: {
         suppressed: params.suppressed,
         pageNumber: toApiPageNumber(params.pageNumber),
         pageSize: params.pageSize,
       },
     });
+    return violations.map(toViolation);
   }
 }
 
