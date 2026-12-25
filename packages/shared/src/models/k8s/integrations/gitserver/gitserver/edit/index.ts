@@ -1,33 +1,30 @@
 import { GitServer } from "../../../../groups/KRCI/index.js";
 import { editResource } from "../../../utils.js";
-import { z } from "../../../../../../zod.js";
 import { Draft } from "immer";
-import { gitProviderEnum } from "../../../../groups/KRCI/index.js";
+import { GitServerInput, gitServerInputSchema } from "../input.js";
 
-const editGitServerSchema = z.object({
-  gitHost: z.string(),
-  gitProvider: gitProviderEnum,
-  nameSshKeySecret: z.string(),
-  gitUser: z.string(),
-  httpsPort: z.number(),
-  sshPort: z.number(),
-  skipWebhookSSLVerification: z.boolean(),
-  tektonDisabled: z.boolean().optional(),
-  webhookUrl: z.string().optional(),
-});
-
-export const editGitServer = (existingGitServer: GitServer, input: z.infer<typeof editGitServerSchema>): GitServer => {
-  return editResource(existingGitServer, input, editGitServerSchema, (draft: Draft<GitServer>, validatedInput) => {
+export const editGitServer = (existingGitServer: GitServer, input: GitServerInput): GitServer => {
+  return editResource(existingGitServer, input, gitServerInputSchema, (draft: Draft<GitServer>, validatedInput) => {
     if (!draft.spec) {
       draft.spec = {} as GitServer["spec"];
     }
 
     draft.spec.gitHost = validatedInput.gitHost;
     draft.spec.gitProvider = validatedInput.gitProvider;
-    draft.spec.nameSshKeySecret = validatedInput.nameSshKeySecret;
-    draft.spec.gitUser = validatedInput.gitUser;
     draft.spec.httpsPort = validatedInput.httpsPort;
-    draft.spec.sshPort = validatedInput.sshPort;
+
+    if ("secretRef" in validatedInput) {
+      draft.spec.secretRef = validatedInput.secretRef;
+      delete draft.spec.nameSshKeySecret;
+      delete draft.spec.gitUser;
+      delete draft.spec.sshPort;
+    } else {
+      draft.spec.nameSshKeySecret = validatedInput.nameSshKeySecret;
+      draft.spec.gitUser = validatedInput.gitUser;
+      draft.spec.sshPort = validatedInput.sshPort;
+      delete draft.spec.secretRef;
+    }
+
     draft.spec.skipWebhookSSLVerification = validatedInput.skipWebhookSSLVerification;
 
     if (validatedInput.tektonDisabled !== undefined) {
@@ -39,7 +36,6 @@ export const editGitServer = (existingGitServer: GitServer, input: z.infer<typeo
     if (validatedInput.webhookUrl) {
       draft.spec.webhookUrl = validatedInput.webhookUrl;
     } else {
-      // Remove webhookUrl if not provided
       delete draft.spec.webhookUrl;
     }
   });

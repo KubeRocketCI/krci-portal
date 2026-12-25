@@ -7,11 +7,14 @@ import { CreateGitServerFormValues, NAMES } from "./names";
 import { useTRPCClient } from "@/core/providers/trpc";
 import { useClusterStore } from "@/k8s/store";
 import { useShallow } from "zustand/react/shallow";
-import { createGitServerSecretName, gitProvider } from "@my-project/shared";
-import { useGitServerWatchList } from "@/k8s/api/groups/KRCI/GitServer";
+import { gitServerSecretForm } from "@my-project/shared";
+import { useGitServerSecretRefSupport, useGitServerWatchList } from "@/k8s/api/groups/KRCI/GitServer";
+import { getCreateGitServerInput } from "@/modules/platform/configuration/modules/gitservers/utils/getGitServerIntegrationInput";
+import { LoadingWrapper } from "@/core/components/misc/LoadingWrapper";
 import { getUsedGitProviders } from "@/modules/platform/configuration/modules/gitservers/utils/getUsedGitProviders";
 import { getDefaultGitProvider } from "./utils/getDefaultGitProvider";
 import { getDefaultGitUser } from "./utils/getDefaultGitUser";
+import { getDefaultSecretValues } from "./utils/getDefaultSecretValues";
 import { showToast } from "@/core/components/Snackbar";
 import { Separator } from "@/core/components/ui/separator";
 
@@ -27,6 +30,7 @@ export const CreateGitServerForm: React.FC<{ onClose: () => void }> = ({ onClose
   );
 
   const gitServersWatch = useGitServerWatchList();
+  const { hasSecretRef, isLoading: isSecretRefSupportLoading } = useGitServerSecretRefSupport();
 
   // Stays undefined while the list loads, when it fails, or when every provider already has a Git Server.
   const defaultGitProvider = React.useMemo(() => {
@@ -46,8 +50,10 @@ export const CreateGitServerForm: React.FC<{ onClose: () => void }> = ({ onClose
       [NAMES.OVERRIDE_WEBHOOK_URL]: false,
       [NAMES.SSH_PORT]: 22,
       [NAMES.HTTPS_PORT]: 443,
+      [NAMES.SECRET_FORM]: gitServerSecretForm.sshKey,
+      ...(defaultGitProvider && getDefaultSecretValues(defaultGitProvider, hasSecretRef)),
     }),
-    [defaultGitProvider]
+    [defaultGitProvider, hasSecretRef]
   );
 
   const handleSubmit = React.useCallback(
@@ -67,39 +73,9 @@ export const CreateGitServerForm: React.FC<{ onClose: () => void }> = ({ onClose
 
       const loadingToastId = showToast("Creating Git Server integration", "loading");
       try {
-        const result = await trpc.k8s.manageGitServerIntegration.mutate({
-          clusterName,
-          namespace: defaultNamespace,
-          mode: "create",
-          dirtyFields: { gitServer: true, secret: true },
-          gitServer: {
-            name: values[NAMES.GIT_PROVIDER],
-            gitHost: values[NAMES.GIT_HOST],
-            gitProvider: values[NAMES.GIT_PROVIDER],
-            gitUser: values[NAMES.GIT_USER],
-            nameSshKeySecret: createGitServerSecretName(values[NAMES.GIT_PROVIDER], values[NAMES.GIT_PROVIDER]),
-            sshPort: values[NAMES.SSH_PORT],
-            httpsPort: values[NAMES.HTTPS_PORT],
-            skipWebhookSSLVerification: values[NAMES.SKIP_WEBHOOK_SSL],
-            tektonDisabled: values[NAMES.TEKTON_DISABLED],
-            webhookUrl: values[NAMES.OVERRIDE_WEBHOOK_URL] ? (values[NAMES.WEBHOOK_URL] ?? "") : undefined,
-            currentResource: undefined,
-          },
-          secret:
-            values[NAMES.GIT_PROVIDER] === gitProvider.gerrit
-              ? {
-                  gitProvider: gitProvider.gerrit,
-                  sshPrivateKey: values[NAMES.SSH_PRIVATE_KEY],
-                  sshPublicKey: (values[NAMES.SSH_PUBLIC_KEY] ?? "").trim(),
-                  currentResource: undefined,
-                }
-              : {
-                  gitProvider: values[NAMES.GIT_PROVIDER] as "bitbucket" | "github" | "gitlab",
-                  sshPrivateKey: values[NAMES.SSH_PRIVATE_KEY],
-                  token: (values[NAMES.TOKEN] ?? "").trim(),
-                  currentResource: undefined,
-                },
-        });
+        const result = await trpc.k8s.manageGitServerIntegration.mutate(
+          getCreateGitServerInput(values, { clusterName, namespace: defaultNamespace })
+        );
 
         if (!result.success) {
           throw new Error("Failed to create Git Server integration");
@@ -135,6 +111,10 @@ export const CreateGitServerForm: React.FC<{ onClose: () => void }> = ({ onClose
     console.error("Form submission error:", error);
   }, []);
 
+  if (isSecretRefSupportLoading) {
+    return <LoadingWrapper isLoading>{null}</LoadingWrapper>;
+  }
+
   return (
     <CreateGitServerFormProvider
       defaultValues={defaultValues}
@@ -142,9 +122,9 @@ export const CreateGitServerForm: React.FC<{ onClose: () => void }> = ({ onClose
       onSubmitError={handleSubmitError}
     >
       <div className="flex flex-col gap-4">
-        <GitServerForm />
+        <GitServerForm hasSecretRef={hasSecretRef} />
         <Separator />
-        <CredentialsForm />
+        <CredentialsForm hasSecretRef={hasSecretRef} />
         <FormActions onClose={onClose} />
       </div>
     </CreateGitServerFormProvider>

@@ -9,30 +9,41 @@ import {
   UserName,
 } from "./components/fields";
 import { Boxes } from "lucide-react";
+import { useStore } from "@tanstack/react-form";
+import { gitServerSecretForm } from "@my-project/shared";
+import { NAMES } from "../../constants";
+import { useCreateGitServerForm } from "../../providers/form/hooks";
 import { FormSection } from "@/core/components/FormSection";
 
-export const GitServerForm = () => {
+export const GitServerForm = ({ hasSecretRef }: { hasSecretRef: boolean }) => {
+  const form = useCreateGitServerForm();
+  const usesSshKey = useStore(form.store, (state) => state.values[NAMES.SECRET_FORM] === gitServerSecretForm.sshKey);
+
   return (
     <FormSection icon={Boxes} title="Server Configuration">
       <div className="grid grid-cols-12 gap-4">
         <div className="col-span-12">
-          <GitProviderField />
+          <GitProviderField hasSecretRef={hasSecretRef} />
         </div>
         <div className="col-span-12">
           <div className="grid grid-cols-12 gap-4">
             <div className="col-span-6">
               <HostName />
             </div>
-            <div className="col-span-6">
-              <UserName />
-            </div>
+            {usesSshKey && (
+              <div className="col-span-6">
+                <UserName />
+              </div>
+            )}
           </div>
         </div>
         <div className="col-span-12">
           <div className="grid grid-cols-12 gap-4">
-            <div className="col-span-6">
-              <SSHPort />
-            </div>
+            {usesSshKey && (
+              <div className="col-span-6">
+                <SSHPort />
+              </div>
+            )}
             <div className="col-span-6">
               <HTTPSPort />
             </div>

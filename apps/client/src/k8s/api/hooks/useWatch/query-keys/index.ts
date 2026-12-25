@@ -98,3 +98,7 @@ export function getK8sListPollQueryCacheKey(
   // trailing undefined the same as null, and the type stays uniform with them.
   return ["k8s:listPoll", clusterName, namespace ?? CLUSTER_SCOPE_KEY, group, resourcePlural, fieldSelector, limit];
 }
+
+export function getK8sGitServerSecretRefSupportQueryCacheKey(clusterName: string): string[] {
+  return ["k8s:gitServerSecretRefSupport", clusterName];
+}

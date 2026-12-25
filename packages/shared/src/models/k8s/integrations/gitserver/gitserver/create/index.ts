@@ -1,23 +1,13 @@
 import { z, ZodError } from "../../../../../../zod.js";
-import {
-  gitProviderEnum,
-  GitServerDraft,
-  gitServerDraftSchema,
-  k8sGitServerConfig,
-} from "../../../../groups/KRCI/index.js";
+import { GitServerDraft, gitServerDraftSchema, k8sGitServerConfig } from "../../../../groups/KRCI/index.js";
+import { secretRefGitServerInputSchema, sshGitServerInputSchema } from "../input.js";
 
-const createGitServerDraftSchema = z.object({
-  name: z.string(),
-  gitHost: z.string(),
-  gitProvider: gitProviderEnum,
-  nameSshKeySecret: z.string(),
-  gitUser: z.string(),
-  httpsPort: z.number(),
-  sshPort: z.number(),
-  skipWebhookSSLVerification: z.boolean(),
-  tektonDisabled: z.boolean().optional(),
-  webhookUrl: z.string().optional(),
-});
+const nameShape = { name: z.string() };
+
+const createGitServerDraftSchema = z.union([
+  sshGitServerInputSchema.extend(nameShape),
+  secretRefGitServerInputSchema.extend(nameShape),
+]);
 
 export const createGitServerDraft = (input: z.infer<typeof createGitServerDraftSchema>): GitServerDraft => {
   const parsedInput = createGitServerDraftSchema.safeParse(input);
@@ -35,10 +25,10 @@ export const createGitServerDraft = (input: z.infer<typeof createGitServerDraftS
     spec: {
       gitHost: input.gitHost,
       gitProvider: input.gitProvider,
-      nameSshKeySecret: input.nameSshKeySecret,
-      gitUser: input.gitUser,
+      ...("secretRef" in input
+        ? { secretRef: input.secretRef }
+        : { nameSshKeySecret: input.nameSshKeySecret, gitUser: input.gitUser, sshPort: input.sshPort }),
       httpsPort: input.httpsPort,
-      sshPort: input.sshPort,
       skipWebhookSSLVerification: input.skipWebhookSSLVerification,
       tektonDisabled: input.tektonDisabled ?? false,
     },

@@ -140,4 +140,109 @@ describe("k8sManageGitServerIntegrationProcedure", () => {
     expect(editGitServer).toHaveBeenCalledWith(gitServer, gitServerSpec);
     expect(k8s.replaceResource.mock.calls.map((args) => args[0])).toEqual([k8sSecretConfig, k8sGitServerConfig]);
   });
+
+  describe("a GitServer with secretRef", () => {
+    const secretRefSpec = {
+      gitHost: "github.com",
+      gitProvider: gitProvider.github,
+      secretRef: { name: "ci-github" },
+      httpsPort: 443,
+      skipWebhookSSLVerification: false,
+    };
+
+    const secretRefInput = {
+      clusterName: "test-cluster",
+      namespace,
+      mode: "create" as const,
+      dirtyFields: { gitServer: true, secret: false },
+      gitServer: { name: "github", ...secretRefSpec },
+    };
+
+    it("creates the GitServer and writes no secret", async () => {
+      k8s.createResource.mockResolvedValue(written);
+
+      const result = await createCaller(mockContext).k8s.manageGitServerIntegration(secretRefInput);
+
+      expect(createGitServerDraft).toHaveBeenCalledWith({ name: "github", ...secretRefSpec });
+      expect(k8s.createResource.mock.calls.map((args) => args[0])).toEqual([k8sGitServerConfig]);
+      expect(createGitServerSecretDraft).not.toHaveBeenCalled();
+      expect(result.data.secret).toBeUndefined();
+    });
+
+    it("replaces the GitServer in edit mode and writes no secret", async () => {
+      k8s.replaceResource.mockResolvedValue(written);
+
+      await createCaller(mockContext).k8s.manageGitServerIntegration({
+        ...secretRefInput,
+        mode: "edit",
+        gitServer: { ...secretRefInput.gitServer, currentResource: gitServer },
+      });
+
+      expect(editGitServer).toHaveBeenCalledWith(gitServer, secretRefSpec);
+      expect(k8s.replaceResource.mock.calls.map((args) => args[0])).toEqual([k8sGitServerConfig]);
+      expect(k8s.createResource).not.toHaveBeenCalled();
+      expect(editGitServerSecret).not.toHaveBeenCalled();
+    });
+
+    it("creates a GitLab GitServer", async () => {
+      k8s.createResource.mockResolvedValue(written);
+
+      await createCaller(mockContext).k8s.manageGitServerIntegration({
+        ...secretRefInput,
+        gitServer: { ...secretRefInput.gitServer, name: "gitlab", gitProvider: gitProvider.gitlab },
+      });
+
+      expect(k8s.createResource).toHaveBeenCalledOnce();
+    });
+
+    it.each([gitProvider.bitbucket, gitProvider.gerrit])("refuses to create a %s GitServer", async (provider) => {
+      await expect(
+        createCaller(mockContext).k8s.manageGitServerIntegration({
+          ...secretRefInput,
+          gitServer: { ...secretRefInput.gitServer, name: provider, gitProvider: provider },
+        })
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+      expect(k8s.createResource).not.toHaveBeenCalled();
+    });
+
+    it("edits a bitbucket GitServer that exists", async () => {
+      k8s.replaceResource.mockResolvedValue(written);
+
+      await createCaller(mockContext).k8s.manageGitServerIntegration({
+        ...secretRefInput,
+        mode: "edit",
+        gitServer: { ...secretRefInput.gitServer, gitProvider: gitProvider.bitbucket, currentResource: gitServer },
+      });
+
+      expect(k8s.replaceResource).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      ["a secret", { secret: baseInput.secret, dirtyFields: { gitServer: true, secret: true } }],
+      ["nameSshKeySecret", { gitServer: { ...secretRefInput.gitServer, nameSshKeySecret: "ci-github" } }],
+      ["gitUser", { gitServer: { ...secretRefInput.gitServer, gitUser: "git" } }],
+      ["sshPort", { gitServer: { ...secretRefInput.gitServer, sshPort: 22 } }],
+    ])("refuses %s next to secretRef", async (_label, override) => {
+      await expect(
+        createCaller(mockContext).k8s.manageGitServerIntegration({ ...secretRefInput, ...override } as never)
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+      expect(k8s.createResource).not.toHaveBeenCalled();
+    });
+  });
+
+  it("refuses a GitServer with nameSshKeySecret and no secret", async () => {
+    const { secret: _secret, ...withoutSecret } = baseInput;
+
+    await expect(
+      createCaller(mockContext).k8s.manageGitServerIntegration({
+        ...withoutSecret,
+        mode: "create",
+        dirtyFields: { gitServer: true, secret: true },
+      } as never)
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+    expect(k8s.createResource).not.toHaveBeenCalled();
+  });
 });

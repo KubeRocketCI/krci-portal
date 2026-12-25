@@ -438,6 +438,10 @@ export class K8sClient {
     return { status: "served", resources };
   }
 
+  async fetchOpenApiV3Document(group: string, version: string): Promise<unknown> {
+    return this.fetchApiPath(`/openapi/v3${apiGroupVersionPath(group, version)}`);
+  }
+
   /**
    * Discover pluralName and scope for a given group/version + kind via the K8s discovery API.
    */

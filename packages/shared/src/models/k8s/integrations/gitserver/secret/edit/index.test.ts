@@ -5,6 +5,7 @@ import { ZodError } from "../../../../../../zod.js";
 import { gitProvider } from "../../../../groups/KRCI/index.js";
 import { SECRET_LABEL_SECRET_TYPE } from "../../../constants.js";
 import { KubeMetadata } from "../../../../common/types.js";
+import { safeEncode as encode } from "../../../../../../utils/index.js";
 
 describe("editGitServerSecret", () => {
   describe("GitHub provider", () => {
@@ -306,6 +307,57 @@ describe("editGitServerSecret", () => {
 
       const decodedToken = Buffer.from(result.data?.token as string, "base64").toString("utf-8");
       expect(decodedToken).toBe("token-with-unicode-日本語");
+    });
+  });
+
+  describe("keys outside the form", () => {
+    it.each([gitProvider.github, gitProvider.gitlab, gitProvider.bitbucket] as const)(
+      "keeps secretString and each other key of a %s secret",
+      (provider) => {
+        const existingSecret: Secret = {
+          apiVersion: "v1",
+          kind: "Secret",
+          metadata: { name: `ci-${provider}` } as unknown as KubeMetadata,
+          type: "Opaque",
+          data: {
+            id_rsa: encode("old-key\n"),
+            token: encode("old-token"),
+            secretString: encode("webhook-secret"),
+            "custom-key": encode("custom-value"),
+          },
+        };
+
+        const result = editGitServerSecret(existingSecret, {
+          gitProvider: provider,
+          sshPrivateKey: "new-key",
+          token: "new-token",
+        });
+
+        expect(result.data).toMatchObject({
+          id_rsa: encode("new-key\n"),
+          token: encode("new-token"),
+          secretString: encode("webhook-secret"),
+          "custom-key": encode("custom-value"),
+        });
+      }
+    );
+
+    it("adds no secretString to a secret that has none", () => {
+      const existingSecret: Secret = {
+        apiVersion: "v1",
+        kind: "Secret",
+        metadata: { name: "ci-gitlab" } as unknown as KubeMetadata,
+        type: "Opaque",
+        data: { id_rsa: encode("old-key\n"), token: encode("old-token") },
+      };
+
+      const result = editGitServerSecret(existingSecret, {
+        gitProvider: gitProvider.gitlab,
+        sshPrivateKey: "new-key",
+        token: "new-token",
+      });
+
+      expect(Object.keys(result.data ?? {}).sort()).toEqual(["id_rsa", "token"]);
     });
   });
 

@@ -1,0 +1,182 @@
+{
+  "github": {
+    "created": {
+      "apiVersion": "v2.edp.epam.com/v1",
+      "kind": "GitServer",
+      "metadata": {
+        "name": "github"
+      },
+      "spec": {
+        "gitHost": "github.com",
+        "gitProvider": "github",
+        "gitUser": "git",
+        "httpsPort": 443,
+        "nameSshKeySecret": "ci-github",
+        "skipWebhookSSLVerification": false,
+        "sshPort": 22,
+        "tektonDisabled": false
+      }
+    },
+    "edited": {
+      "apiVersion": "v2.edp.epam.com/v1",
+      "kind": "GitServer",
+      "metadata": {
+        "name": "github",
+        "namespace": "krci",
+        "uid": "uid-1",
+        "resourceVersion": "7",
+        "creationTimestamp": "2026-01-01T00:00:00Z"
+      },
+      "spec": {
+        "gitHost": "new.github.com",
+        "gitProvider": "github",
+        "gitUser": "git",
+        "httpsPort": 8443,
+        "nameSshKeySecret": "ci-github",
+        "skipWebhookSSLVerification": true,
+        "sshPort": 2222,
+        "tektonDisabled": true,
+        "webhookUrl": "https://hooks.example.com"
+      },
+      "status": {
+        "connected": true,
+        "status": "ok"
+      }
+    }
+  },
+  "gitlab": {
+    "created": {
+      "apiVersion": "v2.edp.epam.com/v1",
+      "kind": "GitServer",
+      "metadata": {
+        "name": "gitlab"
+      },
+      "spec": {
+        "gitHost": "gitlab.example.com",
+        "gitProvider": "gitlab",
+        "gitUser": "git",
+        "httpsPort": 443,
+        "nameSshKeySecret": "ci-gitlab",
+        "skipWebhookSSLVerification": false,
+        "sshPort": 22,
+        "tektonDisabled": false
+      }
+    },
+    "edited": {
+      "apiVersion": "v2.edp.epam.com/v1",
+      "kind": "GitServer",
+      "metadata": {
+        "name": "gitlab",
+        "namespace": "krci",
+        "uid": "uid-1",
+        "resourceVersion": "7",
+        "creationTimestamp": "2026-01-01T00:00:00Z"
+      },
+      "spec": {
+        "gitHost": "new.gitlab.example.com",
+        "gitProvider": "gitlab",
+        "gitUser": "git",
+        "httpsPort": 8443,
+        "nameSshKeySecret": "ci-gitlab",
+        "skipWebhookSSLVerification": true,
+        "sshPort": 2222,
+        "tektonDisabled": true,
+        "webhookUrl": "https://hooks.example.com"
+      },
+      "status": {
+        "connected": true,
+        "status": "ok"
+      }
+    }
+  },
+  "bitbucket": {
+    "created": {
+      "apiVersion": "v2.edp.epam.com/v1",
+      "kind": "GitServer",
+      "metadata": {
+        "name": "bitbucket"
+      },
+      "spec": {
+        "gitHost": "bitbucket.org",
+        "gitProvider": "bitbucket",
+        "gitUser": "git",
+        "httpsPort": 443,
+        "nameSshKeySecret": "ci-bitbucket",
+        "skipWebhookSSLVerification": false,
+        "sshPort": 22,
+        "tektonDisabled": false
+      }
+    },
+    "edited": {
+      "apiVersion": "v2.edp.epam.com/v1",
+      "kind": "GitServer",
+      "metadata": {
+        "name": "bitbucket",
+        "namespace": "krci",
+        "uid": "uid-1",
+        "resourceVersion": "7",
+        "creationTimestamp": "2026-01-01T00:00:00Z"
+      },
+      "spec": {
+        "gitHost": "new.bitbucket.org",
+        "gitProvider": "bitbucket",
+        "gitUser": "git",
+        "httpsPort": 8443,
+        "nameSshKeySecret": "ci-bitbucket",
+        "skipWebhookSSLVerification": true,
+        "sshPort": 2222,
+        "tektonDisabled": true,
+        "webhookUrl": "https://hooks.example.com"
+      },
+      "status": {
+        "connected": true,
+        "status": "ok"
+      }
+    }
+  },
+  "gerrit": {
+    "created": {
+      "apiVersion": "v2.edp.epam.com/v1",
+      "kind": "GitServer",
+      "metadata": {
+        "name": "gerrit"
+      },
+      "spec": {
+        "gitHost": "gerrit.example.com",
+        "gitProvider": "gerrit",
+        "gitUser": "git",
+        "httpsPort": 443,
+        "nameSshKeySecret": "ci-gerrit",
+        "skipWebhookSSLVerification": false,
+        "sshPort": 22,
+        "tektonDisabled": false
+      }
+    },
+    "edited": {
+      "apiVersion": "v2.edp.epam.com/v1",
+      "kind": "GitServer",
+      "metadata": {
+        "name": "gerrit",
+        "namespace": "krci",
+        "uid": "uid-1",
+        "resourceVersion": "7",
+        "creationTimestamp": "2026-01-01T00:00:00Z"
+      },
+      "spec": {
+        "gitHost": "new.gerrit.example.com",
+        "gitProvider": "gerrit",
+        "gitUser": "git",
+        "httpsPort": 8443,
+        "nameSshKeySecret": "ci-gerrit",
+        "skipWebhookSSLVerification": true,
+        "sshPort": 2222,
+        "tektonDisabled": true,
+        "webhookUrl": "https://hooks.example.com"
+      },
+      "status": {
+        "connected": true,
+        "status": "ok"
+      }
+    }
+  }
+}

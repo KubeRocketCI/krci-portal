@@ -3,6 +3,7 @@ import { createGitServerSecretDraft, createGitServerSecretName } from "./index.j
 import { ZodError } from "../../../../../../zod.js";
 import { gitProvider } from "../../../../groups/KRCI/index.js";
 import { SECRET_LABEL_SECRET_TYPE } from "../../../constants.js";
+import { safeDecode } from "../../../../../../utils/index.js";
 
 describe("createGitServerSecretDraft", () => {
   describe("GitHub provider", () => {
@@ -148,6 +149,37 @@ describe("createGitServerSecretDraft", () => {
       const result = createGitServerSecretDraft(input);
 
       expect(result.data?.token).toBeUndefined();
+    });
+  });
+
+  describe("webhook secret", () => {
+    it.each([
+      [gitProvider.github, ["id_rsa", "secretString", "token", "username"]],
+      [gitProvider.gitlab, ["id_rsa", "secretString", "token"]],
+      [gitProvider.bitbucket, ["id_rsa", "secretString", "token"]],
+    ] as const)("writes secretString next to the keys of a %s secret", (provider, keys) => {
+      const result = createGitServerSecretDraft({
+        gitProvider: provider,
+        secretName: `ci-${provider}`,
+        sshPrivateKey: "test-key",
+        token: "test-token",
+      });
+
+      expect(Object.keys(result.data ?? {}).sort()).toEqual(keys);
+      expect(safeDecode(result.data?.secretString ?? "")).toMatch(/^[A-Za-z0-9_-]{32,}$/);
+    });
+
+    it("gives each secret its own secretString", () => {
+      const input = {
+        gitProvider: gitProvider.gitlab,
+        secretName: "ci-gitlab",
+        sshPrivateKey: "test-key",
+        token: "test-token",
+      };
+
+      expect(createGitServerSecretDraft(input).data?.secretString).not.toBe(
+        createGitServerSecretDraft(input).data?.secretString
+      );
     });
   });
 

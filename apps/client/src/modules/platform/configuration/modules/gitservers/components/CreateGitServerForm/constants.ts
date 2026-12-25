@@ -1,4 +1,5 @@
 import type { FormGuideFieldDescription } from "@/core/providers/FormGuide/types";
+import { SECRET_REF_NAME_GUIDE, SSH_KEY_FORM_HINT } from "../../schema";
 
 export const FORM_NAMES = {
   SHARED: "shared",
@@ -19,6 +20,8 @@ export const NAMES = {
   SSH_PRIVATE_KEY: "sshPrivateKey",
   SSH_PUBLIC_KEY: "sshPublicKey",
   TOKEN: "token",
+  SECRET_FORM: "secretForm",
+  SECRET_REF_NAME: "secretRefName",
 } as const;
 
 export const FORM_GUIDE_CONFIG: Record<number, FormGuideFieldDescription[]> = {
@@ -38,11 +41,13 @@ export const FORM_GUIDE_CONFIG: Record<number, FormGuideFieldDescription[]> = {
       fieldName: "gitUser",
       label: "User Name",
       description: "Enter the Git username for authentication. This user will be used for Git operations.",
+      visibilityHint: SSH_KEY_FORM_HINT,
     },
     {
       fieldName: "sshPort",
       label: "SSH Port",
       description: "Enter the SSH port for Git operations. Default is typically 22.",
+      visibilityHint: SSH_KEY_FORM_HINT,
     },
     {
       fieldName: "httpsPort",
@@ -75,11 +80,20 @@ export const FORM_GUIDE_CONFIG: Record<number, FormGuideFieldDescription[]> = {
       description: "Enable this to disable Tekton pipeline integration for this Git server.",
     },
     {
+      fieldName: "secretForm",
+      label: "Credentials",
+      description:
+        "Select how the Git Server gets its credentials: an SSH key that the Portal stores in a new secret, or a secret that exists.",
+      visibilityHint: "Visible when the Git provider supports the two forms",
+    },
+    SECRET_REF_NAME_GUIDE,
+    {
       fieldName: "sshPrivateKey",
       label: "SSH Private Key",
       description:
         "Provide the SSH private key for authentication with the Git server. This key is used for Git clone/push operations.",
       notes: ["The private key is stored securely as a Kubernetes secret"],
+      visibilityHint: SSH_KEY_FORM_HINT,
     },
     {
       fieldName: "sshPublicKey",

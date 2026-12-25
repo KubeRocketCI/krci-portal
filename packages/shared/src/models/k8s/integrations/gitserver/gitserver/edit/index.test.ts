@@ -331,4 +331,50 @@ describe("editGitServer", () => {
     expect(result.metadata.resourceVersion).toBe("54321");
     expect(result.metadata.uid).toBe("test-uid-456");
   });
+
+  describe("with secretRef", () => {
+    const live = {
+      apiVersion: "v2.edp.epam.com/v1",
+      kind: "GitServer",
+      metadata: { name: "github", namespace: "krci", resourceVersion: "7" },
+      spec: {
+        gitHost: "github.com",
+        gitProvider: "github",
+        gitUser: "git",
+        httpsPort: 443,
+        secretRef: { name: "ci-github" },
+        skipWebhookSSLVerification: false,
+      },
+      status: { connected: true },
+    } as unknown as GitServer;
+
+    const input = {
+      gitHost: "github.example.com",
+      gitProvider: "github" as const,
+      secretRef: { name: "ci-github-app" },
+      httpsPort: 8443,
+      skipWebhookSSLVerification: true,
+    };
+
+    it("writes secretRef and no SSH field", () => {
+      const result = editGitServer(live, input);
+
+      expect(result.spec).toEqual({
+        gitHost: "github.example.com",
+        gitProvider: "github",
+        httpsPort: 8443,
+        secretRef: { name: "ci-github-app" },
+        skipWebhookSSLVerification: true,
+      });
+      expect(result.metadata).toEqual(live.metadata);
+    });
+
+    it.each([
+      ["nameSshKeySecret", { nameSshKeySecret: "ci-github" }],
+      ["gitUser", { gitUser: "git" }],
+      ["sshPort", { sshPort: 22 }],
+    ])("refuses %s next to secretRef", (_field, extra) => {
+      expect(() => editGitServer(live, { ...input, ...extra } as any)).toThrow(ZodError);
+    });
+  });
 });

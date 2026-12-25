@@ -9,6 +9,7 @@ import { k8sListProcedure } from "./procedures/basic/list/index.js";
 import { k8sGetResourcePermissions } from "./procedures/permissions/index.js";
 import { k8sAccessibleCustomResourcesProcedure } from "./procedures/accessibleCustomResources/index.js";
 import { k8sDiscoveryDocumentProcedure } from "./procedures/basic/discoveryDocument/index.js";
+import { k8sGitServerSecretRefSupportProcedure } from "./procedures/basic/gitServerSecretRefSupport/index.js";
 import { k8sUpdateItemProcedure } from "./procedures/basic/update/index.js";
 import { k8sScaleWorkloadProcedure } from "./procedures/workloads/scale/index.js";
 import { k8sRestartWorkloadProcedure } from "./procedures/workloads/restart/index.js";
@@ -57,6 +58,7 @@ export const k8sRouter = t.router({
   itemPermissions: k8sGetResourcePermissions,
   accessibleCustomResources: k8sAccessibleCustomResourcesProcedure,
   discoveryDocument: k8sDiscoveryDocumentProcedure,
+  gitServerSecretRefSupport: k8sGitServerSecretRefSupportProcedure,
   kubeconfig: k8sGetKubeConfig,
   clusterDetails: k8sGetClusterDetails,
   podLogs: k8sPodLogsProcedure,
