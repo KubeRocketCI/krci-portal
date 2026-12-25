@@ -34,12 +34,8 @@ export const editGitServerSecret = (
   input: z.infer<typeof editGitServerSecretSchema>
 ): Secret => {
   return editResource(existingSecret, input, editGitServerSecretSchema, (draft: Draft<Secret>, validatedInput) => {
-    if (!draft.data) {
-      draft.data = {};
-    }
-
-    // Clear existing data
-    draft.data = {};
+    // The other keys stay: the webhooks on the Git host hold the value of secretString.
+    draft.data ??= {};
 
     switch (validatedInput.gitProvider) {
       case gitProvider.gerrit:

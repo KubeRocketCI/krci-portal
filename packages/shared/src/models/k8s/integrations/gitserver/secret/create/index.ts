@@ -3,7 +3,7 @@ import { GitProvider, gitProvider } from "../../../../groups/KRCI/index.js";
 import { k8sSecretConfig, SecretDraft, secretDraftSchema } from "../../../../groups/Core/index.js";
 import { k8sResourceNameSchema } from "../../../../common/index.js";
 import { SECRET_LABEL_SECRET_TYPE } from "../../../constants.js";
-import { safeEncode } from "../../../../../../utils/index.js";
+import { createRandomString, safeEncode } from "../../../../../../utils/index.js";
 
 export const gitUser = {
   GERRIT: "edp-ci",
@@ -11,6 +11,8 @@ export const gitUser = {
   GITLAB: "git",
   BITBUCKET: "git",
 };
+
+const WEBHOOK_SECRET_LENGTH = 32;
 
 // A Gerrit server named gerrit uses the legacy gerrit-ciuser-sshkey secret; every other server uses ci-<name>.
 export const createGitServerSecretName = (_gitProvider: GitProvider, gitServerName: string): string => {
@@ -75,6 +77,9 @@ export const createGitServerSecretDraft = (input: z.infer<typeof createGitServer
       data.token = safeEncode(parsedInput.data.token) || "";
       break;
   }
+
+  // The operator and the edp-tekton interceptor read this key and do not create it.
+  data.secretString = safeEncode(createRandomString(WEBHOOK_SECRET_LENGTH)) || "";
 
   const draft: SecretDraft = {
     apiVersion: k8sSecretConfig.apiVersion,

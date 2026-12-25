@@ -2,8 +2,8 @@ import React from "react";
 import { useStore } from "@tanstack/react-form";
 import { NAMES } from "../../constants";
 import { useEditGitServerForm } from "../../providers/form/hooks";
-import { SSHPrivateKey, SSHPublicKey, Token } from "./components/fields";
-import { gitProvider } from "@my-project/shared";
+import { SecretRefName, SSHPrivateKey, SSHPublicKey, Token } from "./components/fields";
+import { gitProvider, gitServerSecretForm } from "@my-project/shared";
 import { Tooltip } from "@/core/components/ui/tooltip";
 import { ShieldAlert, Shield } from "lucide-react";
 import { FormSection } from "@/core/components/FormSection";
@@ -12,7 +12,13 @@ export const CredentialsForm: React.FC<{ ownerReference: string | undefined }> =
   const form = useEditGitServerForm();
   const gitProviderValue = useStore(form.store, (state) => state.values[NAMES.GIT_PROVIDER]);
 
+  const secretFormValue = useStore(form.store, (state) => state.values[NAMES.SECRET_FORM]);
+
   const secretFieldsRenderer = React.useCallback(() => {
+    if (secretFormValue === gitServerSecretForm.existingSecret) {
+      return <SecretRefName />;
+    }
+
     switch (gitProviderValue) {
       case gitProvider.gerrit:
         return (
@@ -41,7 +47,7 @@ export const CredentialsForm: React.FC<{ ownerReference: string | undefined }> =
       default:
         return null;
     }
-  }, [gitProviderValue, ownerReference]);
+  }, [gitProviderValue, secretFormValue, ownerReference]);
 
   return (
     <FormSection

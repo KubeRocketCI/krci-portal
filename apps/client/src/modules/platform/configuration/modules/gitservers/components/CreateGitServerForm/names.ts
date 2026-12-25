@@ -1,5 +1,6 @@
 import z from "zod";
-import { gitProvider, gitProviderEnum } from "@my-project/shared";
+import { gitProviderEnum, gitServerSecretForm } from "@my-project/shared";
+import { refineGitServerSecretFields } from "../../schema";
 import { NAMES } from "./constants";
 
 export { NAMES } from "./constants";
@@ -7,36 +8,21 @@ export { NAMES } from "./constants";
 const baseSchema = z.object({
   [NAMES.GIT_HOST]: z.string().min(1, "Enter the Git server host."),
   [NAMES.GIT_PROVIDER]: z.enum(gitProviderEnum.options, { error: "Select Git provider." }),
-  [NAMES.GIT_USER]: z.string().min(1, "Enter the Git user."),
-  [NAMES.SSH_PORT]: z.coerce.number().int().min(1).max(65535),
+  [NAMES.GIT_USER]: z.string().optional(),
+  // The range is in refineGitServerSecretFields: a GitServer with secretRef has no SSH port.
+  [NAMES.SSH_PORT]: z.coerce.number(),
   [NAMES.HTTPS_PORT]: z.coerce.number().int().min(1).max(65535),
   [NAMES.SKIP_WEBHOOK_SSL]: z.boolean(),
   [NAMES.TEKTON_DISABLED]: z.boolean(),
   [NAMES.OVERRIDE_WEBHOOK_URL]: z.boolean(),
   [NAMES.WEBHOOK_URL]: z.string().optional(),
-  [NAMES.SSH_PRIVATE_KEY]: z.string().min(1, "Paste your private SSH key for authentication."),
+  [NAMES.SSH_PRIVATE_KEY]: z.string().optional(),
   [NAMES.SSH_PUBLIC_KEY]: z.string().optional(),
   [NAMES.TOKEN]: z.string().optional(),
+  [NAMES.SECRET_FORM]: z.enum(gitServerSecretForm),
+  [NAMES.SECRET_REF_NAME]: z.string().optional(),
 });
 
-export const createGitServerFormSchema = baseSchema.superRefine((data, ctx) => {
-  if (data[NAMES.GIT_PROVIDER] === gitProvider.gerrit) {
-    if (!(data[NAMES.SSH_PUBLIC_KEY] ?? "").trim()) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Paste your public SSH key for Gerrit.",
-        path: [NAMES.SSH_PUBLIC_KEY],
-      });
-    }
-  } else {
-    if (!(data[NAMES.TOKEN] ?? "").trim()) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Enter the token for authentication.",
-        path: [NAMES.TOKEN],
-      });
-    }
-  }
-});
+export const createGitServerFormSchema = baseSchema.superRefine(refineGitServerSecretFields);
 
 export type CreateGitServerFormValues = z.infer<typeof createGitServerFormSchema>;

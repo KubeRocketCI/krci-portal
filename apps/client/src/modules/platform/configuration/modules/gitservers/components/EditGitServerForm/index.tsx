@@ -10,7 +10,8 @@ import { useTRPCClient } from "@/core/providers/trpc";
 import { useClusterStore } from "@/k8s/store";
 import { useShallow } from "zustand/react/shallow";
 import { useSecretWatchItem } from "@/k8s/api/groups/Core/Secret";
-import { gitProvider, k8sGitServerConfig, safeDecode } from "@my-project/shared";
+import { getGitServerSecretFormInUse, gitProvider, k8sGitServerConfig, safeDecode } from "@my-project/shared";
+import { getEditGitServerInput } from "@/modules/platform/configuration/modules/gitservers/utils/getGitServerIntegrationInput";
 import { showToast } from "@/core/components/Snackbar";
 import { Separator } from "@/core/components/ui/separator";
 import type { GitServer } from "@my-project/shared";
@@ -27,6 +28,7 @@ const GIT_SERVER_FIELDS = [
   NAMES.TEKTON_DISABLED,
   NAMES.OVERRIDE_WEBHOOK_URL,
   NAMES.WEBHOOK_URL,
+  NAMES.SECRET_REF_NAME,
 ] as const;
 
 const SECRET_FIELDS = [NAMES.SSH_PRIVATE_KEY, NAMES.SSH_PUBLIC_KEY, NAMES.TOKEN] as const;
@@ -68,6 +70,8 @@ export const EditGitServerForm: React.FC<{
       [NAMES.TEKTON_DISABLED]: gitServer.spec?.tektonDisabled ?? false,
       [NAMES.OVERRIDE_WEBHOOK_URL]: !!gitServer.spec?.webhookUrl,
       [NAMES.WEBHOOK_URL]: gitServer.spec?.webhookUrl || webhookURL || "",
+      [NAMES.SECRET_FORM]: getGitServerSecretFormInUse(gitServer.spec ?? {}),
+      [NAMES.SECRET_REF_NAME]: gitServer.spec?.secretRef?.name ?? "",
     };
     if (gitServerSecret) {
       base[NAMES.SSH_PRIVATE_KEY] = safeDecode(gitServerSecret.data?.["id_rsa"] ?? "", "");
@@ -79,47 +83,18 @@ export const EditGitServerForm: React.FC<{
 
   const handleSubmit = React.useCallback(
     async (values: EditGitServerFormValues, formApi: AnyFormApi) => {
-      const gitProviderValue = values[NAMES.GIT_PROVIDER];
-      const secretPayload =
-        gitProviderValue === gitProvider.gerrit
-          ? {
-              gitProvider: gitProviderValue as "gerrit",
-              sshPrivateKey: values[NAMES.SSH_PRIVATE_KEY],
-              sshPublicKey: (values[NAMES.SSH_PUBLIC_KEY] ?? "").trim(),
-              currentResource: gitServerSecret,
-            }
-          : {
-              gitProvider: gitProviderValue as "bitbucket" | "github" | "gitlab",
-              sshPrivateKey: values[NAMES.SSH_PRIVATE_KEY],
-              token: (values[NAMES.TOKEN] ?? "").trim(),
-              currentResource: gitServerSecret,
-            };
-
       const gitServerDirty = GIT_SERVER_FIELDS.some((name) => formApi.getFieldMeta(name)?.isDirty);
       const secretDirty = !gitServerSecret || SECRET_FIELDS.some((name) => formApi.getFieldMeta(name)?.isDirty);
 
       const loadingToastId = showToast("Saving Git Server integration", "loading");
       try {
-        const result = await trpc.k8s.manageGitServerIntegration.mutate({
-          clusterName,
-          namespace: defaultNamespace,
-          mode: "edit",
-          dirtyFields: { gitServer: gitServerDirty, secret: secretDirty },
-          gitServer: {
-            name: gitServer.metadata.name,
-            gitHost: values[NAMES.GIT_HOST],
-            gitProvider: values[NAMES.GIT_PROVIDER],
-            gitUser: values[NAMES.GIT_USER],
-            nameSshKeySecret: values[NAMES.NAME_SSH_KEY_SECRET],
-            sshPort: values[NAMES.SSH_PORT],
-            httpsPort: values[NAMES.HTTPS_PORT],
-            skipWebhookSSLVerification: values[NAMES.SKIP_WEBHOOK_SSL],
-            tektonDisabled: values[NAMES.TEKTON_DISABLED],
-            webhookUrl: values[NAMES.OVERRIDE_WEBHOOK_URL] ? (values[NAMES.WEBHOOK_URL] ?? "") : undefined,
-            currentResource: gitServer,
-          },
-          secret: secretPayload,
-        });
+        const result = await trpc.k8s.manageGitServerIntegration.mutate(
+          getEditGitServerInput(
+            values,
+            { clusterName, namespace: defaultNamespace },
+            { gitServer, secret: gitServerSecret, dirty: { gitServer: gitServerDirty, secret: secretDirty } }
+          )
+        );
 
         if (!result.success) {
           throw new Error("Failed to save Git Server integration");

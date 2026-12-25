@@ -319,4 +319,38 @@ describe("createGitServerDraft", () => {
     expect(result.metadata.name).toBe("git-server-123");
     expect(result.spec.nameSshKeySecret).toBe("ssh-key-456");
   });
+
+  describe("with secretRef", () => {
+    const input = {
+      name: "github",
+      gitHost: "github.com",
+      gitProvider: "github" as const,
+      secretRef: { name: "ci-github" },
+      httpsPort: 443,
+      skipWebhookSSLVerification: false,
+    };
+
+    it("names the secret and sets no SSH field", () => {
+      expect(createGitServerDraft(input).spec).toEqual({
+        gitHost: "github.com",
+        gitProvider: "github",
+        secretRef: { name: "ci-github" },
+        httpsPort: 443,
+        skipWebhookSSLVerification: false,
+        tektonDisabled: false,
+      });
+    });
+
+    it.each([
+      ["nameSshKeySecret", { nameSshKeySecret: "ci-github" }],
+      ["gitUser", { gitUser: "git" }],
+      ["sshPort", { sshPort: 22 }],
+    ])("refuses %s next to secretRef", (_field, extra) => {
+      expect(() => createGitServerDraft({ ...input, ...extra } as any)).toThrow(ZodError);
+    });
+
+    it("refuses a secret name that is not a Kubernetes name", () => {
+      expect(() => createGitServerDraft({ ...input, secretRef: { name: "CI_GitHub" } })).toThrow(ZodError);
+    });
+  });
 });

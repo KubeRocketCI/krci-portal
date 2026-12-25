@@ -231,6 +231,20 @@ describe("K8sClient", () => {
     });
   });
 
+  describe("fetchOpenApiV3Document", () => {
+    it("requests /openapi/v3/apis/<group>/<version> and passes a fault on", async () => {
+      const client = new K8sClient(validSession);
+      const spy = vi.spyOn(client, "fetchApiPath" as never) as unknown as Mock;
+      spy.mockResolvedValueOnce({ components: {} } as never);
+      spy.mockRejectedValueOnce(new K8sApiError(403, "Forbidden", "") as never);
+
+      await expect(client.fetchOpenApiV3Document("v2.edp.epam.com", "v1")).resolves.toEqual({ components: {} });
+      await expect(client.fetchOpenApiV3Document("v2.edp.epam.com", "v1")).rejects.toMatchObject({ statusCode: 403 });
+
+      expect(spy).toHaveBeenCalledWith("/openapi/v3/apis/v2.edp.epam.com/v1");
+    });
+  });
+
   describe("fetchDiscoveryDocument", () => {
     const mockFetchApiPath = (client: K8sClient) => vi.spyOn(client, "fetchApiPath" as never) as unknown as Mock;
 

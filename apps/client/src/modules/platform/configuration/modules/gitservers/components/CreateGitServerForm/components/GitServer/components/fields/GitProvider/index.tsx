@@ -10,10 +10,13 @@ import { getDefaultGitUser } from "../../../../../utils/getDefaultGitUser";
 import { useGitServerWatchList } from "@/k8s/api/groups/KRCI/GitServer";
 import { getUsedGitProviders } from "@/modules/platform/configuration/modules/gitservers/utils/getUsedGitProviders";
 import { getDefaultGitProvider } from "../../../../../utils/getDefaultGitProvider";
+import { getDefaultSecretValues } from "../../../../../utils/getDefaultSecretValues";
+
+const HIDDEN_FIELD_UPDATE = { dontUpdateMeta: true, dontValidate: true };
 
 const gitProviderOptions = mapArrayToSelectOptions(Object.values(gitProvider));
 
-export const GitProviderField = () => {
+export const GitProviderField = ({ hasSecretRef }: { hasSecretRef: boolean }) => {
   const form = useCreateGitServerForm();
 
   const gitServersWatch = useGitServerWatchList();
@@ -53,6 +56,9 @@ export const GitProviderField = () => {
         onChange: ({ value }) => {
           if (value) {
             form.setFieldValue(NAMES.GIT_USER, getDefaultGitUser(value));
+            const secretValues = getDefaultSecretValues(value, hasSecretRef);
+            form.setFieldValue(NAMES.SECRET_FORM, secretValues[NAMES.SECRET_FORM], HIDDEN_FIELD_UPDATE);
+            form.setFieldValue(NAMES.SECRET_REF_NAME, secretValues[NAMES.SECRET_REF_NAME], HIDDEN_FIELD_UPDATE);
           }
         },
       }}

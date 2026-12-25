@@ -3,11 +3,14 @@ import {
   createGitServerSecretDraft,
   editGitServer,
   editGitServerSecret,
+  getGitServerSecretForms,
   gitProvider,
-  gitProviderEnum,
+  gitServerSecretForm,
   k8sGitServerConfig,
   k8sResourceNameSchema,
   k8sSecretConfig,
+  secretRefGitServerInputSchema,
+  sshGitServerInputSchema,
   z,
 } from "@my-project/shared";
 import type { GitServer, Secret } from "@my-project/shared";
@@ -44,26 +47,33 @@ const secretInputSchema = z.discriminatedUnion("gitProvider", [
   }),
 ]);
 
-const manageGitServerIntegrationInputSchema = integrationInputBaseSchema.extend({
-  dirtyFields: z.object({
-    gitServer: z.boolean(),
-    secret: z.boolean(),
-  }),
-  gitServer: z.object({
-    name: z.string(),
-    gitHost: z.string(),
-    gitProvider: gitProviderEnum,
-    gitUser: z.string(),
-    nameSshKeySecret: k8sResourceNameSchema,
-    sshPort: z.number(),
-    httpsPort: z.number(),
-    skipWebhookSSLVerification: z.boolean(),
-    tektonDisabled: z.boolean().optional(),
-    webhookUrl: z.string().optional(),
-    currentResource: currentResourceSchema,
-  }),
-  secret: secretInputSchema,
+const gitServerSliceShape = { name: z.string(), currentResource: currentResourceSchema };
+
+const sshGitServerSliceSchema = sshGitServerInputSchema.extend({
+  ...gitServerSliceShape,
+  nameSshKeySecret: k8sResourceNameSchema,
 });
+
+const manageGitServerIntegrationInputSchema = integrationInputBaseSchema
+  .extend({
+    dirtyFields: z.object({
+      gitServer: z.boolean(),
+      secret: z.boolean(),
+    }),
+    gitServer: z.union([sshGitServerSliceSchema, secretRefGitServerInputSchema.extend(gitServerSliceShape)]),
+    secret: secretInputSchema.optional(),
+  })
+  .refine(({ gitServer, secret }) => "secretRef" in gitServer === (secret === undefined), {
+    message: "A GitServer with nameSshKeySecret takes a secret. A GitServer with secretRef takes none.",
+    path: ["secret"],
+  })
+  .refine(
+    ({ mode, gitServer }) =>
+      mode === "edit" ||
+      !("secretRef" in gitServer) ||
+      getGitServerSecretForms(gitServer.gitProvider, true).includes(gitServerSecretForm.existingSecret),
+    { message: "A new GitServer of this provider takes no secretRef.", path: ["gitServer", "secretRef"] }
+  );
 
 export type ManageGitServerIntegrationInput = z.infer<typeof manageGitServerIntegrationInputSchema>;
 
@@ -75,17 +85,7 @@ const gitServerSecretKeys = (secret: GitServerSecretSlice) =>
     ? { gitProvider: secret.gitProvider, sshPrivateKey: secret.sshPrivateKey, sshPublicKey: secret.sshPublicKey }
     : { gitProvider: secret.gitProvider, sshPrivateKey: secret.sshPrivateKey, token: secret.token };
 
-const gitServerSpec = (gitServer: GitServerSlice) => ({
-  gitHost: gitServer.gitHost,
-  gitProvider: gitServer.gitProvider,
-  gitUser: gitServer.gitUser,
-  nameSshKeySecret: gitServer.nameSshKeySecret,
-  sshPort: gitServer.sshPort,
-  httpsPort: gitServer.httpsPort,
-  skipWebhookSSLVerification: gitServer.skipWebhookSSLVerification,
-  tektonDisabled: gitServer.tektonDisabled,
-  webhookUrl: gitServer.webhookUrl,
-});
+const gitServerSpec = ({ name: _name, currentResource: _currentResource, ...spec }: GitServerSlice) => spec;
 
 export const k8sManageGitServerIntegrationProcedure = createManageIntegrationProcedure({
   inputSchema: manageGitServerIntegrationInputSchema,
@@ -100,7 +100,8 @@ export const k8sManageGitServerIntegrationProcedure = createManageIntegrationPro
       createDraft: (secret, input) =>
         createGitServerSecretDraft({
           ...gitServerSecretKeys(secret),
-          secretName: input.gitServer.nameSshKeySecret,
+          // The input refinement gives a secret only to a GitServer with nameSshKeySecret.
+          secretName: (input.gitServer as z.infer<typeof sshGitServerSliceSchema>).nameSshKeySecret,
         }) as Secret,
       edit: (currentResource: Secret, secret) => editGitServerSecret(currentResource, gitServerSecretKeys(secret)),
     },
