@@ -62,7 +62,7 @@ export const Form = ({ codebase, defaultBranch, pipelines }: FormProps) => {
         </div>
         {releaseFieldValue ? (
           <div>
-            <ReleaseBranchName defaultBranchVersion={defaultBranchVersion} />
+            <ReleaseBranchName />
           </div>
         ) : (
           <div>

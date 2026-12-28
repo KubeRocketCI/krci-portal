@@ -44,7 +44,7 @@ export const branchCreateProcedure = protectedProcedure
         "The Security pipeline has no input and comes from the Default Branch only: " +
         "when the Default Branch has none, the Branch has no Security pipeline. " +
         "For the versioning types `edp` and `semver`, the version is the version of the Default Branch " +
-        "with the Git branch name before its postfix: `0.1.0-SNAPSHOT` gives `0.1.0-<name>-SNAPSHOT`. " +
+        "with the Git branch name before its postfix: `0.1.0-SNAPSHOT` gives `0.1.0-<name>-SNAPSHOT`, `0.1.0` gives `0.1.0-<name>`. " +
         "For other versioning types, the Branch has no version. " +
         "The check for a Branch with the same Git branch name and the create are two steps: " +
         "two simultaneous creates of one name can both create a Branch. " +
