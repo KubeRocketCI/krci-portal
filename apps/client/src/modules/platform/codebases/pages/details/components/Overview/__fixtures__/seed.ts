@@ -46,8 +46,8 @@ export function recordedOutage(outage: "notConfigured" | "unreachable", name: Re
 }
 
 /**
- * An answer that is not "data" is stale at once and asked again on mount; in Storybook that request fails and the
- * seeded answer stays.
+ * An answer without data, or with a level that has no scan, is stale at once and asked again on mount; in Storybook
+ * that request fails and the seeded answer stays.
  */
 export const seedSecurityLine =
   ({ input, line }: Answer) =>
