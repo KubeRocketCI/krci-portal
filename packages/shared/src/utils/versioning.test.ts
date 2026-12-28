@@ -40,9 +40,14 @@ describe("getVersionAndPostfixFromVersioningString", () => {
   });
 
   it("should handle version without postfix", () => {
-    const result = getVersionAndPostfixFromVersioningString("1.2.3");
-    expect(result.version).toBe("1.2.3");
-    expect(result.postfix).toBeUndefined();
+    expect(getVersionAndPostfixFromVersioningString("1.2.3")).toEqual({ version: "1.2.3", postfix: "" });
+  });
+
+  it("should keep the dashes of the postfix", () => {
+    expect(getVersionAndPostfixFromVersioningString("1.2.3-my-suffix")).toEqual({
+      version: "1.2.3",
+      postfix: "my-suffix",
+    });
   });
 });
 
@@ -73,5 +78,13 @@ describe("createBranchVersion", () => {
       version: "0.1.0-SNAPSHOT",
       postfix: "SNAPSHOT",
     });
+  });
+
+  it("ends with the Git branch name when the Default Branch version has no postfix", () => {
+    expect(createBranchVersion("0.1.0", "0.1.0", "dev")).toEqual({ version: "0.1.0-dev", postfix: "dev" });
+  });
+
+  it("is the version start for an empty Git branch name and a Default Branch version with no postfix", () => {
+    expect(createBranchVersion("0.1.0", "0.1.0", "")).toEqual({ version: "0.1.0", postfix: "" });
   });
 });

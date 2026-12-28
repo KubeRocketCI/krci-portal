@@ -5,6 +5,7 @@ import { ReleaseBranchProps } from "./types";
 import {
   getVersionAndPostfixFromVersioningString,
   getMajorMinorPatchOfVersion,
+  createBranchVersion,
   createReleaseNameString,
   createVersioningString,
 } from "@my-project/shared";
@@ -33,7 +34,7 @@ export const ReleaseBranch = ({ disabledReason, defaultBranchVersion, defaultBra
   const handleReleaseValueChange = React.useCallback(
     (checked: boolean) => {
       const values = form.store.state.values;
-      const { version, releaseBranchVersionStart, defaultBranchVersionPostfix } = values;
+      const { version, branchName, releaseBranchVersionStart, defaultBranchVersionPostfix } = values;
 
       form.setFieldValue("release", checked);
 
@@ -51,10 +52,10 @@ export const ReleaseBranch = ({ disabledReason, defaultBranchVersion, defaultBra
       const { postfix } = getVersionAndPostfixFromVersioningString(defaultBranchVersion);
       const newReleaseName = createReleaseName(version);
       const newReleaseBranchName = checked ? newReleaseName : "";
-      const branchVersionPostfix = checked ? RELEASE_BRANCH_POSTFIX : postfix;
-      const newVersion = checked
-        ? createVersioningString(releaseBranchVersionStart, RELEASE_BRANCH_POSTFIX)
-        : createVersioningString(releaseBranchVersionStart, postfix);
+      const branchVersionPostfix = checked
+        ? RELEASE_BRANCH_POSTFIX
+        : createBranchVersion(releaseBranchVersionStart, defaultBranchVersion, branchName).postfix;
+      const newVersion = createVersioningString(releaseBranchVersionStart, branchVersionPostfix);
 
       const [currentBranchVersion] = newVersion.split("-");
       const { major, minor, patch } = getMajorMinorPatchOfVersion(currentBranchVersion);
