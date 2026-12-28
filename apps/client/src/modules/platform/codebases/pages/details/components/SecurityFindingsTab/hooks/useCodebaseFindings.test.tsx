@@ -4,6 +4,7 @@ import type { CodebaseFindings } from "@my-project/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { queryClient } from "@/core/clients/queryClient";
 import { useTRPCClient } from "@/core/providers/trpc";
+import { recordedCodebase } from "../__fixtures__/seed";
 import { codebaseFindingsKey, useCodebaseFindings } from "./useCodebaseFindings";
 
 vi.mock("@/core/providers/trpc", () => ({ useTRPCClient: vi.fn() }));
@@ -12,7 +13,9 @@ const query = vi.fn();
 
 const INPUT = { namespace: "krci", name: "test-go-app" };
 
-const DATA: CodebaseFindings = {
+const DATA = recordedCodebase("testGoApp").summary;
+
+const NOT_SCANNED: CodebaseFindings = {
   state: "data",
   defaultBranch: "main",
   otherBranches: [],
@@ -57,6 +60,15 @@ describe("useCodebaseFindings", () => {
 
     expect(second.result.current.data).toEqual(DATA);
     expect(query).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks again on the next visit to a project that had no scan, so its first scan shows without a reload", async () => {
+    queryClient.setQueryData(codebaseFindingsKey(INPUT), NOT_SCANNED);
+    query.mockResolvedValue(DATA);
+
+    const { result } = renderFindings();
+
+    await waitFor(() => expect(result.current.data).toEqual(DATA));
   });
 
   it.each([{ state: "unreachable" }, { state: "notConfigured" }] as const)(
